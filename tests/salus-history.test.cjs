@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const test=require('node:test');
-for(const file of ['index.html','dev/index.html']){
+for(const file of ['index.html']){
  const html=fs.readFileSync(file,'utf8');
  const begin=html.indexOf('function salusHistoryResult(');
  const code=html.slice(begin,html.indexOf('\nfunction ',begin+20));

@@ -1,6 +1,19 @@
 # Incremental Halo refactoring — 2 December 2026
 
-## Direction
+## Current state — one dashboard
+
+The second consolidation makes `index.html` the only maintained dashboard.
+`dev/index.html` is now a small same-origin forwarder, preserving query/hash
+and leaving storage untouched. The original DEV Android package can follow
+this path without a forced reinstall; its own native capabilities and private
+WebView storage remain separate from the production APK. Neither Android app
+was uninstalled or rebuilt by this change.
+
+Git branches and reviewed pull requests are the development workflow. Old DEV
+fixture pages remain available for focused testing; they are not a second app.
+The stopped DEV Eufy backend and its configuration/data are untouched.
+
+## Original direction
 
 Maintain production as the authoritative app, using Git branches, reviewed diffs,
 regression checks and temporary previews for changes. A permanently divergent
@@ -69,3 +82,24 @@ loading of both pages, synthetic JPEG ACK/cleanup and TV navigation. The wider
 suite exposed an outdated layout assertion that treated the Kia card as the
 whole security column; it now checks the column boundary, preserving the existing
 Kia/VTech row layout. No CSS or live HA settings were changed.
+
+## Consolidation review and validation
+
+The main dashboard already contains the newer sign-in flow, state-ready camera
+startup, TV focus handling, photo wake handling, Samsung Food modules, device
+controls and view persistence. DEV had older or missing versions of these.
+Production's recording order, compact heating text and camera labels are retained.
+No unique DEV feature needed promoting into production. The old native recording
+bridge compatibility is already supported by production and remains in place.
+
+Removed the duplicate DEV dashboard test file and two overlapping DEV-only CI
+workflows. Retained the detailed recording API/fallback/error fixtures as
+`tests/eufy-recordings.test.mjs`, now exercising the main app. Salus unit tests
+run once against the canonical source; browser checks still exercise both old
+DEV URL forms, storage retention, camera selection, JPEG ACK and close cleanup.
+A separate forwarder test covers query/hash preservation (including synthetic
+OAuth callback fields), same-origin routing and the absence of storage changes.
+
+Existing Git history retains the full DEV dashboard. Roll back this consolidation
+commit to restore its former page; do not restore Home Assistant or camera data.
+The shared-module extraction remains a separate earlier rollback point.

@@ -4,15 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html=dashboardSource('dev/index.html');
+const html=dashboardSource('index.html');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
 assert.ok(scripts.length>0,'Dashboard has inline JavaScript');
 for(const [i,source] of scripts.entries())new vm.Script(source,{filename:'inline-'+i+'.js'});
-assert.match(html,/v3\.\d+-dev/,'Visible version label updated');
+assert.match(html,/Halo/,'Main Halo dashboard loaded');
 assert.ok(html.includes('/api/eufy_viewer/recordings/'),'Uses existing HA recording API');
 assert.ok(html.includes("type:'eufy_viewer/ack'"),'Live JPEG acknowledges frames');
 assert.ok(html.includes('eufy_viewer/launcher_events'),'Uses installed authenticated recording commands');
-assert.ok(!html.includes('HomeTVNative'),'No dependency on broken Android wrapper');
 
 const script=scripts.find(source=>source.includes('let eufyLiveSubscription='));
 const from=script.indexOf('let eufyLiveSubscription=');
@@ -74,7 +73,7 @@ const recDocument={
  getElementById(id){return {eufyRecordingGrid:grid,eufyRecordingNote:note,eufyDate:date}[id]},
  createElement(tag){return {tagName:tag,className:'',type:'',textContent:'',children:[],append(...c){this.children.push(...c)}}}
 };
-const rec={document:recDocument,eufyAbort:null,eufyRecords:[],eufyStopLive(){},closeEufyPlayer(){},
+const rec={haVerified:true,haStatesReady:true,eufyWaitingForStates:false,document:recDocument,eufyAbort:null,eufyRecords:[],eufyStopLive(){},closeEufyPlayer(){},
  eufyClearThumbs(){},eufyRecordingCamera:()=> 'camera.front_door',eufyThumbUrls:[],
  AbortController,Error,Array,URLSearchParams,encodeURIComponent,
  eufyRecordingError:e=>e.message,

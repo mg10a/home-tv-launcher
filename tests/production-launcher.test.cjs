@@ -14,7 +14,7 @@ test('all inline scripts parse without JavaScript errors',()=>{
  assert.ok(scripts.length>=2);
  for(const [i,s] of scripts.entries())assert.doesNotThrow(()=>new vm.Script(s[1],{filename:'inline-'+i+'.js'}));
 });
-test('visible DEV version and original snapshot path preserved',()=>{
+test('Halo version and original snapshot path preserved',()=>{
  assert.match(html,/v4\.0/);
  assert.match(html,/id="eufyLiveVideo"/);
  assert.match(html,/id="eufyCameraSelect"/);
@@ -147,7 +147,7 @@ test('JPEG fallback that delivers a frame does not prematurely restart camera se
  api.stop();
 });
 
-test('DEV dashboard can choose a second HA Eufy camera without changing the original',()=>{
+test('dashboard can choose a second HA Eufy camera without changing the original',()=>{
  const start=html.indexOf('let eufySelectedCamera=null;');
  const end=html.indexOf('let eufyTileFrameAt=',start);
  assert.ok(start>=0&&end>start,'source selection script exists');
