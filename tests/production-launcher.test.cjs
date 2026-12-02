@@ -1,10 +1,11 @@
+const {dashboardSource}=require('./helpers/dashboard-source.cjs');
 const {readFileSync}=require('node:fs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 
-const html=readFileSync('index.html','utf8');
-const liveSource=html.slice(html.indexOf('/* DEV live view:'),html.indexOf("document.addEventListener('visibilitychange'",html.indexOf('/* DEV live view:')));
+const html=dashboardSource('index.html');
+const liveSource=html.slice(html.indexOf('/* DEV live view:'),html.indexOf('let eufyAbort=',html.indexOf('/* DEV live view:'))).replace("document.addEventListener('visibilitychange',()=>{if(document.hidden)eufyStopLive()});",'');
 assert.ok(liveSource.includes('eufyRtcReady'), 'DEV WebRTC implementation must exist');
 const stateSource=html.slice(html.indexOf('let eufyWaitingForStates=false;'),html.indexOf('async function loadEufyRecordings',html.indexOf('let eufyWaitingForStates=false;')));
 
@@ -148,7 +149,7 @@ test('JPEG fallback that delivers a frame does not prematurely restart camera se
 
 test('DEV dashboard can choose a second HA Eufy camera without changing the original',()=>{
  const start=html.indexOf('let eufySelectedCamera=null;');
- const end=html.indexOf('function eufyBattery()',start);
+ const end=html.indexOf('let eufyTileFrameAt=',start);
  assert.ok(start>=0&&end>start,'source selection script exists');
  const source=html.slice(start,end);
  const haStates={
@@ -193,7 +194,7 @@ test('DEV camera starts authenticated live JPEG and releases its lease',()=>{con
 
 
 test('one physical doorbell hides duplicate while a future camera restores selector',()=>{
- const source=html.slice(html.indexOf('let eufySelectedCamera=null;'),html.indexOf('function eufyBattery()'));
+ const source=html.slice(html.indexOf('let eufySelectedCamera=null;'),html.indexOf('let eufyTileFrameAt='));
  const haStates={'camera.doorbell':{attributes:{viewer_card:true}},'camera.doorbell_dev':{attributes:{viewer_card:true,viewer_dev_bridge:true}}};
  const select={options:[],replaceChildren(){this.options=[]},appendChild(x){this.options.push(x)}};
  const document={getElementById(){return select},createElement(){return {}}};

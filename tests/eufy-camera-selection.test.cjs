@@ -1,9 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-for(const file of ['index.html','dev/index.html']){
- const html=fs.readFileSync(file,'utf8');
- const source=html.slice(html.indexOf('let eufySelectedCamera=null;'),html.indexOf('function eufyCameraOptions(){'));
+for(const file of ['shared camera module']){
+ const source=fs.readFileSync('eufy-camera.js','utf8');
  function setup(states){return new Function('haStates',source+';return {choices:eufyCameraChoices,selected:eufyCameraEntity,select:id=>eufySelectedCamera=id}')(states);}
  test(file+': stopped DEV does not hide or override the working doorbell',()=>{
   const states={'camera.doorbell':{state:'idle',attributes:{viewer_card:true}},'camera.doorbell_dev':{state:'unavailable',attributes:{viewer_card:true,viewer_dev_bridge:true}}};

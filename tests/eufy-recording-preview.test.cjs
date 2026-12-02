@@ -1,8 +1,9 @@
+const {dashboardSource}=require('./helpers/dashboard-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
-const html=readFileSync('index.html','utf8');
+const html=dashboardSource('index.html');
 const src=html.slice(html.indexOf('function eufyRecordingCommandUnavailable('),html.indexOf('let eufyWaitingForStates='));
 test('older clip preview is requested on selection and stale responses cannot replace it',async()=>{
  const elements={};for(const id of ['eufyRecordingPreview','eufyPreviewNote','eufyPlaySelected','eufyRecordingGrid'])elements[id]={classList:{add(){},remove(){}},value:'13'};

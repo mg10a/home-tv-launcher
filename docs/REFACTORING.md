@@ -1,0 +1,62 @@
+# Incremental Halo refactoring — 2 December 2026
+
+## Direction
+
+Maintain production as the authoritative app, using Git branches, reviewed diffs,
+regression checks and temporary previews for changes. A permanently divergent
+DEV dashboard is not necessary. For this first step the existing `/dev/` URL is
+preserved: it still has some different presentation and startup behaviour, which
+must not be silently overwritten during extraction. Consolidating that entry
+point is a separate follow-up. The DEV Eufy backend is a different concern and
+remains stopped/preserved; this website change does not remove its data or app.
+
+## First extraction
+
+- `eufy-camera.js`: shared camera selection, availability and battery reading.
+- `eufy-live.js`: shared snapshot subscription, authenticated command dispatch,
+  live state, frame ACK, WebRTC signaling/fallback, cleanup and visibility handling.
+- Each HTML page retains its current start/retry adapter and presentation.
+
+Only code identical in both pages was moved. Production's awaiting-camera-state
+behaviour and its error presentation stay with production. Script tags are normal
+synchronous classic scripts at the original initialization point. Do not make
+them async/defer independently: globals and the subsequent page adapters currently
+share one ordered scope. This is an incremental extraction, not yet a fully
+encapsulated transport API.
+
+The shared files reuse existing HA globals and page adapters. There is no new
+connection, credential storage, dependency, public camera endpoint or HA restart.
+ACK follows successful image loading; lease release, bounded retries, JPEG
+preference and recording APIs remain unchanged.
+
+## Checks
+
+From repository root:
+
+```sh
+node scripts/check-eufy.mjs
+node scripts/check-eufy.mjs --browser
+```
+
+The browser option requires Playwright and its Chromium browser. CI installs
+Playwright 1.62.1 and runs both options together on changes to either entry point,
+shared Eufy files or regression fixtures.
+
+Camera and battery tests now execute the shared file directly. Older live and
+recording fixtures use `tests/helpers/dashboard-source.cjs` to resolve only the
+extracted Eufy scripts into their existing source harness. This compatibility
+reader is temporary, not a claim that all source-slice tests have been removed.
+Real-browser tests separately load the actual HTML/script tags, check both paths,
+select the available original camera, display a synthetic JPEG, observe its ACK
+and verify unsubscribe/timer cleanup on close. They do not use real credentials,
+network services or camera footage. Existing TV navigation browser tests also run.
+
+## Next steps and rollback
+
+Move remaining source-slice fixtures toward explicit interfaces as individual
+features are extracted. Consolidate the DEV dashboard after reviewing its actual
+differences and preserving users' existing URLs. Then consider HA connection and
+Salus modules. Avoid unrelated feature changes in refactoring commits.
+
+Revert this refactor commit to restore the previous inline implementation. No
+Home Assistant backup restore, bridge restart or device re-pairing is required.
