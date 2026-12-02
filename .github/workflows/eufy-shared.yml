@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1 happy-dom@21.0.4
       - run: npx playwright install --with-deps chromium
-      - run: node scripts/check-eufy.mjs --browser
+      - name: Eufy and wider dashboard regressions
+        run: node --test tests/*.test.cjs tests/*.test.mjs dev/tests/eufy-dashboard.test.cjs
