@@ -3,6 +3,6 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Read the [Halo / Smart Home handover — 28 November 2026](docs/HALO_HANDOVER_2026-11-28.md) before continuing development. It records the current architecture, verified fixes, operating decisions, backup/recovery approach and outstanding work. Check subsequent commits for newer changes.
+Start with the [current handover — 2 December 2026](docs/HALO_HANDOVER_2026-12-02.md), including the ready-to-paste next-chat prompt and ordered next steps.
 
-Latest maintenance: [2 December shared Eufy refactor and development workflow](docs/REFACTORING.md). This adds to the November handover.
+Then read the [full project handover — 28 November 2026](docs/HALO_HANDOVER_2026-11-28.md) for architecture, integrations, decisions and recovery history, and the [refactoring notes](docs/REFACTORING.md). The December update supersedes older DEV/production architecture statements. Check subsequent commits for newer changes.

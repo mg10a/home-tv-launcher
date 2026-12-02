@@ -1,5 +1,7 @@
 # Halo / Smart Home — continuation handover
 
+> Start with the [2 December update](HALO_HANDOVER_2026-12-02.md). It supersedes the separate DEV dashboard architecture and records completed refactoring, current test commands and next priorities. The wider project history below remains relevant.
+
 Updated: 28 November 2026 (Europe/London). Source baseline: `1bcb262761418b6c969264c6e07417a4de02ba8a`.
 
 This is an established project. Continue it; do not rebuild, reinstall everything, replace integrations, or repeat completed setup. This document consolidates the current conversation, live checks and repository documentation. It supersedes conflicting status/next-step statements in the 31 October handover. Older feature documents are useful design history, but their installation status can be stale.
