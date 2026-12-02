@@ -94,10 +94,11 @@ async function checkPage(browser,path,{nativeInsets=false,left=56,right=56,width
    const camera=await page.locator('.doorbell-slot .compact-eufy').boundingBox();
    const heating=await page.locator('.home-compact-stack .salus-strip').boundingBox();
    const pets=await page.locator('.home-compact-stack .compact-pets').boundingBox();
-   const car=await page.locator('.home-security .kia-placeholder').boundingBox();
+   // Kia and VTech intentionally occupy individual rows; compare the whole column.
+   const security=await page.locator('.home-security').boundingBox();
    assert(Math.abs(camera.y-rooms.y)<=1&&Math.abs(heating.y-camera.y)<=1,'top cards align with the room grid');
    assert(Math.abs(pets.y+pets.height-camera.y-camera.height)<=1,'cat flap and doorbell end on the same row');
-   assert(Math.abs(car.y+car.height-rooms.y-rooms.height)<=1,'the right-hand card grid reaches the same bottom edge');
+   assert(Math.abs(security.y+security.height-rooms.y-rooms.height)<=1,'the right-hand card grid reaches the same bottom edge');
    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQ1sAAAAASUVORK5CYII=','base64');
    await page.route(/https:\/\/(groobox-marketing\.transforms\.svdcdn\.com|media\.riverford\.co\.uk|thumb\.wikimedia\.org)\//,route=>route.fulfill({contentType:'image/png',body:png}));
    let photoLookups=0;
