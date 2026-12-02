@@ -71,10 +71,32 @@ async function checkPage(browser,path,{nativeInsets=false,left=56,right=56,width
   await page.locator('#photoStage').evaluate(el=>el.classList.add('photo-fullscreen'));
   await fits('#photoExit');
   await page.locator('#photoStage').evaluate(el=>el.classList.remove('photo-fullscreen'));
-  await page.evaluate(()=>openRoomDetails('Living Room'));
+  await page.evaluate(()=>{
+   for(const [suffix,state] of [['off','off'],['on','on']]){
+    const id='light.living_room_ui_'+suffix;
+    haStates[id]={entity_id:id,state,attributes:{friendly_name:'Living Room UI '+suffix,brightness:255,supported_color_modes:['brightness']}};
+   }
+   openRoomDetails('Living Room');
+  });
+  const room=page.locator('dialog.room-detail');
+  assert.equal(await room.getAttribute('aria-label'),'Living Room room controls');
+  const lightSliders=room.locator('input[type=range]');
+  assert.equal(await lightSliders.nth(0).inputValue(),'0');
+  assert.equal(await lightSliders.nth(1).inputValue(),'100');
+  assert.equal(await lightSliders.nth(0).evaluate(el=>getComputedStyle(el).direction),'ltr');
+  for(const control of await room.locator('header button,.room-light-name,input[type=range],.room-series-pills button').all()){
+   const box=await control.boundingBox();
+   assert(box&&box.height>=44,'room touch controls need 44px height');
+  }
+  await lightSliders.nth(1).scrollIntoViewIfNeeded();
+  assert(await lightSliders.nth(1).evaluate(el=>{
+   const box=el.getBoundingClientRect(),host=el.closest('.room-live').getBoundingClientRect();
+   return box.top>=host.top-1&&box.bottom<=host.bottom+1;
+  }),'last brightness control remains reachable by scrolling');
   await fits('dialog.room-detail');
   await fits('dialog.room-detail header button');
   await page.locator('dialog.room-detail').evaluate(el=>el.close());
+  await page.evaluate(()=>{delete haStates['light.living_room_ui_off'];delete haStates['light.living_room_ui_on']});
   await page.evaluate(()=>openKiaDetails());
   await fits('dialog.kia-detail');
   await fits('dialog.kia-detail header button');
