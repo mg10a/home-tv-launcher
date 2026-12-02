@@ -103,3 +103,46 @@ OAuth callback fields), same-origin routing and the absence of storage changes.
 Existing Git history retains the full DEV dashboard. Roll back this consolidation
 commit to restore its former page; do not restore Home Assistant or camera data.
 The shared-module extraction remains a separate earlier rollback point.
+
+## Proposed HA extraction (branch review, not deployed)
+
+`ha-auth.js` now contains the existing PKCE/native/browser sign-in, callback
+verification and saved-session refresh functions. `ha-connection.js` contains
+the existing WebSocket authentication, heartbeat, reconnect, request-ID/result
+routing, subscriptions and state dispatch. Both load synchronously at their
+original source positions. Global declarations and feature/UI adapters remain
+in the page; this deliberately preserves the existing contracts and ordering.
+There is no new credential store, request replay, framework or backend change.
+
+The extraction is a literal move, including current limitations. In particular,
+the old socket close handler clears the shared heartbeat before its identity
+check; changing that ordering should be a separate tested fix. This proposal
+must not be described as repairing every existing reconnect edge case.
+
+Direct module tests exercise native/browser PKCE, callback verification and
+cleanup, saved-session retention/refresh, auth versus state readiness, request
+IDs, pending callback consumption, subscription dispatch, state snapshot retry,
+stale socket messages, heartbeat/pong, foreground recovery and disconnect.
+Existing real-browser fixtures also verify the new script files load alongside
+the Eufy scripts, including legacy URLs, JPEG ACK and viewer cleanup. The Salus
+source-slice fixture now uses the same compatibility reader as other old fixtures.
+
+Rollback: revert the extraction commit, then run the dashboard suite. No HA
+restart, backup restore, app reinstall or device action is needed. Merge and
+publication remain separate from preparing this review branch.
+
+### Doorbell event-popup review
+
+The popup still explicitly listens to `event.doorbell_dev_event` and selects
+`camera.doorbell_dev`. Read-only inspection confirmed that the original event
+entity `event.doorbell_event` exists while the DEV event is unavailable. Thus
+the current popup does not follow events from the active original bridge.
+The last-viewed tile frame helper also accepts only the DEV camera.
+
+Keep these behavioural fixes separate from extraction. A follow-up should map
+each known event to its matching available camera, reject unavailable sources,
+and retain the existing visibility, event-type, timestamp, duplicate, 15-second
+cooldown and already-open-overlay guards. Preserve lease cleanup and bounded
+retries; do not start a background camera loop. Test original/DEV mappings,
+unavailable cameras, stale/future/duplicate events and hidden pages before
+publication. Physical ring/motion popup acceptance is still outstanding.

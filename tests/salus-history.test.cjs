@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
+const {dashboardSource}=require('./helpers/dashboard-source.cjs');
 const vm=require('node:vm');
 const test=require('node:test');
 for(const file of ['index.html']){
- const html=fs.readFileSync(file,'utf8');
+ const html=dashboardSource(file);
  const begin=html.indexOf('function salusHistoryResult(');
  const code=html.slice(begin,html.indexOf('\nfunction ',begin+20));
  function render(result,success=true){

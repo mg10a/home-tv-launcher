@@ -16,7 +16,7 @@ for (const entry of ['index.html', 'dev/index.html', 'dev/']) {
         if (url.origin !== 'https://halo.test') return route.abort();
         const file = path.resolve(process.cwd(), '.' + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : ''));
         if (!file.startsWith(process.cwd() + path.sep) || !fs.existsSync(file)) return route.abort();
-        if (/eufy-(camera|live)\.js$/.test(file)) loaded.push(path.basename(file));
+        if (/(eufy-(camera|live)|ha-(auth|connection))\.js$/.test(file)) loaded.push(path.basename(file));
         return route.fulfill({path: file});
       });
       await page.addInitScript(() => { if (location.pathname.includes('/dev/') || location.pathname === '/index.html') localStorage.setItem('halo-test-retained-setting', 'preserved'); });
@@ -24,7 +24,7 @@ for (const entry of ['index.html', 'dev/index.html', 'dev/']) {
       if (entry.startsWith('dev/')) await page.waitForURL('https://halo.test/');
       await page.waitForFunction(() => typeof eufyStartLive === 'function' && typeof openEufyOverlay === 'function');
       assert.equal(await page.evaluate(() => localStorage.getItem('halo-test-retained-setting')), 'preserved');
-      assert.deepEqual(loaded.sort(), ['eufy-camera.js', 'eufy-live.js']);
+      assert.deepEqual(loaded.sort(), ['eufy-camera.js', 'eufy-live.js', 'ha-auth.js', 'ha-connection.js']);
       assert.deepEqual(errors, [], 'Initial page execution must not fail');
       const result = await page.evaluate(() => {
         window.testEufySent = [];
