@@ -60,3 +60,12 @@ Salus modules. Avoid unrelated feature changes in refactoring commits.
 
 Revert this refactor commit to restore the previous inline implementation. No
 Home Assistant backup restore, bridge restart or device re-pairing is required.
+
+## Verified result
+
+PR #14 merged as `4346b6d6a89e6befe598d9c96897095e79045e0b`. All 152
+JavaScript/dashboard checks passed in GitHub Actions, including real Chromium
+loading of both pages, synthetic JPEG ACK/cleanup and TV navigation. The wider
+suite exposed an outdated layout assertion that treated the Kia card as the
+whole security column; it now checks the column boundary, preserving the existing
+Kia/VTech row layout. No CSS or live HA settings were changed.
