@@ -124,3 +124,6 @@ button.halo-close {
 .pet-timeline-key {display:flex;align-items:center;gap:3px}
 .pet-timeline-key::before {content:"";width:8px;height:7px;border-radius:2px}
 .pet-timeline .pet-timeline-detail {margin:0!important;color:#c2d1e2;font-size:9px!important;line-height:1.2!important}
+
+/* Use the same dismissal target throughout the dashboard on touch screens. */
+@media(pointer:coarse){button.halo-close{flex-basis:44px;width:44px!important;height:44px!important;min-height:44px!important}.ha-setup-panel>h2,.groobarbs-link-help>h2,.sf-link-help>h2{padding-right:50px}}

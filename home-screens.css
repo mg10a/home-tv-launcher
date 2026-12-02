@@ -388,3 +388,14 @@ body[data-home-screen="family"] #dashboardPage:not(.hidden),body[data-home-scree
 .baby-camera-dialog img[hidden]{display:none}
 .baby-camera-dialog p{margin:0}.baby-camera-dialog small{color:#bcd1e6}
 .baby-refresh{align-self:center;border:1px solid #607b98;background:#243b55;color:inherit;border-radius:8px;padding:8px 12px;font:inherit}
+
+/* Room controls: zero means off; retain readable controls when space is limited. */
+.room-detail .room-light-row input[type=range]{direction:ltr;min-height:32px;height:32px}
+.room-detail .room-live,.room-detail .room-history{overflow:auto}
+.room-detail .room-light-list{flex:none;grid-template-rows:none;grid-auto-rows:minmax(76px,auto)}
+.room-detail .room-light-name{min-height:32px}
+.room-detail button{min-height:36px}
+.room-detail .room-series-pills button{min-height:36px;opacity:1}
+.room-detail .room-series-pills button[aria-pressed=false]{background:#243b55!important;border-style:dashed;color:#d0e3f6}
+.room-detail input:focus-visible,.room-detail select:focus-visible{outline:3px solid #66d5be;outline-offset:2px}
+@media(pointer:coarse){.room-detail button,.room-detail .room-light-name,.room-detail .room-series-pills button{min-height:44px}.room-detail .room-light-row input[type=range]{min-height:44px;height:44px}.room-detail .room-light-list{grid-auto-rows:minmax(96px,auto)}}
