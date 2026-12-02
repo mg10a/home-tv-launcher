@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require('playwright');
 
-for (const entry of ['index.html', 'dev/index.html']) {
+for (const entry of ['index.html', 'dev/index.html', 'dev/']) {
   test(`${entry}: real script loading, JPEG ACK and close cleanup`, {timeout: 60000}, async () => {
     const browser = await chromium.launch({headless: true, args: ['--no-sandbox']});
     try {
@@ -14,12 +14,16 @@ for (const entry of ['index.html', 'dev/index.html']) {
       await page.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin !== 'https://halo.test') return route.abort();
-        const file = path.resolve(process.cwd(), '.' + url.pathname);
+        const file = path.resolve(process.cwd(), '.' + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : ''));
         if (!file.startsWith(process.cwd() + path.sep) || !fs.existsSync(file)) return route.abort();
         if (/eufy-(camera|live)\.js$/.test(file)) loaded.push(path.basename(file));
         return route.fulfill({path: file});
       });
+      await page.addInitScript(() => { if (location.pathname.includes('/dev/') || location.pathname === '/index.html') localStorage.setItem('halo-test-retained-setting', 'preserved'); });
       await page.goto('https://halo.test/' + entry, {waitUntil: 'load'});
+      if (entry.startsWith('dev/')) await page.waitForURL('https://halo.test/');
+      await page.waitForFunction(() => typeof eufyStartLive === 'function' && typeof openEufyOverlay === 'function');
+      assert.equal(await page.evaluate(() => localStorage.getItem('halo-test-retained-setting')), 'preserved');
       assert.deepEqual(loaded.sort(), ['eufy-camera.js', 'eufy-live.js']);
       assert.deepEqual(errors, [], 'Initial page execution must not fail');
       const result = await page.evaluate(() => {

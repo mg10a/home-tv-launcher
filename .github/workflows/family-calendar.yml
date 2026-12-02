@@ -21,4 +21,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check family-calendar.js
-      - run: node --test tests/family-calendar.test.cjs tests/production-launcher.test.cjs tests/view-state.test.cjs dev/tests/eufy-dashboard.test.cjs
+      - run: node --test tests/family-calendar.test.cjs tests/production-launcher.test.cjs tests/view-state.test.cjs

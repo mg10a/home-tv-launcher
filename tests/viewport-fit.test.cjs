@@ -34,7 +34,8 @@ async function checkPage(browser,path,{nativeInsets=false,left=56,right=56,width
  });
  await page.addInitScript(native=>{window.AndroidLauncher=native?{managesViewportInsets:()=>true}:{}},nativeInsets);
  await page.route('https://halo.test/**',route=>{
-  const file=new URL(route.request().url()).pathname.slice(1);
+  const pathname=new URL(route.request().url()).pathname;
+  const file=pathname.slice(1)+(pathname.endsWith('/')?'index.html':'');
   return fs.existsSync(file)?route.fulfill({path:file}):route.abort();
  });
  await page.goto('https://halo.test/'+path);
