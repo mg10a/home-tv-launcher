@@ -1,0 +1,35 @@
+name: Shared Eufy dashboard checks
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'dev/index.html'
+      - 'eufy-*.js'
+      - 'tests/**'
+      - 'dev/tests/**'
+      - 'scripts/check-eufy.mjs'
+      - '.github/workflows/eufy-shared.yml'
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'dev/index.html'
+      - 'eufy-*.js'
+      - 'tests/**'
+      - 'dev/tests/**'
+      - 'scripts/check-eufy.mjs'
+      - '.github/workflows/eufy-shared.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1 happy-dom@21.0.4
+      - run: npx playwright install --with-deps chromium
+      - name: Eufy and wider dashboard regressions
+        run: node --test tests/*.test.cjs tests/*.test.mjs dev/tests/eufy-dashboard.test.cjs

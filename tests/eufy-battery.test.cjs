@@ -1,10 +1,15 @@
+const vm=require('node:vm');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-for(const file of ['index.html','dev/index.html']){
- const html=fs.readFileSync(file,'utf8');
- const source=html.slice(html.indexOf('function eufyBattery(){'),html.indexOf('let eufyTileFrameAt='));
- const read=(states,camera='camera.doorbell')=>new Function('haStates','eufyCameraEntity',source+';return eufyBattery()')(states,()=>camera);
+for(const file of ['shared camera module']){
+ const source=fs.readFileSync('eufy-camera.js','utf8');
+ const read=(states,camera='camera.doorbell')=>{
+  const context=vm.createContext({haStates:states});
+  vm.runInContext(source,context);
+  context.eufyCameraEntity=()=>camera;
+  return context.eufyBattery();
+ };
  const state=value=>({state:value,attributes:{}});
  test(file+': unavailable DEV battery cannot hide production reading',()=>{
   assert.equal(read({'sensor.doorbell_dev_battery':state('unavailable'),'sensor.doorbell_battery':state('73')}),'73%');

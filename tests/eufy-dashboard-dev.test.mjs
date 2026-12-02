@@ -1,8 +1,10 @@
+import sourceReader from './helpers/dashboard-source.cjs';
+const {dashboardSource}=sourceReader;
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html=readFileSync('dev/index.html','utf8');
+const html=dashboardSource('dev/index.html');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
 assert.ok(scripts.length>0,'Dashboard has inline JavaScript');
 for(const [i,source] of scripts.entries())new vm.Script(source,{filename:'inline-'+i+'.js'});

@@ -1,10 +1,11 @@
+const {dashboardSource}=require('../../tests/helpers/dashboard-source.cjs');
 const {readFileSync}=require('node:fs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 
-const html=readFileSync('dev/index.html','utf8');
-const liveSource=html.slice(html.indexOf('/* DEV live view:'),html.indexOf("document.addEventListener('visibilitychange'",html.indexOf('/* DEV live view:')));
+const html=dashboardSource('dev/index.html');
+const liveSource=html.slice(html.indexOf('/* DEV live view:'),html.indexOf('let eufyAbort=',html.indexOf('/* DEV live view:'))).replace("document.addEventListener('visibilitychange',()=>{if(document.hidden)eufyStopLive()});",'');
 assert.ok(liveSource.includes('eufyRtcReady'), 'DEV WebRTC implementation must exist');
 
 test('all inline scripts parse without JavaScript errors',()=>{
@@ -134,7 +135,7 @@ test('JPEG fallback that delivers a frame does not prematurely restart camera se
 
 test('DEV dashboard can choose a second HA Eufy camera without changing the original',()=>{
  const start=html.indexOf('let eufySelectedCamera=null;');
- const end=html.indexOf('function eufyBattery()',start);
+ const end=html.indexOf('let eufyTileFrameAt=',start);
  assert.ok(start>=0&&end>start,'source selection script exists');
  const source=html.slice(start,end);
  const haStates={
