@@ -1618,7 +1618,7 @@ function eufyCameraChanged(){
 }
 let eufyTileFrameAt=0;
 function eufyTileRemember(src){
- if(eufyCameraEntity()!=='camera.doorbell_dev'||!src?.startsWith('data:image/jpeg;base64,'))return;
+ if(!['camera.doorbell','camera.doorbell_dev'].includes(eufyCameraEntity())||!src?.startsWith('data:image/jpeg;base64,'))return;
  const img=document.getElementById('eufyTileImage');if(!img)return;
  img.src=src;img.hidden=false;eufyTileFrameAt=Date.now();eufyTileUpdate();
 }
@@ -1640,7 +1640,9 @@ async function refreshEufySnapshot(){
 
 let eufyLastDoorEvent='',eufyAutoOpenedAt=0;
 function eufyObserveDoorEvent(change){
- if(change.entity_id!=='event.doorbell_dev_event'||document.hidden)return;
+ const camera=change.entity_id==='event.doorbell_event'?'camera.doorbell':change.entity_id==='event.doorbell_dev_event'?'camera.doorbell_dev':null;
+ if(!camera||document.hidden)return;
+ const source=haStates[camera];if(!source||['unknown','unavailable'].includes(source.state))return;
  const next=change.new_state,old=change.old_state;
  if(!old||['unknown','unavailable'].includes(old.state)||!next||next.state===old.state)return;
  if(!['motion','person','stranger','ring','radar_motion','loitering'].includes(next.attributes?.event_type))return;
@@ -1648,8 +1650,7 @@ function eufyObserveDoorEvent(change){
  if(!Number.isFinite(at)||age< -5000||age>30000||next.state===eufyLastDoorEvent)return;
  eufyLastDoorEvent=next.state;
  if(Date.now()-eufyAutoOpenedAt<15000||!document.getElementById('eufyOverlay').classList.contains('hidden'))return;
- if(!haStates['camera.doorbell_dev'])return;
- eufyAutoOpenedAt=Date.now();eufySelectedCamera='camera.doorbell_dev';openEufyOverlay();
+ eufyAutoOpenedAt=Date.now();eufySelectedCamera=camera;openEufyOverlay();
 }
 
 function openEufyOverlay(options={}){eufyReturnFocus=document.activeElement;const overlay=document.getElementById('eufyOverlay');if(overlay.parentElement!==document.documentElement)document.documentElement.appendChild(overlay);overlay.classList.remove('hidden');overlay.style.setProperty('display','flex','important');overlay.setAttribute('aria-hidden','false');document.getElementById('eufyClose').focus();document.getElementById('eufyDate').value=options.date||(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();eufyCameraOptions();eufySetMode(options.mode==='recordings'?'recordings':'live',options.deferLoad===true)}

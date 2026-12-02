@@ -146,3 +146,17 @@ cooldown and already-open-overlay guards. Preserve lease cleanup and bounded
 retries; do not start a background camera loop. Test original/DEV mappings,
 unavailable cameras, stale/future/duplicate events and hidden pages before
 publication. Physical ring/motion popup acceptance is still outstanding.
+
+### Doorbell popup follow-up (2 December 2026)
+
+The follow-up maps original and DEV event entities to their matching camera,
+rejecting missing/unknown/unavailable cameras before opening a viewer. Original
+live JPEG frames can now populate the last-viewed tile as DEV frames did.
+Visibility, event-type, initial-state, timestamp, duplicate, cooldown and open-
+overlay guards remain unchanged. Existing viewer leases, ACK handling and cleanup
+are untouched; no background camera loop is added. Regression fixtures cover both
+mappings and rejection paths. A physical ring/motion acceptance check on the
+intended foreground Halo device remains necessary after publication.
+
+Rollback is a focused revert of this popup change. It requires no backend change,
+credential reset or re-enabling of the preserved DEV integration.
