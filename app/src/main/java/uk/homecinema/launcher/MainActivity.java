@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
   private WebView web,authWeb;
   private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
   private final ExecutorService pool=Executors.newFixedThreadPool(3);
-  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.4";
+  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.5";
   private static final String VTECH_PACKAGE="com.cams.vtech.mvb.pro";
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
@@ -36,6 +36,22 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(),"HomeTVNative");
     web.addJavascriptInterface(new LauncherBridge(),"AndroidLauncher");
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onPageFinished(WebView view,String url) {
+        if(!isLauncher(android.net.Uri.parse(url))) return;
+        // Older hosted dashboards also work with this APK.
+        view.evaluateJavascript("""
+          (() => {
+            const settings = document.querySelector('#apps')?.previousElementSibling?.querySelector('.launcher-link');
+            if (!settings || document.getElementById('halo-shows')) return;
+            const button = document.createElement('button');
+            button.id = 'halo-shows';
+            button.className = 'launcher-link';
+            button.textContent = 'Shows';
+            button.onclick = () => AndroidLauncher.showProgrammes();
+            settings.before(button);
+          })()
+          """,null);
+      }
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
         String url=r.getUrl().toString();
@@ -141,10 +157,47 @@ public final class MainActivity extends Activity {
       } catch(PackageManager.NameNotFoundException|SecurityException e) { return ""; }
     }
 
+    @JavascriptInterface public void showProgrammes() {
+      runOnUiThread(() -> {
+        if(isFinishing() || isDestroyed() || web.getUrl()==null ||
+            !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
+        String[] titles=new String[SHOWS.length];
+        for(int i=0;i<SHOWS.length;i++) titles[i]=SHOWS[i].title+"  ·  "+SHOWS[i].service;
+        new android.app.AlertDialog.Builder(MainActivity.this)
+          .setTitle("Shows").setItems(titles,(dialog,index)->openProgramme(SHOWS[index]))
+          .setNegativeButton("Close",null).show();
+      });
+    }
     @JavascriptInterface public void openApp(String name) {
       runOnUiThread(() -> launchEntertainment(name));
     }
   }
+  static final class Programme {
+    final String title,service,url;
+    final String[] packages;
+    Programme(String title,String service,String url,String... packages) {
+      this.title=title; this.service=service; this.url=url; this.packages=packages;
+    }
+  }
+  static final Programme[] SHOWS={
+    new Programme("Monarch of the Glen","BBC iPlayer","https://www.bbc.co.uk/iplayer/episodes/p00tky0j/monarch-of-the-glen",
+      "bbc.iplayer.android","com.bbc.iplayer.android","uk.co.bbc.iplayer"),
+    new Programme("Clarkson’s Farm","Prime Video","https://www.primevideo.com/detail/0SHGKA0J8D4G01ZGD647627NEJ",
+      "com.amazon.avod.thirdpartyclient","com.amazon.amazonvideo.livingroom"),
+    new Programme("PAW Patrol","Netflix","https://www.netflix.com/title/80026226",
+      "com.netflix.mediaclient","com.netflix.ninja")
+  };
+
+  void openProgramme(Programme show) {
+    for(String pkg:show.packages) {
+      Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(show.url)).setPackage(pkg);
+      try { startActivity(intent); return; }
+      catch(android.content.ActivityNotFoundException | SecurityException ignored) {}
+    }
+    Toast.makeText(this,"Direct link unavailable. Search for "+show.title+" in "+show.service+".",Toast.LENGTH_LONG).show();
+    launchEntertainment(show.service);
+  }
+
   private void launchEntertainment(String name) {
     String[] names={"NOW","Netflix","Disney+","YouTube","BBC iPlayer","ITVX","Prime Video","Apple TV","Spotify","JustWatch","NordVPN","Sonos","Yoto","MyVTech Baby Pro"};
     if(!Arrays.asList(names).contains(name))return;

@@ -39,7 +39,13 @@ jobs:
         run: gradle -Pandroid.useAndroidX=true :app:testDebugUnitTest :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Halo-4.1.4-APK
+          name: Halo-4.1.5-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Build side-by-side Shows preview
+        run: gradle -Pandroid.useAndroidX=true -PshowsPreview=true :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Halo-Shows-4.1.5-APK
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Build safe side-by-side VTech preview APK
         run: gradle -Pandroid.useAndroidX=true -PhaloPreview=true :app:assembleDebug --no-daemon
@@ -50,5 +56,5 @@ jobs:
           "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='uk.homecinema.launcher.vtechpreview'"
       - uses: actions/upload-artifact@v4
         with:
-          name: Halo-VTech-Preview-4.1.4-APK
+          name: Halo-VTech-Preview-4.1.5-APK
           path: app/build/outputs/apk/debug/app-debug.apk
