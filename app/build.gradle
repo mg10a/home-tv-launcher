@@ -8,11 +8,11 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId family ? 'uk.homecinema.launcher.stable.family' : haloPreview ? 'uk.homecinema.launcher.vtechpreview' : showsPreview ? 'uk.homecinema.launcher.shows' : 'uk.homecinema.launcher'
-        manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.3' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
+        manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.4' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode (family ? 430 : 417)
-        versionName (family ? '4.3.0' : '4.1.7')
+        versionCode (family ? 440 : 417)
+        versionName (family ? '4.4.0' : '4.1.7')
     }
 
     testOptions { unitTests { includeAndroidResources = true } }

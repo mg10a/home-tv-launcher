@@ -74,12 +74,22 @@ public final class MainActivity extends Activity {
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
     if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
-      startActivity(new Intent(this,FamilyActivity.class));
+      startActivityForResult(new Intent(this,FamilyActivity.class), FAMILY_REQUEST);
   }
 
   @Override protected void onResume() {
     super.onResume();
     refreshFamily();
+  }
+
+  private static final int FAMILY_REQUEST=440;
+  private boolean pendingTv;
+  private String tvMenu;
+
+  @Override protected void onActivityResult(int request,int result,Intent data) {
+    super.onActivityResult(request,result,data);
+    if(request==FAMILY_REQUEST && result==RESULT_OK && data!=null && data.getBooleanExtra("netflixTv",false))
+      pendingTv=true;
   }
 
   private void refreshFamily() {
@@ -99,6 +109,16 @@ public final class MainActivity extends Activity {
         shows.style.background="linear-gradient(115deg,#185e76,#284978)";
         who.textContent=
       """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
+    if(tvMenu==null) {
+      try(InputStream in=getAssets().open("netflix-tv.js");
+          Scanner reader=new Scanner(in,"UTF-8")) {
+        tvMenu=reader.useDelimiter("\\A").next();
+      } catch(IOException e) { return; }
+    }
+    web.evaluateJavascript(tvMenu,null);
+    if(pendingTv) web.evaluateJavascript("""
+        (()=>{const b=document.getElementById('halo-tv'); if(!b)return false; b.click();return true})()
+        """,ok->{if("true".equals(ok)) pendingTv=false;});
   }
 
   private void fitWebViewsToWindow() {
@@ -188,7 +208,7 @@ public final class MainActivity extends Activity {
       runOnUiThread(()->{
         if(FamilyActivity.enabled(MainActivity.this) && web.getUrl()!=null &&
             isLauncher(android.net.Uri.parse(web.getUrl())))
-          startActivity(new Intent(MainActivity.this,FamilyActivity.class).putExtra("choose",true));
+          startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class).putExtra("choose",true), FAMILY_REQUEST);
       });
     }
     @JavascriptInterface public void showProgrammes() {
@@ -196,7 +216,7 @@ public final class MainActivity extends Activity {
         if(isFinishing() || isDestroyed() || web.getUrl()==null ||
             !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
         if(FamilyActivity.enabled(MainActivity.this)) {
-          startActivity(new Intent(MainActivity.this,FamilyActivity.class));
+          startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class), FAMILY_REQUEST);
           return;
         }
         String[] titles=new String[SHOWS.length];
@@ -360,5 +380,9 @@ public final class MainActivity extends Activity {
       });
     }
   }
-  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(web.canGoBack())web.goBack();else super.onBackPressed();}
+  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
+      web.evaluateJavascript("(()=>{const d=document.querySelector('#halo-tv-menu[open]');if(!d)return false;d.close();return true})()",
+        closed->{if(!"true".equals(closed) && !isDestroyed() && !isFinishing()) backFromDashboard();});
+    } else backFromDashboard();}
+  private void backFromDashboard(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }

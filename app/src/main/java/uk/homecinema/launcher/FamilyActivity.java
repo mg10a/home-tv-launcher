@@ -153,6 +153,8 @@ public final class FamilyActivity extends Activity {
     action(top,viewer(this),()->people(false));
     action(top,"+ Show",()->edit(-1,""));
     action(top,manage?"Done":"Manage",()->{ manage=!manage; render(); });
+    if(!manage && getCallingActivity()!=null && enabled(this))
+      action(body,"Netflix TV  ·  Choose a living room profile",this::openTv);
     if(!manage) sectionTabs();
     if(manage) {
       SharedPreferences preferences=getSharedPreferences("family",0);
@@ -280,14 +282,21 @@ public final class FamilyActivity extends Activity {
           save();
         }).show();
   }
+  void openTv() {
+    setResult(RESULT_OK,new Intent().putExtra("netflixTv",true));
+    finish();
+  }
   void people(boolean home) {
     ArrayList<String> choices=new ArrayList<>();
     choices.add("Everyone · shared favourites");
     for(int i=0;i<lib.people.length();i++) choices.add(lib.people.optJSONObject(i).optString("name"));
     choices.add("+ Add family member");
     if(lib.people.length()>0) choices.add("Edit profile names");
+    int tv=choices.size();
+    if(getCallingActivity()!=null && enabled(this)) choices.add("Netflix TV · Living room");
     new AlertDialog.Builder(this).setTitle("Who’s watching?")
       .setItems(choices.toArray(new String[0]),(d,w)->{
+        if(w==tv) { openTv(); return; }
         if(w<=lib.people.length()) {
           put(lib.root,"active",w==0?"":lib.people.optJSONObject(w-1).optString("id"));
           filter=0; save(); if(home) finish();
