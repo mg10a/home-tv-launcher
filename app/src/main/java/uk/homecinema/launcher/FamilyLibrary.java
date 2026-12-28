@@ -7,10 +7,12 @@ import java.util.*;
 
 final class FamilyLibrary {
   static final int LIMIT=4*1024*1024;
+  String previous;
   final JSONObject root;
   final JSONArray people, shows;
 
   FamilyLibrary(String json) throws JSONException {
+    previous=json;
     root=new JSONObject(json);
     if(root.getInt("format")!=1) throw new JSONException("Unknown version");
     people=root.getJSONArray("people");
@@ -55,6 +57,7 @@ final class FamilyLibrary {
       String json=c.getSharedPreferences("family",0).getString("library",null);
       if(json!=null) return new FamilyLibrary(json);
       FamilyLibrary lib=new FamilyLibrary("{\"format\":1,\"active\":\"\",\"people\":[],\"shows\":[]}");
+      lib.previous=null;
       for(MainActivity.Programme p:MainActivity.SHOWS)
         lib.shows.put(new JSONObject().put("title",p.title).put("owners",new JSONArray())
           .put("url",ShowLinks.parse(p.url,p.title).url));
@@ -62,10 +65,16 @@ final class FamilyLibrary {
     } catch(JSONException e) { throw new IllegalStateException(e); }
   }
 
+  boolean changed(Context c) {
+    return !Objects.equals(previous,c.getSharedPreferences("family",0).getString("library",null));
+  }
+
   boolean save(Context c) {
+    if(changed(c)) return false;
     String value=root.toString();
     if(value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>LIMIT) return false;
     c.getSharedPreferences("family",0).edit().putString("library",value).apply();
+    previous=value;
     return true;
   }
 

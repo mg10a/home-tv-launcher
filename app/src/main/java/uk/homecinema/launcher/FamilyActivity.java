@@ -52,6 +52,15 @@ public final class FamilyActivity extends Activity {
     if(share!=null) edit(-1,share);
   }
 
+  @Override protected void onResume() {
+    super.onResume();
+    // A share can add a show while the original library is behind a provider.
+    if(artwork==null && lib.changed(this)) {
+      lib=FamilyLibrary.read(this);
+      render();
+    }
+  }
+
   int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
   LinearLayout layout(boolean vertical) {
     LinearLayout l=new LinearLayout(this);
@@ -98,7 +107,7 @@ public final class FamilyActivity extends Activity {
   }
   boolean save() {
     boolean ok=lib.save(this);
-    if(!ok) { note("Library full. Remove some artwork and try again."); lib=FamilyLibrary.read(this); }
+    if(!ok) { note("Couldn’t save. Check library size or reopen after another edit."); lib=FamilyLibrary.read(this); }
     render(); return ok;
   }
 
@@ -117,6 +126,8 @@ public final class FamilyActivity extends Activity {
       action(backup,"Import",()->document(IMPORT));
       label(body,"Backups contain private names and artwork. Store them somewhere private.",14,ICE);
     }
+    if(!manage && lib.active()!=null)
+      label(body,"Profile names are reminders. Check the active profile in the app before playing.",14,ICE);
     int columns=Math.max(1,Math.min(5,(getResources().getConfiguration().screenWidthDp-24)/170));
     LinearLayout row=null;
     int count=0;
@@ -134,10 +145,18 @@ public final class FamilyActivity extends Activity {
       for(int i=0;i<4;i++) {
         if(i%2==0) { row=layout(false); body.addView(row); }
         String service=ShowLinks.SERVICES[i];
-        action(row,service,()->guide(this,service,()->MainActivity.launchService(this,service)));
+        String hint=reminder(service);
+        action(row,service+(hint.isEmpty()?"":"\n"+hint),()->MainActivity.launchService(this,service));
       }
     }
     action(body,"Back to Halo",this::finish);
+  }
+
+  String reminder(String service) {
+    JSONObject person=lib.active();
+    if(person==null) return "";
+    String target=person.optString(service);
+    return target.isEmpty()?"Check profile in app":"Check profile · "+target;
   }
 
   void tile(LinearLayout row,JSONObject item,int index) {
@@ -170,14 +189,15 @@ public final class FamilyActivity extends Activity {
       info=names.toString();
     }
     label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
+    if(!manage && lib.active()!=null) label(card,reminder(show.service),14,Color.WHITE);
     card.setOnClickListener(v->{
       if(manage) options(index);
-      else guide(this,show.service,()->{
+      else {
         if(!MainActivity.tryProgramme(this,show)) {
           note("Search for "+show.title+" in "+show.service+".");
           MainActivity.launchService(this,show.service);
         }
-      });
+      }
     });
     card.setOnLongClickListener(v->{ options(index); return true; });
   }
@@ -292,6 +312,10 @@ public final class FamilyActivity extends Activity {
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
       .setOnDismissListener(d->{ artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
+      if(lib.changed(this)) {
+        note("The library changed. Reopen this editor before saving.");
+        lib=FamilyLibrary.read(this); render(); dialog.dismiss(); return;
+      }
       String n=title.getText().toString().trim();
       if(n.isEmpty()) { title.setError("Enter the programme name"); return; }
       MainActivity.Programme show=ShowLinks.parse(link.getText().toString(),n);
@@ -354,7 +378,7 @@ public final class FamilyActivity extends Activity {
             if(isFinishing() || isDestroyed()) return;
             new AlertDialog.Builder(this).setTitle("Replace Halo Family library?")
               .setMessage("Import "+restored.people.length()+" people and "+restored.shows.length()+" shows? Existing entries will be replaced.")
-              .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->{ lib=restored; save(); }).show();
+              .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->{ restored.previous=lib.previous; lib=restored; save(); }).show();
           });
         }
       } catch(Exception e) { runOnUiThread(()->note("Couldn’t use this file. Check the file type and size.")); }

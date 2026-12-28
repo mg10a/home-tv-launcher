@@ -54,6 +54,17 @@ public class FamilyTest {
     assertEquals("Other",copy.active().getString("Netflix"));
   }
 
+  @Test public void competingSharesCannotEraseSavedLibrary() throws Exception {
+    Context c=RuntimeEnvironment.getApplication();
+    FamilyLibrary first=FamilyLibrary.read(c), second=FamilyLibrary.read(c);
+    first.shows.getJSONObject(0).put("hidden",true);
+    assertTrue(first.save(c));
+    assertTrue(second.changed(c));
+    assertFalse(second.save(c));
+    assertTrue(FamilyLibrary.read(c).shows.getJSONObject(0).getBoolean("hidden"));
+    c.getSharedPreferences("family",0).edit().clear().commit();
+  }
+
   @Test public void libraryOpens() {
     FamilyActivity a=Robolectric.buildActivity(FamilyActivity.class).setup().get();
     assertTrue(a.body.getChildCount()>3);
