@@ -1,0 +1,21 @@
+name: Netflix TV selector checks
+on:
+  push:
+    branches: ['feature/halo-family-shows']
+    paths:
+      - 'app/src/main/assets/netflix-tv.js'
+      - 'tv-remote.js'
+      - 'tests/netflix-tv.py'
+      - '.github/workflows/netflix-tv.yml'
+permissions:
+  contents: read
+jobs:
+  selector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright==1.51.0
+      - run: python tests/netflix-tv.py
