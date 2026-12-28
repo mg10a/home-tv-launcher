@@ -75,3 +75,65 @@ jobs:
         with:
           name: Halo-VTech-Preview-4.1.7-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  sign-family:
+    name: Sign Halo Family release
+    needs: apk
+    if: github.repository == 'mg10a/home-tv-launcher' && github.event_name == 'push' && github.ref == 'refs/heads/release/halo-family'
+    runs-on: ubuntu-latest
+    environment: halo-family-signing
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      # No source checkout, repository scripts, caches or Gradle in the signing job.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Halo-Family-unsigned
+          path: incoming
+      - name: Validate release input
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=incoming/app-release-unsigned.apk
+          test -f "$apk" && test ! -L "$apk" || exit 1
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest"
+          if grep -Ei 'AccessibilityService|BIND_ACCESSIBILITY_SERVICE|ProfileService|android:debuggable' "$RUNNER_TEMP/manifest"; then exit 1; fi
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/package"
+          grep -E "^package: name='uk[.]homecinema[.]launcher[.]stable[.]family' versionCode='[0-9]+' versionName='[0-9]+[.][0-9]+[.][0-9]+'" "$RUNNER_TEMP/package"
+          version="$(sed -n "s/^package: .*versionName='\([0-9.]*\)'.*/\1/p" "$RUNNER_TEMP/package")"
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          echo "FAMILY_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Sign with the existing Family key
+        env:
+          KEYSTORE_B64: ${{ secrets.HALO_FAMILY_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.HALO_FAMILY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASS" || exit 1
+          key="$(mktemp "$RUNNER_TEMP/halo.XXXXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+          unset KEYSTORE_B64
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-key-alias halo-family \
+            --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --v4-signing-enabled false \
+            --out "Halo-Family-$FAMILY_VERSION.apk" incoming/app-release-unsigned.apk
+      - name: Require the original certificate and a single signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="Halo-Family-$FAMILY_VERSION.apk"
+          expected=dbf5df24546d400e2612755cc07925e83eaa2e73421e125fcac2468508003e9b
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/report"
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/report"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/report"
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Halo-Family-${{ env.FAMILY_VERSION }}-signed
+          path: Halo-Family-${{ env.FAMILY_VERSION }}.apk
+          if-no-files-found: error
+          overwrite: true
