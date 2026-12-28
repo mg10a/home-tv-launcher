@@ -29,7 +29,7 @@ public final class FamilyActivity extends Activity {
     String hint=name.isEmpty() ? "No profile mapped. Check the active profile in "+service+"."
       : "Use “"+name+"” in "+service+".";
     new AlertDialog.Builder(a).setTitle(p.optString("name")+"  ·  "+service)
-      .setMessage(hint+"\n\nHalo can’t check or switch the active profile. Check it before playing.")
+      .setMessage(hint+"\n\nIf enabled, Halo can try a visible picker. Verify the profile before playing.")
       .setPositiveButton("Open",(d,w)->open.run()).setNegativeButton("Cancel",null).show();
   }
 
@@ -54,11 +54,70 @@ public final class FamilyActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
+    ProfileService.cancel();
+    if(panel!=null && panel.isShowing()) updatePanel();
     // A share can add a show while the original library is behind a provider.
     if(artwork==null && lib.changed(this)) {
       lib=FamilyLibrary.read(this);
       render();
     }
+  }
+
+  AlertDialog panel;
+  LinearLayout details;
+
+  void diagnostics() {
+    details=form();
+    panel=new AlertDialog.Builder(this).setTitle("Profile diagnostics")
+      .setView(scroll(details)).setNegativeButton("Close",null).show();
+    updatePanel();
+  }
+
+  void updatePanel() {
+    details.removeAllViews();
+    SharedPreferences prefs=ProfileService.prefs(this);
+    JSONObject person=FamilyLibrary.read(this).active();
+    label(details,(ProfileService.running==null?"Disconnected":"Connected")+"  ·  "+
+      (person==null?"Choose a viewer first":person.optString("name")),18,ICE);
+    label(details,"Android grants broad screen access. After a Halo launch the picker checks the selected app for up to 12 seconds. Detect only never clicks. Auto-select tries one exact profile button. Always verify before playing.",14,Color.WHITE);
+    label(details,"Modes apply to all viewers on this phone. Results stay here, without names or screen text. Turn off the service in Android settings to revoke access.",14,ICE);
+    action(details,"Android accessibility settings",()->{
+      try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+      catch(ActivityNotFoundException e) { note("Open Accessibility in device settings."); }
+    });
+    for(int k=0;k<ShowLinks.SERVICES.length;k++) {
+      final int i=k;
+      String service=ShowLinks.SERVICES[i];
+      String target=person==null?"":person.optString(service);
+      label(details,service+"  ·  "+(target.isEmpty()?"No mapping":target),17,Color.WHITE);
+      long stamp=prefs.getLong("time"+i,0);
+      String report=stamp==0?"No test yet":java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.SHORT,java.text.DateFormat.MEDIUM).format(new java.util.Date(stamp))+
+        "  ·  "+prefs.getString("result"+i,"");
+      label(details,report,14,ICE);
+      LinearLayout row=layout(false); details.addView(row);
+      int mode=prefs.getInt("mode"+i,0);
+      action(row,ProfileService.MODES[mode]+" ▾",()->new AlertDialog.Builder(this)
+        .setTitle(service).setSingleChoiceItems(ProfileService.MODES,mode,(dialog,which)->{
+          dialog.dismiss();
+          Runnable choose=()->{ prefs.edit().putInt("mode"+i,which).apply(); updatePanel(); };
+          if(which!=2) choose.run();
+          else new AlertDialog.Builder(this).setTitle("Allow one profile click?")
+            .setMessage("For each "+service+" launch from Halo, try the current viewer’s exact name on a recognised picker. Applies to all viewers. This cannot verify the result or replace parental controls.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Allow", (d,w)->choose.run()).show();
+        }).show());
+      action(row,"Test app",()->{
+        if(target.isEmpty()) { note("Choose a viewer and set their "+service+" name first."); return; }
+        if(mode==0 || ProfileService.running==null) { note("Enable the service and choose Detect only or Auto-select."); return; }
+        MainActivity.launchService(this,service);
+        updatePanel();
+      });
+    }
+    action(details,"Clear results",()->{
+      SharedPreferences.Editor editor=prefs.edit();
+      for(int k=0;k<4;k++) editor.remove("time"+k).remove("result"+k);
+      editor.apply(); updatePanel();
+    });
   }
 
   int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -119,6 +178,7 @@ public final class FamilyActivity extends Activity {
     action(top,viewer(this),()->people(false));
     action(top,"+ Show",()->edit(-1,""));
     action(top,manage?"Done":"Manage",()->{ manage=!manage; render(); });
+    if(enabled(this)) action(body,"Profile diagnostics",this::diagnostics);
     label(body,manage?"All programmes":"Favourite shows",24,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
     if(manage) {
       LinearLayout backup=layout(false); body.addView(backup);
@@ -127,7 +187,7 @@ public final class FamilyActivity extends Activity {
       label(body,"Backups contain private names and artwork. Store them somewhere private.",14,ICE);
     }
     if(!manage && lib.active()!=null)
-      label(body,"Profile names are reminders. Check the active profile in the app before playing.",14,ICE);
+      label(body,"Check the active profile before playing. Halo can only select from a visible picker.",14,ICE);
     int columns=Math.max(1,Math.min(5,(getResources().getConfiguration().screenWidthDp-24)/170));
     LinearLayout row=null;
     int count=0;

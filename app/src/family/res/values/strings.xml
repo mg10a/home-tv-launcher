@@ -1,0 +1,3 @@
+<resources>
+  <string name="profile_picker_description">Checks for a matching streaming profile for 12 seconds after a Halo launch. Detect only reports a match. Auto-select can press one matching button. No screenshots or screen text are saved. Configure each app in Shows → Profile diagnostics.</string>
+</resources>
