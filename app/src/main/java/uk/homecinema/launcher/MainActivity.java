@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
   private WebView web,authWeb;
   private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
   private final ExecutorService pool=Executors.newFixedThreadPool(3);
-  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.5";
+  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.6";
   private static final String VTECH_PACKAGE="com.cams.vtech.mvb.pro";
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
@@ -179,21 +179,29 @@ public final class MainActivity extends Activity {
       this.title=title; this.service=service; this.url=url; this.packages=packages;
     }
   }
+  static final Programme PRIME=new Programme("Clarkson’s Farm","Prime Video","https://www.primevideo.com/detail/0SHGKA0J8D4G01ZGD647627NEJ",
+      "com.amazon.avod.thirdpartyclient","com.amazon.amazonvideo.livingroom");
   static final Programme[] SHOWS={
     new Programme("Monarch of the Glen","BBC iPlayer","https://www.bbc.co.uk/iplayer/episodes/p00tky0j/monarch-of-the-glen",
       "bbc.iplayer.android","com.bbc.iplayer.android","uk.co.bbc.iplayer"),
-    new Programme("Clarkson’s Farm","Prime Video","https://www.primevideo.com/detail/0SHGKA0J8D4G01ZGD647627NEJ",
-      "com.amazon.avod.thirdpartyclient","com.amazon.amazonvideo.livingroom"),
+    PRIME,
     new Programme("PAW Patrol","Netflix","https://www.netflix.com/title/80026226",
       "com.netflix.mediaclient","com.netflix.ninja")
   };
 
-  void openProgramme(Programme show) {
-    for(String pkg:show.packages) {
-      Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(show.url)).setPackage(pkg);
-      try { startActivity(intent); return; }
+  static boolean tryProgramme(Activity activity,Programme show) {
+    String[] links = "Prime Video".equals(show.service)
+      ? PrimeShareActivity.links(activity,show.url) : new String[]{show.url};
+    for(String pkg:show.packages) for(String link:links) {
+      Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)).setPackage(pkg);
+      try { activity.startActivity(intent); return true; }
       catch(android.content.ActivityNotFoundException | SecurityException ignored) {}
     }
+    return false;
+  }
+
+  void openProgramme(Programme show) {
+    if(tryProgramme(this,show)) return;
     Toast.makeText(this,"Direct link unavailable. Search for "+show.title+" in "+show.service+".",Toast.LENGTH_LONG).show();
     launchEntertainment(show.service);
   }
