@@ -1,3 +1,5 @@
+> Retired. Do not enable the old services. [4.3.0](HALO_FAMILY_4.3.0.md) removes all profile inspection and automation.
+
 # Samsung profile inspection · 4.2.2
 
 This separate temporary preview uses uk.homecinema.launcher.inspect.family. Keep old installations. Disable Halo profile picker under 4.2.1 before enabling the 4.2.2 service. Use Shows → Manage to export/import your private viewer library or enter exact names locally. Android accessibility permissions do not transfer.

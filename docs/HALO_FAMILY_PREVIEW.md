@@ -1,3 +1,5 @@
+> Historical 4.2.0 notes. For the current release and signing procedure see [4.3.0](HALO_FAMILY_4.3.0.md).
+
 # Halo Family 4.2.0 preview
 
 This branch includes the tested PR #19 source and the 28 December handover on main. Keep both older installed apps. Use the **Halo-Family-4.2.0-APK** artifact only. Package uk.homecinema.launcher.family has independent WebView and native storage. The single hosted dashboard stays unchanged.
