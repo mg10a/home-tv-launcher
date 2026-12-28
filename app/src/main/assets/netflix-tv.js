@@ -60,9 +60,29 @@
     if (typeof haVerified === 'undefined' || !haVerified || typeof eufyWsCommand !== 'function')
       throw Error('offline');
     const reply = await eufyWsCommand({type:'call_service',domain:'script',service:'halo_netflix_tv',
-      service_data:data,return_response:true},35000);
+      service_data:data,return_response:true},data.operation === 'menu' ? 12000 : 75000);
     if (!reply.success || !reply.result?.response) throw Error('unconfirmed');
     return reply.result.response;
+  }
+  async function power() {
+    if (busy) return;
+    busy = true;
+    page('Turning on the TV…','Waiting for the living room LG and Chromecast. This won’t start Netflix.');
+    node('progress','').setAttribute('aria-label','Waiting for TV power');
+    closeButton('Hide · Power check will continue').focus();
+    try {
+      const result = await call({operation:'power'});
+      if (result.status !== 'on') throw Error();
+      page('TV is on','Home Assistant reports the LG and Chromecast are both on.');
+    } catch (e) {
+      page('Check your TV','Could not confirm TV power. Check Home Assistant and the Chromecast connection.');
+    } finally {
+      busy = false;
+      if (dialog.open) {
+        button('Choose a Netflix profile',load,dialog,'primary').focus();
+        closeButton();
+      }
+    }
   }
   async function start(person, slot, watch, picker) {
     if (busy) return;
@@ -101,7 +121,7 @@
         let preferred;
         people.forEach((p,i) => {
           const card = button(p.name, () => {
-            page(p.name,'This interrupts playback. Check the TV profile order before continuing. Halo will aim for position '+(i+1)+' and cannot verify the result.');
+            page(p.name,'This wakes the TV if needed and interrupts playback. Check the TV profile order before continuing. Halo will aim for position '+(i+1)+' and cannot verify the result.');
             let picker = false;
             const mode = button('',null,dialog);
             function modeLabel() {
@@ -119,6 +139,7 @@
           node('span',p.title || 'Switch profile only',card);
           if (p.name === viewer) preferred = card;
         });
+        button('Turn on TV',power,dialog,'primary');
         closeButton();
         (preferred || grid.firstChild).focus();
       };

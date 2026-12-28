@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     if(cmd.domain!=='script'||cmd.service!=='halo_netflix_tv'||!cmd.return_response)throw Error();
     requests.push(cmd.service_data);
     const people=['One','Two','Three','Four'].map((name,i)=>({name,title:i===3?'':'Programme '+i}));
-    return {success:true,result:{response:cmd.service_data.operation==='menu'?{people}:{status:'sent'}}}
+    return {success:true,result:{response:cmd.service_data.operation==='menu'?{people}:{status:cmd.service_data.operation==='power'?'on':'sent'}}}
   }}""")
   for i in range(2): p.add_script_tag(path='app/src/main/assets/netflix-tv.js')
   assert p.locator('#halo-tv').count()==1
@@ -33,10 +33,17 @@ with sync_playwright() as pw:
    p.get_by_text('Check your TV',exact=True).wait_for()
    assert p.evaluate('requests.at(-1)')==dict(operation='switch' if i==3 else 'watch',slot=i+1,picker=i==1),p.evaluate('requests')
    p.get_by_text('Close',exact=True).click()
+  p.locator('#halo-tv').tap()
+  p.get_by_role('button',name='Turn on TV',exact=True).tap()
+  p.get_by_text('TV is on',exact=True).wait_for()
+  assert p.evaluate('requests.at(-1)')==dict(operation='power')
+  p.get_by_role('button',name='Choose a Netflix profile').click()
+  p.wait_for_selector('.tv-grid')
+  p.get_by_role('button',name='Close',exact=True).click()
   p.evaluate("haVerified=false")
   p.locator('#halo-tv').tap()
   p.get_by_text('TV controls unavailable').wait_for()
-  assert p.evaluate('requests.length')==8
+  assert p.evaluate('requests.length')==11
   p.evaluate("haVerified=true;window.eufyWsCommand=async()=>({success:false})")
   p.get_by_role('button',name='Try again',exact=True).tap()
   p.get_by_text('TV controls unavailable').wait_for()
