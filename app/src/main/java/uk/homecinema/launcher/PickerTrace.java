@@ -14,7 +14,7 @@ final class PickerTrace {
   static final Pattern PRIVATE=Pattern.compile("(@|://|\\d{4}|[\\r\\n]|[\\p{Cf}])");
   final String wanted;
   int nodes,visible,clickable,buttons,descriptions,texts,profileHints,near,exact,hops=-1;
-  boolean sensitive,limit,missing,foreign;
+  boolean sensitive,input,limit,missing,foreign,editControl;
   String source="none",kind="none";
   final PickerScan<Boolean> picker;
   private final List<String> labels=new ArrayList<>();
@@ -39,6 +39,7 @@ final class PickerTrace {
     if(s.isEmpty()) return 0;
     if(channel.equals("text")) texts++; else descriptions++;
     if(AUTH.matcher(s).find()) { sensitive=true; return 0; }
+    if(s.toLowerCase(Locale.ROOT).matches(".*(edit|remove|delete) profiles?.*")) editControl=true;
     boolean hint=PROFILE.matcher(s).find();
     if(hint) profileHints++;
     int match=wanted.isEmpty()?0:s.equals(wanted)?3:s.equalsIgnoreCase(wanted)?2:
@@ -65,13 +66,13 @@ final class PickerTrace {
   }
 
   String summary() {
-    if(sensitive) return "Protected screen or input field · inspection stopped";
+    if(sensitive) return (input?"Editable or password field":"Protected label")+" · inspection stopped";
     return "nodes "+nodes+", visible "+visible+", text "+texts+", descriptions "+descriptions+
       ", clickable "+clickable+", buttons "+buttons+", profile hints "+profileHints+
       "\nheading "+(picker.heading?"yes":"no")+", exact "+exact+", near "+near+
       ", best "+kind+" ("+source+"), click distance "+(hops<0?"none":hops)+
       "\n4.2.1 rule: "+(limit||missing||foreign?"incomplete":picker.summary())+
-      (limit?" · scan limit":"")+(missing?" · missing child":"")+(foreign?" · other package":"");
+      (editControl?" · edit/remove control detected":"")+(limit?" · scan limit":"")+(missing?" · missing child":"")+(foreign?" · other package":"");
   }
 
   static final class History {

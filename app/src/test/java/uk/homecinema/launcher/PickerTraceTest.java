@@ -36,6 +36,14 @@ public class PickerTraceTest {
     assertEquals("",f.local());
     assertFalse(f.summary().contains("Example"));
   }
+  @Test public void identifyEditGuardWithoutCopyingText() {
+    PickerTrace f=new PickerTrace("Viewer");
+    f.visit("Who's watching?",null,true,false,false,-1,false);
+    f.visit(null,"Edit profiles",true,true,true,0,true);
+    assertTrue(f.summary().contains("edit/remove control detected"));
+    assertFalse(f.summary().contains("Edit profiles"));
+    assertFalse(f.picker.ready());
+  }
   @Test public void noMappingAndBoundedHistory() {
     PickerTrace.History h=new PickerTrace.History();
     for(int i=0;i<15;i++) {

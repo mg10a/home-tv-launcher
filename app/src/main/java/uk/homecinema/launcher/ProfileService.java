@@ -86,7 +86,7 @@ public final class ProfileService extends AccessibilityService {
     f.nodes++;
     if(!PACKAGES[provider].equals(String.valueOf(n.getPackageName()))) { f.foreign=true; return; }
     if(n.isVisibleToUser()) {
-      if(n.isPassword() || n.isEditable()) { f.sensitive=true; return; }
+      if(n.isPassword() || n.isEditable()) { f.input=true; f.sensitive=true; return; }
       if(n.isClickable()) {
         distance=0;
         eligible=n.isEnabled() && depth>0 && n.getChildCount()<=4;

@@ -2,7 +2,7 @@
   <application>
     <service android:name="uk.homecinema.launcher.ProfileService"
         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-        android:exported="true" android:label="Halo profile picker">
+        android:exported="true" android:label="Halo profile picker 4.2.2">
       <intent-filter>
         <action android:name="android.accessibilityservice.AccessibilityService"/>
       </intent-filter>

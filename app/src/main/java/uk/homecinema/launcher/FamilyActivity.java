@@ -107,7 +107,7 @@ public final class FamilyActivity extends Activity {
   }
 
   void askInspect(int i) {
-    if(ProfileService.running==null) { note("Enable Halo profile picker in Accessibility first."); return; }
+    if(ProfileService.running==null) { note("Enable Halo profile picker 4.2.2 in Accessibility first."); return; }
     new AlertDialog.Builder(this).setTitle("Inspect "+ShowLinks.SERVICES[i]+"?")
       .setMessage("Read visible labels and button information for up to 25 seconds without clicking. Open the profile chooser yourself if needed. Avoid sign-in and PIN screens.\n\nSome profile labels may include names. They stay in memory for up to five minutes. The report keeps counts and match results until cleared.")
       .setPositiveButton("Inspect",(d,w)->{
@@ -122,7 +122,7 @@ public final class FamilyActivity extends Activity {
     JSONObject person=FamilyLibrary.read(this).active();
     label(details,(ProfileService.running==null?"Disconnected":"Connected")+"  ·  "+
       (person==null?"Choose a viewer first":person.optString("name")),18,ICE);
-    label(details,"Android grants broad screen access. After a Halo launch the picker checks the selected app for up to 12 seconds. Detect only never clicks. Auto-select tries one exact profile button. Always verify before playing.",14,Color.WHITE);
+    label(details,"Enable Halo profile picker 4.2.2 in Android settings. This grants broad screen access. After a Halo launch the picker checks the selected app for up to 12 seconds. Detect only never clicks. Auto-select tries one exact profile button. Always verify before playing.",14,Color.WHITE);
     label(details,"Inspect runs once, even with the mode Off. It never clicks. Open the profile list, wait a few seconds and return here. Keep Disney+ off if unused. Modes apply to all viewers. Revoke access in Android settings.",14,ICE);
     action(details,"Android accessibility settings",()->{
       try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
@@ -158,7 +158,7 @@ public final class FamilyActivity extends Activity {
             .setMessage("For each "+service+" launch from Halo, try the current viewer’s exact name on a recognised picker. Applies to all viewers. This cannot verify the result or replace parental controls.")
             .setNegativeButton("Cancel",null).setPositiveButton("Allow", (d,w)->choose.run()).show();
         }).show());
-      action(row,"Test app",()->{
+      action(row,"Test mode",()->{
         if(target.isEmpty()) { note("Choose a viewer and set their "+service+" name first."); return; }
         if(mode==0 || ProfileService.running==null) { note("Enable the service and choose Detect only or Auto-select."); return; }
         MainActivity.launchService(this,service);

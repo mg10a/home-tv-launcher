@@ -4,7 +4,7 @@ This separate temporary preview uses uk.homecinema.launcher.inspect.family. Keep
 
 ## Device test
 
-1. Choose a viewer. Open Shows → Profile diagnostics. Enable Halo profile picker for Halo Family 4.2.2 in Android accessibility settings. Check Connected.
+1. Choose a viewer. Open Shows → Profile diagnostics. Enable Halo profile picker 4.2.2 for Halo Family 4.2.2 in Android accessibility settings. Check Connected.
 2. Leave modes Off. Select Inspect beside Netflix, wait on the chooser for a few seconds and return to Halo. Repeat for BBC iPlayer. Inspect uses the normal app launch, not a title link. If the app bypasses the picker, open it manually.
 3. For Prime Video, pause briefly on the existing profile and then manually open the profile chooser during the same 25-second inspection. Stop there. Do not sign in or enter PINs. Disney+ can stay off.
 4. Details shows each service report. Review and copy report combines the latest results. Paste that text for troubleshooting. Keep Private labels on the phone. Clear results when done and disable accessibility if no longer needed.
