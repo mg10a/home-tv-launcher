@@ -73,6 +73,49 @@ public final class FamilyActivity extends Activity {
     updatePanel();
   }
 
+  void showReport() {
+    StringBuilder safe=new StringBuilder("Halo 4.2.2 · Android API "+android.os.Build.VERSION.SDK_INT);
+    SharedPreferences prefs=ProfileService.prefs(this);
+    for(int i=0;i<4;i++) {
+      String result=prefs.getString("result"+i,"");
+      if(!result.isEmpty()) safe.append("\n\n").append(ShowLinks.SERVICES[i]).append("\n").append(result);
+    }
+    LinearLayout content=form();
+    label(content,safe.toString(),15,Color.WHITE).setTextIsSelectable(true);
+    new AlertDialog.Builder(this).setTitle("Report without names")
+      .setView(scroll(content)).setNegativeButton("Close",null)
+      .setPositiveButton("Copy report",(d,w)->{
+        ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("Halo diagnostics",safe.toString()));
+        note("Report copied");
+      }).show();
+  }
+
+  void localView(int i) {
+    String value=ProfileService.localLabels[i];
+    if(value==null) { note("No labels available. Try Inspect again."); return; }
+    LinearLayout content=form();
+    label(content,"Private · may show profile names. This view is excluded from Copy report.",14,ICE);
+    label(content,value,15,Color.WHITE);
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Last relevant labels")
+      .setView(scroll(content)).setNegativeButton("Close",null).create();
+    dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    dialog.show();
+    Runnable close=dialog::dismiss;
+    content.postDelayed(close,60000);
+    dialog.setOnDismissListener(d->content.removeCallbacks(close));
+  }
+
+  void askInspect(int i) {
+    if(ProfileService.running==null) { note("Enable Halo profile picker in Accessibility first."); return; }
+    new AlertDialog.Builder(this).setTitle("Inspect "+ShowLinks.SERVICES[i]+"?")
+      .setMessage("Read visible labels and button information for up to 25 seconds without clicking. Open the profile chooser yourself if needed. Avoid sign-in and PIN screens.\n\nSome profile labels may include names. They stay in memory for up to five minutes. The report keeps counts and match results until cleared.")
+      .setPositiveButton("Inspect",(d,w)->{
+        ProfileService.inspectApp(this,i);
+        updatePanel();
+      }).setNegativeButton("Cancel",null).show();
+  }
+
   void updatePanel() {
     details.removeAllViews();
     SharedPreferences prefs=ProfileService.prefs(this);
@@ -80,12 +123,13 @@ public final class FamilyActivity extends Activity {
     label(details,(ProfileService.running==null?"Disconnected":"Connected")+"  ·  "+
       (person==null?"Choose a viewer first":person.optString("name")),18,ICE);
     label(details,"Android grants broad screen access. After a Halo launch the picker checks the selected app for up to 12 seconds. Detect only never clicks. Auto-select tries one exact profile button. Always verify before playing.",14,Color.WHITE);
-    label(details,"Modes apply to all viewers on this phone. Results stay here, without names or screen text. Turn off the service in Android settings to revoke access.",14,ICE);
+    label(details,"Inspect runs once, even with the mode Off. It never clicks. Open the profile list, wait a few seconds and return here. Keep Disney+ off if unused. Modes apply to all viewers. Revoke access in Android settings.",14,ICE);
     action(details,"Android accessibility settings",()->{
       try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
       catch(ActivityNotFoundException e) { note("Open Accessibility in device settings."); }
     });
-    for(int k=0;k<ShowLinks.SERVICES.length;k++) {
+    action(details,"Review and copy report",this::showReport);
+    for(int k:new int[]{0,3,1,2}) {
       final int i=k;
       String service=ShowLinks.SERVICES[i];
       String target=person==null?"":person.optString(service);
@@ -94,7 +138,15 @@ public final class FamilyActivity extends Activity {
       String report=stamp==0?"No test yet":java.text.DateFormat.getDateTimeInstance(
         java.text.DateFormat.SHORT,java.text.DateFormat.MEDIUM).format(new java.util.Date(stamp))+
         "  ·  "+prefs.getString("result"+i,"");
-      label(details,report,14,ICE);
+      label(details,report.split("\\n",2)[0],14,ICE);
+      LinearLayout tests=layout(false); details.addView(tests);
+      action(tests,"Inspect",()->askInspect(i));
+      if(stamp!=0) action(tests,"Details",()->{
+        LinearLayout box=form();
+        label(box,report,15,Color.WHITE);
+        new AlertDialog.Builder(this).setTitle(service).setView(scroll(box)).setNegativeButton("Close",null).show();
+      });
+      if(ProfileService.localLabels[i]!=null) action(tests,"Private labels",()->localView(i));
       LinearLayout row=layout(false); details.addView(row);
       int mode=prefs.getInt("mode"+i,0);
       action(row,ProfileService.MODES[mode]+" ▾",()->new AlertDialog.Builder(this)
@@ -115,7 +167,7 @@ public final class FamilyActivity extends Activity {
     }
     action(details,"Clear results",()->{
       SharedPreferences.Editor editor=prefs.edit();
-      for(int k=0;k<4;k++) editor.remove("time"+k).remove("result"+k);
+      for(int k=0;k<4;k++) { ProfileService.clearLocal(k); editor.remove("time"+k).remove("result"+k); }
       editor.apply(); updatePanel();
     });
   }

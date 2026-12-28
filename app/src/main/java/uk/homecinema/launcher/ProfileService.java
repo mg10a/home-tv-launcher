@@ -20,6 +20,89 @@ public final class ProfileService extends AccessibilityService {
   private AccessibilityNodeInfo candidate;
   private final Runnable check=this::scan;
 
+  // Separate, read-only path: no calls into the automatic picker or its click handler.
+  static final int INSPECT_MS=25000;
+  static final String[] localLabels=new String[4];
+  static final Handler expiry=new Handler(Looper.getMainLooper());
+  static final Runnable[] erase=new Runnable[4];
+  private PickerTrace.History history;
+  private long started;
+  private final Runnable inspectTick=this::inspectScreen;
+
+  static void clearLocal(int i) {
+    if(erase[i]!=null) expiry.removeCallbacks(erase[i]);
+    erase[i]=null;
+    localLabels[i]=null;
+  }
+
+  static void inspectApp(Context c,int i) {
+    if(!FamilyActivity.enabled(c) || running==null) return;
+    cancel();
+    clearLocal(i);
+    Intent launch=c.getPackageManager().getLaunchIntentForPackage(PACKAGES[i]);
+    if(launch==null) { record(c,i,"App unavailable · check installation"); return; }
+    JSONObject viewer=FamilyLibrary.read(c).active();
+    String name=viewer==null?"":viewer.optString(ShowLinks.SERVICES[i]).trim();
+    try { c.startActivity(launch); }
+    catch(ActivityNotFoundException | SecurityException ex) { record(c,i,"Launch failed"); return; }
+    running.beginInspection(i,name);
+  }
+
+  private void beginInspection(int i,String name) {
+    provider=i; wanted=name; mode=0; scans=0;
+    last="Inspecting";
+    history=new PickerTrace.History();
+    started=SystemClock.elapsedRealtime();
+    end=started+INSPECT_MS;
+    record(this,i,"Inspection started · no final report yet");
+    handler.postDelayed(inspectTick,250);
+  }
+
+  private void inspectScreen() {
+    if(provider<0 || history==null) return;
+    long now=SystemClock.elapsedRealtime();
+    if(now>=end) { stop("25 seconds elapsed"); return; }
+    AccessibilityNodeInfo root=null;
+    try {
+      history.polls++;
+      root=getRootInActiveWindow();
+      if(root==null) history.empty++;
+      else if(!PACKAGES[provider].equals(String.valueOf(root.getPackageName()))) {
+        history.other++;
+        if(history.seen>0) { stop("Left provider"); return; }
+      } else {
+        PickerTrace frame=new PickerTrace(wanted);
+        readTree(root,frame,0,-1,false);
+        history.add((int)((now-started)/1000),frame);
+        if(frame.sensitive) { stop("Protected screen"); return; }
+      }
+      handler.postDelayed(inspectTick,Math.min(650,Math.max(1,end-SystemClock.elapsedRealtime())));
+    } catch(RuntimeException e) { stop("Could not read screen"); }
+    finally { if(root!=null) root.recycle(); }
+  }
+
+  private void readTree(AccessibilityNodeInfo n,PickerTrace f,int depth,int distance,boolean eligible) {
+    if(f.nodes>=240 || depth>32 || SystemClock.elapsedRealtime()>=end) { f.limit=true; return; }
+    f.nodes++;
+    if(!PACKAGES[provider].equals(String.valueOf(n.getPackageName()))) { f.foreign=true; return; }
+    if(n.isVisibleToUser()) {
+      if(n.isPassword() || n.isEditable()) { f.sensitive=true; return; }
+      if(n.isClickable()) {
+        distance=0;
+        eligible=n.isEnabled() && depth>0 && n.getChildCount()<=4;
+      }
+      f.visit(n.getText(),n.getContentDescription(),n.isEnabled(),n.isClickable(),
+        String.valueOf(n.getClassName()).endsWith("Button"),distance,
+        eligible && n.isEnabled() && distance>=0 && distance<=2);
+    }
+    for(int k=0;k<n.getChildCount() && !f.sensitive && !f.limit;k++) {
+      AccessibilityNodeInfo child=n.getChild(k);
+      if(child==null) { f.missing=true; continue; }
+      try { readTree(child,f,depth+1,distance<0?-1:distance+1,eligible); }
+      finally { child.recycle(); }
+    }
+  }
+
   static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences("picker421",MODE_PRIVATE);
   }
@@ -28,7 +111,7 @@ public final class ProfileService extends AccessibilityService {
     prefs(c).edit().putString("result"+i,result).putLong("time"+i,System.currentTimeMillis()).apply();
   }
   static void cancel() {
-    if(running!=null && running.provider>=0) running.stop("Returned to Halo · "+running.last);
+    if(running!=null && running.provider>=0) running.stop(running.history!=null?"Returned to Halo":"Returned to Halo · "+running.last);
   }
 
   // Called only after startActivity succeeds, on the same main thread as service callbacks.
@@ -39,6 +122,7 @@ public final class ProfileService extends AccessibilityService {
     if(i<0) return;
     int mode=prefs(c).getInt("mode"+i,0);
     if(mode==0) return;
+    clearLocal(i);
     if(!PACKAGES[i].equals(pkg)) { record(c,i,"Unsupported app variant · skipped"); return; }
     JSONObject p=FamilyLibrary.read(c).active();
     String name=p==null?"":p.optString(service).trim();
@@ -74,7 +158,17 @@ public final class ProfileService extends AccessibilityService {
   private void stop(String result) {
     handler.removeCallbacks(check);
     clearCandidate();
-    if(provider>=0) record(this,provider,result+" · "+scans+" scans");
+    handler.removeCallbacks(inspectTick);
+    if(provider>=0 && history!=null) {
+      int i=provider;
+      if(!history.local.isEmpty()) {
+        localLabels[i]=history.local;
+        erase[i]=()->clearLocal(i);
+        expiry.postDelayed(erase[i],300000);
+      }
+      record(this,i,history.report(result,!wanted.isEmpty()));
+      history=null;
+    } else if(provider>=0) record(this,provider,result+" · "+scans+" scans");
     provider=-1; wanted=null;
   }
   private void clearCandidate() {
@@ -85,6 +179,10 @@ public final class ProfileService extends AccessibilityService {
   @Override public void onAccessibilityEvent(AccessibilityEvent event) {
     if(provider<0) return;
     if(SystemClock.elapsedRealtime()>=end) { stop("Timed out · "+last); return; }
+    if(history!=null) {
+      if(event.getEventType()==AccessibilityEvent.TYPE_VIEW_CLICKED) history.manual++;
+      return;
+    }
     if(event.getEventType()==AccessibilityEvent.TYPE_VIEW_CLICKED) {
       stop("Manual action · "+last);
     } else if(event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&

@@ -7,12 +7,12 @@ android {
     namespace 'uk.homecinema.launcher'
     compileSdk 35
     defaultConfig {
-        applicationId family ? 'uk.homecinema.launcher.assist.family' : haloPreview ? 'uk.homecinema.launcher.vtechpreview' : showsPreview ? 'uk.homecinema.launcher.shows' : 'uk.homecinema.launcher'
-        manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.2.1' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
+        applicationId family ? 'uk.homecinema.launcher.inspect.family' : haloPreview ? 'uk.homecinema.launcher.vtechpreview' : showsPreview ? 'uk.homecinema.launcher.shows' : 'uk.homecinema.launcher'
+        manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.2.2' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode (family ? 421 : 417)
-        versionName (family ? '4.2.1' : '4.1.7')
+        versionCode (family ? 422 : 417)
+        versionName (family ? '4.2.2' : '4.1.7')
     }
     if (family) {
         sourceSets.debug.manifest.srcFile 'src/family/AndroidManifest.xml'
