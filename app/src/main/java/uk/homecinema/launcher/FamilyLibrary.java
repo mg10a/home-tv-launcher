@@ -91,6 +91,61 @@ final class FamilyLibrary {
     return false;
   }
 
+  static int builtIn(String url) {
+    for(int i=0;i<MainActivity.SHOWS.length;i++) {
+      MainActivity.Programme show=MainActivity.SHOWS[i];
+      if(ShowLinks.parse(show.url,"").url.equals(url)) return i;
+    }
+    return -1;
+  }
+
+  static boolean kids(JSONObject item) {
+    return item.optBoolean("kids",builtIn(item.optString("url"))==2);
+  }
+
+  boolean matches(JSONObject item,int filter) {
+    if(!visible(item)) return false;
+    boolean shared=item.optJSONArray("owners").length()==0;
+    return filter==0 || (filter==1 && !shared) || (filter==2 && shared) ||
+      (filter==3 && kids(item));
+  }
+
+  private String recentKey() { return "recent."+root.optString("active"); }
+
+  JSONArray recent(Context c) {
+    try { return new JSONArray(c.getSharedPreferences("family",0).getString(recentKey(),"[]")); }
+    catch(JSONException e) { return new JSONArray(); }
+  }
+
+  void remember(Context c,String url) {
+    JSONArray old=recent(c), next=new JSONArray().put(url);
+    for(int i=0;i<old.length() && next.length()<10;i++)
+      if(!url.equals(old.optString(i))) next.put(old.optString(i));
+    c.getSharedPreferences("family",0).edit().putString(recentKey(),next.toString()).apply();
+  }
+
+  void clearRecent(Context c) {
+    c.getSharedPreferences("family",0).edit().remove(recentKey()).apply();
+  }
+
+  List<Integer> shelf(Context c,int filter) {
+    ArrayList<Integer> list=new ArrayList<>();
+    if(filter==4) {
+      JSONArray history=recent(c);
+      for(int n=0;n<history.length();n++) {
+        for(int i=0;i<shows.length();i++) {
+          JSONObject show=shows.optJSONObject(i);
+          if(visible(show) && history.optString(n).equals(show.optString("url"))) {
+            list.add(i); break;
+          }
+        }
+      }
+    } else {
+      for(int i=0;i<shows.length();i++) if(matches(shows.optJSONObject(i),filter)) list.add(i);
+    }
+    return list;
+  }
+
   boolean visible(JSONObject show) {
     JSONArray owners=show.optJSONArray("owners");
     return !show.optBoolean("hidden") &&

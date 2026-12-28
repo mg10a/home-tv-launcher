@@ -12,6 +12,7 @@ import android.widget.*;
 import org.json.*;
 import java.io.*;
 import java.util.*;
+import java.util.List;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class FamilyActivity extends Activity {
@@ -36,8 +37,15 @@ public final class FamilyActivity extends Activity {
   FamilyLibrary lib;
   LinearLayout body;
   boolean manage;
+  int filter;
+  final String[] sections={"All","Mine","Family","Kids","Recent"};
+  @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+    super.onConfigurationChanged(config);
+    if(artwork==null) render();
+  }
   String art;
   Button artwork;
+  private static final int[] PROVIDER_ORDER={0,1,3,2};
   static final int PICK=1, EXPORT=2, IMPORT=3;
   static final int INK=0xff0c192d, BLUE=0xff243b59, ICE=0xffa6dfff;
 
@@ -55,7 +63,7 @@ public final class FamilyActivity extends Activity {
   @Override protected void onResume() {
     super.onResume();
     // A share can add a show while the original library is behind a provider.
-    if(artwork==null && lib.changed(this)) {
+    if(artwork==null && (lib.changed(this) || (filter==4 && !manage))) {
       lib=FamilyLibrary.read(this);
       render();
     }
@@ -111,45 +119,87 @@ public final class FamilyActivity extends Activity {
     render(); return ok;
   }
 
+  void sectionTabs() {
+    HorizontalScrollView scroll=new HorizontalScrollView(this);
+    scroll.setHorizontalScrollBarEnabled(false);
+    LinearLayout tabs=layout(false);
+    scroll.addView(tabs); body.addView(scroll);
+    for(int i=0;i<sections.length;i++) {
+      if(i==1 && lib.active()==null) continue;
+      int choice=i;
+      Button tab=action(tabs,sections[i],()->{ filter=choice; render(); });
+      LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
+      params.width=dp(82); params.weight=0; tab.setLayoutParams(params);
+      if(i==filter) {
+        style(tab,0xff166b78);
+        tab.setSelected(true);
+        tab.post(()->{ if(tab.isAttachedToWindow()) {
+          scroll.scrollTo(Math.max(0,tab.getLeft()-dp(84)),0);
+          if(!tab.isInTouchMode()) tab.requestFocus();
+        }});
+      }
+    }
+  }
+
   void render() {
     body=layout(true); body.setBackgroundColor(INK);
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
     ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(INK); setContentView(s);
+    if(lib.active()==null && filter==1) filter=0;
+    String viewer=lib.active()==null?"Family":lib.active().optString("name");
+    label(body,"H A L O    /    ENTERTAINMENT",12,ICE).setLetterSpacing(0.08f);
+    label(body,manage?"Manage shows":viewer+" · Shows",25,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
     LinearLayout top=layout(false); body.addView(top);
     action(top,viewer(this),()->people(false));
     action(top,"+ Show",()->edit(-1,""));
     action(top,manage?"Done":"Manage",()->{ manage=!manage; render(); });
-    label(body,manage?"All programmes":"Favourite shows",24,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
+    if(!manage) sectionTabs();
     if(manage) {
+      SharedPreferences preferences=getSharedPreferences("family",0);
+      CheckBox start=new CheckBox(this);
+      start.setText("Open Shows when Halo starts");
+      start.setChecked(preferences.getBoolean("showsFirst",false));
+      start.setOnCheckedChangeListener((v,on)->preferences.edit().putBoolean("showsFirst",on).apply());
+      body.addView(start);
+      action(body,"Clear recent shows for "+viewer,()->{
+        lib.clearRecent(this); note("Recent shows cleared");
+      });
       LinearLayout backup=layout(false); body.addView(backup);
       action(backup,"Export",()->document(EXPORT));
       action(backup,"Import",()->document(IMPORT));
       label(body,"Backups contain private names and artwork. Store them somewhere private.",14,ICE);
     }
-    if(!manage && lib.active()!=null)
-      label(body,"Choose the matching profile in the app before playing.",14,ICE);
-    int columns=Math.max(1,Math.min(5,(getResources().getConfiguration().screenWidthDp-24)/170));
+    if(!manage) {
+      String subtitle=filter==4?"Recently opened here · playback stays in the service":
+        filter==3?"Shows marked for kids · use provider PINs for parental controls":
+        filter==2?"Favourites everyone can see":filter==1?"Shows assigned to you":
+        "Your library · check the profile in each streaming app";
+      label(body,subtitle,14,ICE);
+    }
+    int columns=Math.max(1,Math.min(5,(getResources().getConfiguration().screenWidthDp-24)/158));
     LinearLayout row=null;
     int count=0;
-    for(int i=0;i<lib.shows.length();i++) {
+    List<Integer> shelf=new ArrayList<>();
+    if(manage) { for(int i=0;i<lib.shows.length();i++) shelf.add(i); }
+    else shelf=lib.shelf(this,filter);
+    for(int i:shelf) {
       JSONObject item=lib.shows.optJSONObject(i);
-      if(!manage && !lib.visible(item)) continue;
       if(count++%columns==0) { row=layout(false); body.addView(row); }
       tile(row,item,i);
     }
-    if(count==0) label(body,"Add a show or share a programme link to Halo Family.",16,ICE);
+    if(count==0) label(body,filter==4?"Open a programme in Halo to see it here.":filter==3?"Edit a show and tick Kids to add it here.":"Add a show or share a programme link to Halo Family.",16,ICE);
     while(count++%columns!=0) add(row,new Space(this));
     if(!manage) {
       label(body,"Continue Watching",21,Color.WHITE);
       label(body,"Open the service to resume with its active profile.",14,ICE);
       for(int i=0;i<4;i++) {
         if(i%2==0) { row=layout(false); body.addView(row); }
-        String service=ShowLinks.SERVICES[i];
+        String service=ShowLinks.SERVICES[PROVIDER_ORDER[i]];
         String hint=reminder(service);
         action(row,service+(hint.isEmpty()?"":"\n"+hint),()->MainActivity.launchService(this,service));
       }
     }
-    action(body,"Back to Halo",this::finish);
+    action(body,"Halo dashboard",this::finish);
   }
 
   String reminder(String service) {
@@ -163,12 +213,16 @@ public final class FamilyActivity extends Activity {
     MainActivity.Programme show=ShowLinks.parse(item.optString("url"),item.optString("title"));
     LinearLayout card=layout(true);
     style(card,0xff172c46); add(row,card);
-    if(item.has("art")) {
+    int builtIn=FamilyLibrary.builtIn(show.url);
+    if(item.has("art") || builtIn>=0) {
       ImageView image=new ImageView(this);
-      byte[] bytes=Base64.decode(item.optString("art"),Base64.DEFAULT);
-      image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
+      if(item.has("art")) {
+        byte[] bytes=Base64.decode(item.optString("art"),Base64.DEFAULT);
+        image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
+      } else image.setImageBitmap(Covers.get(this,builtIn));
+      image.setClipToOutline(true); image.setBackground(shape(INK,false));
       image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-      card.addView(image,-1,dp(94));
+      card.addView(image,-1,dp(105));
     } else {
       int[] colors={0xff92223f,0xff086596,0xff314caa,0xff922862};
       TextView cover=label(card,show.title.substring(0,show.title.offsetByCodePoints(0,1)),34,Color.WHITE);
@@ -177,7 +231,7 @@ public final class FamilyActivity extends Activity {
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
     label(card,show.title,17,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-    label(card,show.service,13,ICE);
+    label(card,show.service+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
     JSONArray owners=item.optJSONArray("owners");
     String info=owners.length()==0?"★ Family":"Personal";
     if(manage && owners.length()>0) {
@@ -193,7 +247,8 @@ public final class FamilyActivity extends Activity {
     card.setOnClickListener(v->{
       if(manage) options(index);
       else {
-        if(!MainActivity.tryProgramme(this,show)) {
+        if(MainActivity.tryProgramme(this,show)) lib.remember(this,show.url);
+        else {
           note("Search for "+show.title+" in "+show.service+".");
           MainActivity.launchService(this,show.service);
         }
@@ -235,7 +290,7 @@ public final class FamilyActivity extends Activity {
       .setItems(choices.toArray(new String[0]),(d,w)->{
         if(w<=lib.people.length()) {
           put(lib.root,"active",w==0?"":lib.people.optJSONObject(w-1).optString("id"));
-          save(); if(home) finish();
+          filter=0; save(); if(home) finish();
         } else if(w==lib.people.length()+1) profile(null,home);
         else new AlertDialog.Builder(this).setTitle("Edit viewer")
           .setItems(choices.subList(1,lib.people.length()+1).toArray(new String[0]),
@@ -282,7 +337,7 @@ public final class FamilyActivity extends Activity {
         put(p,key,value.isEmpty()?null:value);
       });
       put(lib.root,"active",p.optString("id"));
-      save(); dialog.dismiss();
+      filter=0; save(); dialog.dismiss();
     });
   }
 
@@ -297,7 +352,9 @@ public final class FamilyActivity extends Activity {
     if(source!=null) label(form,"From "+source.service,14,ICE);
     art=item.optString("art",null);
     artwork=action(form,art==null?"Choose artwork":"Change artwork",()->document(PICK));
-    action(form,"Use title initials",()->{ art=null; artwork.setText("Choose artwork"); });
+    action(form,"Restore default cover",()->{ art=null; artwork.setText("Choose artwork"); });
+    CheckBox kids=new CheckBox(this); kids.setText("Kids · include in the children’s section");
+    kids.setChecked(FamilyLibrary.kids(item)); form.addView(kids);
     label(form,"Leave everyone unticked for a shared family favourite.",14,ICE);
     Map<String,CheckBox> boxes=new LinkedHashMap<>();
     for(int i=0;i<lib.people.length();i++) {
@@ -325,6 +382,7 @@ public final class FamilyActivity extends Activity {
       }
       JSONArray owners=new JSONArray();
       boxes.forEach((id,box)->{ if(box.isChecked()) owners.put(id); });
+      put(item,"kids",kids.isChecked());
       put(item,"title",n); put(item,"url",show.url); put(item,"owners",owners); put(item,"art",art);
       if(index<0) lib.shows.put(item);
       if(save()) note("Saved to "+show.service+" favourites in Halo");

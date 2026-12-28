@@ -69,4 +69,39 @@ public class FamilyTest {
     FamilyActivity a=Robolectric.buildActivity(FamilyActivity.class).setup().get();
     assertTrue(a.body.getChildCount()>3);
   }
+
+  @Test public void recentIsPerViewerAndRespectsVisibility() throws Exception {
+    Context c=RuntimeEnvironment.getApplication();
+    FamilyLibrary lib=FamilyLibrary.read(c);
+    String id=java.util.UUID.randomUUID().toString();
+    lib.people.put(new JSONObject().put("id",id).put("name","Viewer"));
+    assertEquals(java.util.Arrays.asList(2),lib.shelf(c,3));
+    JSONObject show=lib.shows.getJSONObject(0);
+    show.getJSONArray("owners").put(id);
+    lib.root.put("active",id);
+    assertEquals(java.util.Arrays.asList(0),lib.shelf(c,1));
+    assertEquals(java.util.Arrays.asList(1,2),lib.shelf(c,2));
+    lib.remember(c,show.getString("url"));
+    lib.remember(c,show.getString("url"));
+    assertEquals(java.util.Arrays.asList(0),lib.shelf(c,4));
+    lib.root.put("active","");
+    assertTrue(lib.shelf(c,4).isEmpty());
+    lib.root.put("active",id);
+    show.put("hidden",true);
+    assertTrue(lib.shelf(c,4).isEmpty());
+    lib.clearRecent(c);
+    assertEquals(0,lib.recent(c).length());
+  }
+
+  @Test public void releaseContainsNoServices() throws Exception {
+    Context c=RuntimeEnvironment.getApplication();
+    android.content.pm.PackageInfo info=c.getPackageManager().getPackageInfo(c.getPackageName(),
+      android.content.pm.PackageManager.GET_SERVICES);
+    assertTrue(info.services==null || info.services.length==0);
+  }
+
+  @Test public void bundledArtHasAllThreePanels() {
+    Context c=RuntimeEnvironment.getApplication();
+    for(int i=0;i<3;i++) assertTrue(Covers.get(c,i).getWidth()>Covers.get(c,i).getHeight());
+  }
 }

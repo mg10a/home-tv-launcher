@@ -73,6 +73,8 @@ public final class MainActivity extends Activity {
     // Fetch current HTML on a cold launch without clearing sign-in or album preferences.
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
+    if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
+      startActivity(new Intent(this,FamilyActivity.class));
   }
 
   @Override protected void onResume() {
@@ -94,6 +96,7 @@ public final class MainActivity extends Activity {
         who.onclick=()=>AndroidLauncher.chooseViewer();
         shows.parentElement.style.flexWrap='wrap';
         shows.before(who);
+        shows.style.background="linear-gradient(115deg,#185e76,#284978)";
         who.textContent=
       """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
   }
