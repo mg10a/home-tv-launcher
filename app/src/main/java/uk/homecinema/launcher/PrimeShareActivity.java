@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PrimeShareActivity extends Activity {
+  private static final String SEASON_ONE="amzn1.dv.gti.e1255a8e-97c3-421d-b4ef-189178a4fc3b";
   private static final String KEY="clarksonTitle";
   private static final Pattern URL=Pattern.compile("https://[^\\s<>]+");
   private static final Pattern ID=Pattern.compile(
@@ -39,6 +40,8 @@ public final class PrimeShareActivity extends Activity {
   static String[] links(Context context,String web) {
     String id=context.getSharedPreferences("shows",MODE_PRIVATE)
       .getString(KEY,Uri.parse(web).getLastPathSegment());
+    // The retail page ID is not a GTI. Correct both the default and older saved links.
+    if("0SHGKA0J8D4G01ZGD647627NEJ".equals(id)) id=SEASON_ONE;
     String detail="/detail?gti="+id+"&territory=GB";
     return new String[]{"https://app.primevideo.com"+detail,
       "https://watch.amazon.co.uk"+detail,"https://watch.amazon.com"+detail,
