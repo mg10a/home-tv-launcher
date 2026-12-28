@@ -2,16 +2,17 @@ plugins { id 'com.android.application' }
 // A separate APK for testing the VTech shortcut without replacing a signed Halo install.
 def haloPreview = providers.gradleProperty('haloPreview').map { it.toBoolean() }.orElse(false).get()
 def showsPreview = providers.gradleProperty('showsPreview').isPresent()
+def family = providers.gradleProperty('familyPreview').isPresent()
 android {
     namespace 'uk.homecinema.launcher'
     compileSdk 35
     defaultConfig {
-        applicationId haloPreview ? 'uk.homecinema.launcher.vtechpreview' : showsPreview ? 'uk.homecinema.launcher.shows' : 'uk.homecinema.launcher'
-        manifestPlaceholders = [haloAppLabel: haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
+        applicationId family ? 'uk.homecinema.launcher.family' : haloPreview ? 'uk.homecinema.launcher.vtechpreview' : showsPreview ? 'uk.homecinema.launcher.shows' : 'uk.homecinema.launcher'
+        manifestPlaceholders = [haloAppLabel: family ? 'Halo Family' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode 417
-        versionName '4.1.7'
+        versionCode (family ? 420 : 417)
+        versionName (family ? '4.2.0' : '4.1.7')
     }
     testOptions { unitTests { includeAndroidResources = true } }
     buildTypes { release { minifyEnabled false } }

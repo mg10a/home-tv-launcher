@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
             settings.before(button);
           })()
           """,null);
+        refreshFamily();
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
@@ -72,6 +73,29 @@ public final class MainActivity extends Activity {
     // Fetch current HTML on a cold launch without clearing sign-in or album preferences.
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    refreshFamily();
+  }
+
+  private void refreshFamily() {
+    if(!FamilyActivity.enabled(this) || web==null || web.getUrl()==null ||
+        !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
+    web.evaluateJavascript("""
+      (() => {
+        const shows=document.getElementById('halo-shows');
+        if(!shows) return;
+        const who=document.getElementById('halo-who') || document.createElement('button');
+        who.id='halo-who';
+        who.className='launcher-link';
+        who.style.cssText='max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        who.onclick=()=>AndroidLauncher.chooseViewer();
+        shows.parentElement.style.flexWrap='wrap';
+        shows.before(who);
+        who.textContent=
+      """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
   }
 
   private void fitWebViewsToWindow() {
@@ -157,10 +181,21 @@ public final class MainActivity extends Activity {
       } catch(PackageManager.NameNotFoundException|SecurityException e) { return ""; }
     }
 
+    @JavascriptInterface public void chooseViewer() {
+      runOnUiThread(()->{
+        if(FamilyActivity.enabled(MainActivity.this) && web.getUrl()!=null &&
+            isLauncher(android.net.Uri.parse(web.getUrl())))
+          startActivity(new Intent(MainActivity.this,FamilyActivity.class).putExtra("choose",true));
+      });
+    }
     @JavascriptInterface public void showProgrammes() {
       runOnUiThread(() -> {
         if(isFinishing() || isDestroyed() || web.getUrl()==null ||
             !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
+        if(FamilyActivity.enabled(MainActivity.this)) {
+          startActivity(new Intent(MainActivity.this,FamilyActivity.class));
+          return;
+        }
         String[] titles=new String[SHOWS.length];
         for(int i=0;i<SHOWS.length;i++) titles[i]=SHOWS[i].title+"  ·  "+SHOWS[i].service;
         new android.app.AlertDialog.Builder(MainActivity.this)
@@ -169,7 +204,7 @@ public final class MainActivity extends Activity {
       });
     }
     @JavascriptInterface public void openApp(String name) {
-      runOnUiThread(() -> launchEntertainment(name));
+      runOnUiThread(() -> FamilyActivity.guide(MainActivity.this,name,()->launchEntertainment(name)));
     }
   }
   static final class Programme {
@@ -190,8 +225,8 @@ public final class MainActivity extends Activity {
   };
 
   static boolean tryProgramme(Activity activity,Programme show) {
-    String[] links = "Prime Video".equals(show.service)
-      ? PrimeShareActivity.links(activity,show.url) : new String[]{show.url};
+    String[] links = show==PRIME
+      ? PrimeShareActivity.links(activity,show.url) : ShowLinks.targets(show);
     for(String pkg:show.packages) for(String link:links) {
       Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)).setPackage(pkg);
       try { activity.startActivity(intent); return true; }
@@ -206,15 +241,17 @@ public final class MainActivity extends Activity {
     launchEntertainment(show.service);
   }
 
-  private void launchEntertainment(String name) {
+  private void launchEntertainment(String name) { launchService(this,name); }
+
+  static void launchService(Activity activity,String name) {
     String[] names={"NOW","Netflix","Disney+","YouTube","BBC iPlayer","ITVX","Prime Video","Apple TV","Spotify","JustWatch","NordVPN","Sonos","Yoto","MyVTech Baby Pro"};
     if(!Arrays.asList(names).contains(name))return;
-    PackageManager pm=getPackageManager();
+    PackageManager pm=activity.getPackageManager();
     String[] packages="Yoto".equals(name)?new String[]{"com.yotoplay.yoto"}:"Sonos".equals(name)?new String[]{"com.sonos.acr2","com.sonos.acr"}:"MyVTech Baby Pro".equals(name)?new String[]{VTECH_PACKAGE}:new String[0];
     for(String pkg:packages){
       Intent launch=pm.getLaunchIntentForPackage(pkg);
       if(launch==null)launch=pm.getLeanbackLaunchIntentForPackage(pkg);
-      if(launch!=null){try{startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
+      if(launch!=null){try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
     }
     // Query both TV and phone launchers so the installed platform variant is used.
     for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}) {
@@ -233,10 +270,10 @@ public final class MainActivity extends Activity {
         if(!same)continue;
         Intent launch=new Intent(Intent.ACTION_MAIN).addCategory(category);
         launch.setClassName(match.activityInfo.packageName,match.activityInfo.name);
-        try{startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
+        try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
       }
     }
-    Toast.makeText(this,name+" app not found. Check it is installed on this device.",Toast.LENGTH_LONG).show();
+    Toast.makeText(activity,name+" app not found. Check it is installed on this device.",Toast.LENGTH_LONG).show();
   }
 
   private boolean isSamsungFood(android.net.Uri uri) {

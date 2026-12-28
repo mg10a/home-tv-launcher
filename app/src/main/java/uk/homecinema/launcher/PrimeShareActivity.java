@@ -42,6 +42,10 @@ public final class PrimeShareActivity extends Activity {
       .getString(KEY,Uri.parse(web).getLastPathSegment());
     // The retail page ID is not a GTI. Correct both the default and older saved links.
     if("0SHGKA0J8D4G01ZGD647627NEJ".equals(id)) id=SEASON_ONE;
+    return targets(id);
+  }
+
+  static String[] targets(String id) {
     String detail="/detail?gti="+id+"&territory=GB";
     return new String[]{"https://app.primevideo.com"+detail,
       "https://watch.amazon.co.uk"+detail,"https://watch.amazon.com"+detail,
@@ -51,6 +55,15 @@ public final class PrimeShareActivity extends Activity {
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
     Intent input=getIntent();
+    if(FamilyActivity.enabled(this)) {
+      if(Intent.ACTION_SEND.equals(input.getAction()) && "text/plain".equals(input.getType())) {
+        CharSequence value=input.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if(value!=null && value.length()<=8192)
+          startActivity(new Intent(this,FamilyActivity.class).putExtra("share",value.toString()));
+      }
+      finish();
+      return;
+    }
     String id=Intent.ACTION_SEND.equals(input.getAction()) && "text/plain".equals(input.getType())
       ? titleId(input.getStringExtra(Intent.EXTRA_TEXT)) : null;
     if(id==null) {
