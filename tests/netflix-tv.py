@@ -38,7 +38,7 @@ with sync_playwright() as pw:
   p.get_by_text('TV controls unavailable').wait_for()
   assert p.evaluate('requests.length')==8
   p.evaluate("haVerified=true;window.eufyWsCommand=async()=>({success:false})")
-  p.get_by_text('Try again').tap()
+  p.get_by_role('button',name='Try again',exact=True).tap()
   p.get_by_text('TV controls unavailable').wait_for()
   assert not errors,errors
   print(width,'touch, remote, four slots, no duplicate injection, offline passed')
