@@ -1,3 +1,0 @@
-<resources>
-  <string name="profile_picker_description">Checks for a profile for 12 seconds after a configured launch. Auto-select can press one matching button. Inspect is a separate 25 second read-only test. Limited labels stay in memory for five minutes. Configure in Shows → Profile diagnostics.</string>
-</resources>

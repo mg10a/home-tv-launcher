@@ -77,7 +77,6 @@ public final class MainActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    if(FamilyActivity.enabled(this)) ProfileService.cancel();
     refreshFamily();
   }
 
@@ -231,7 +230,6 @@ public final class MainActivity extends Activity {
     for(String pkg:show.packages) for(String link:links) {
       Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)).setPackage(pkg);
       try { activity.startActivity(intent);
-        ProfileService.launched(activity,show.service,pkg);
         return true; }
       catch(android.content.ActivityNotFoundException | SecurityException ignored) {}
     }
@@ -251,12 +249,12 @@ public final class MainActivity extends Activity {
     if(!Arrays.asList(names).contains(name))return;
     PackageManager pm=activity.getPackageManager();
     String[] packages="Yoto".equals(name)?new String[]{"com.yotoplay.yoto"}:"Sonos".equals(name)?new String[]{"com.sonos.acr2","com.sonos.acr"}:"MyVTech Baby Pro".equals(name)?new String[]{VTECH_PACKAGE}:new String[0];
-    int provider=ProfileService.index(name);
-    if(provider>=0 && FamilyActivity.enabled(activity)) packages=new String[]{ProfileService.PACKAGES[provider]};
+    int provider=Arrays.asList(ShowLinks.SERVICES).indexOf(name);
+    if(provider>=0 && FamilyActivity.enabled(activity)) packages=ShowLinks.packagesFor(name);
     for(String pkg:packages){
       Intent launch=pm.getLaunchIntentForPackage(pkg);
       if(launch==null)launch=pm.getLeanbackLaunchIntentForPackage(pkg);
-      if(launch!=null){try{activity.startActivity(launch);ProfileService.launched(activity,name,pkg);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
+      if(launch!=null){try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
     }
     // Query both TV and phone launchers so the installed platform variant is used.
     for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}) {
@@ -275,10 +273,9 @@ public final class MainActivity extends Activity {
         if(!same)continue;
         Intent launch=new Intent(Intent.ACTION_MAIN).addCategory(category);
         launch.setClassName(match.activityInfo.packageName,match.activityInfo.name);
-        try{activity.startActivity(launch);ProfileService.launched(activity,name,match.activityInfo.packageName);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
+        try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
       }
     }
-    if(provider>=0 && FamilyActivity.enabled(activity)) ProfileService.record(activity,provider,"App not found");
     Toast.makeText(activity,name+" app not found. Check it is installed on this device.",Toast.LENGTH_LONG).show();
   }
 

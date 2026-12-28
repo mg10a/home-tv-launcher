@@ -1,9 +1,0 @@
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/profile_picker_description"
-    android:packageNames="com.netflix.mediaclient,com.amazon.avod.thirdpartyclient,com.disney.disneyplus,bbc.iplayer.android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeViewClicked"
-    android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="true"
-    android:canPerformGestures="false"
-    android:isAccessibilityTool="false"
-    android:notificationTimeout="0"/>

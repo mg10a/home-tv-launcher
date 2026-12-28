@@ -5,6 +5,10 @@ import java.util.regex.*;
 
 final class ShowLinks {
   static final String[] SERVICES={"Netflix","Prime Video","Disney+","BBC iPlayer"};
+  static String[] packagesFor(String service) {
+    for(MainActivity.Programme p:MainActivity.SHOWS) if(service.equals(p.service)) return p.packages;
+    return "Disney+".equals(service)?new String[]{"com.disney.disneyplus"}:new String[0];
+  }
   static final String GTI="amzn1.dv.gti.e1255a8e-97c3-421d-b4ef-189178a4fc3b";
   static final String PRIME="https://app.primevideo.com/detail?gti=";
   private static final Pattern URL=Pattern.compile("https://[^\\s<>]+");

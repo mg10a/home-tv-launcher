@@ -35,32 +35,22 @@ jobs:
           gradle-version: '8.10.2'
       - name: Check production dashboard
         run: node --test tests/production-launcher.test.cjs tests/vtech-app-shortcut.test.cjs tests/ha-remote-focus.test.cjs tests/tv-remote-navigation.test.cjs
-      - name: Test and build Halo Family
-        run: gradle -Pandroid.useAndroidX=true -PfamilyPreview=true :app:testDebugUnitTest :app:assembleDebug --no-daemon
-      - name: Verify Family preview and use a dedicated signing key when configured
-        env:
-          KEYSTORE: ${{ secrets.HALO_FAMILY_KEYSTORE_BASE64 }}
-          STORE_PASS: ${{ secrets.HALO_FAMILY_PASSWORD }}
+      - name: Test and assemble unsigned Family release
+        run: gradle -Pandroid.useAndroidX=true -PfamilyPreview=true :app:testReleaseUnitTest :app:assembleRelease --no-daemon
+      - name: Check Family package and reject accessibility components
         run: |
           set -eu
-          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          if [ -n "$KEYSTORE" ]; then
-            umask 077
-            trap 'rm -f "$RUNNER_TEMP/family.p12"' EXIT
-            printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/family.p12"
-            "$tools/apksigner" sign --ks "$RUNNER_TEMP/family.p12" --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out Halo-Family-4.2.2.apk "$apk"
-          else
-            echo "::warning::Temporary signing key. Export your library before changing builds."
-            cp "$apk" Halo-Family-4.2.2.apk
-          fi
-          "$tools/aapt" dump badging Halo-Family-4.2.2.apk | grep -F "package: name='uk.homecinema.launcher.inspect.family'"
-          "$tools/aapt" dump xmltree Halo-Family-4.2.2.apk AndroidManifest.xml | grep -F "uk.homecinema.launcher.ProfileService"
-          "$tools/apksigner" verify --print-certs Halo-Family-4.2.2.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/family-badging"
+          grep -F "package: name='uk.homecinema.launcher.stable.family'" "$RUNNER_TEMP/family-badging"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/family-manifest"
+          if grep -Ei 'AccessibilityService|BIND_ACCESSIBILITY_SERVICE|ProfileService|android:debuggable' "$RUNNER_TEMP/family-manifest"; then exit 1; fi
+          "$tools/zipalign" -c 4 "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Halo-Family-4.2.2-APK
-          path: Halo-Family-4.2.2.apk
+          name: Halo-Family-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Build debug APK
         run: gradle -Pandroid.useAndroidX=true :app:testDebugUnitTest :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
@@ -84,3 +74,21 @@ jobs:
         with:
           name: Halo-VTech-Preview-4.1.7-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  offline-tool:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Prepare the AOSP APK signer for offline use
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir signer
+          cp "$tools/lib/apksigner.jar" signer/
+          cp "$tools/NOTICE.txt" signer/NOTICE.txt || cp /usr/share/common-licenses/Apache-2.0 signer/LICENSE
+          sha256sum signer/apksigner.jar
+          java -jar signer/apksigner.jar version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AOSP-signer
+          path: signer/
+          retention-days: 1
