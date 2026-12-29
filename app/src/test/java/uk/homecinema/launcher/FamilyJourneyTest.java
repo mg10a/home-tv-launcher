@@ -22,4 +22,20 @@ public class FamilyJourneyTest {
       assertTrue(a.body.getChildCount()>0);
     }
   }
+
+  @Test public void viewerButtonFollowsRenderedSnapshotWithoutReloadingStorage() throws Exception {
+    try (var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
+      FamilyActivity a=controller.get();
+      String id=java.util.UUID.randomUUID().toString();
+      a.lib.people.put(new org.json.JSONObject().put("id",id).put("name","Test viewer"));
+      a.lib.root.put("active",id);
+      for(int i=0;i<5;i++){
+        a.filter=i;
+        a.render();
+        android.view.ViewGroup top=(android.view.ViewGroup)a.body.getChildAt(2);
+        assertEquals("Test viewer ▾",((android.widget.Button)top.getChildAt(0)).getText().toString());
+      }
+      assertEquals("Family ▾",FamilyActivity.viewer(a));
+    }
+  }
 }

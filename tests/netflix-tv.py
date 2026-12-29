@@ -51,3 +51,35 @@ with sync_playwright() as pw:
   print(width,'touch, remote, four slots, no duplicate injection, offline passed')
   p.close()
  b.close()
+
+# A menu response or a confirmed write from a retired socket must not cross sessions.
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+ p=b.new_page()
+ p.set_default_timeout(3000)
+ p.route('**/*',lambda route:route.abort())
+ p.set_content('<button id="halo-shows">Shows</button>')
+ p.evaluate("""()=>{
+  window.haVerified=true;window.haSocket={readyState:1};window.writes=0;
+  window.people=['One','Two','Three','Four'].map(name=>({name,title:''}));
+  window.eufyWsCommand=cmd=>new Promise(resolve=>{
+    if(cmd.service_data.operation!=='menu')writes++;
+    window.respond=result=>resolve({success:true,result:{response:result}});
+  });
+  window.swap=()=>{haSocket={readyState:1};dispatchEvent(new Event('home-states-updated'))};
+ }""")
+ p.add_script_tag(path='app/src/main/assets/netflix-tv.js')
+ p.locator('#halo-tv').click()
+ p.evaluate('swap();respond({people})')
+ assert not p.locator('.tv-grid').count()
+ p.locator('dialog .dismiss').click()
+ p.locator('#halo-tv').click()
+ p.evaluate('respond({people})')
+ p.locator('.tv-grid button').first.click()
+ p.locator('dialog .primary').click()
+ p.evaluate("swap();respond({status:'sent'})")
+ assert p.evaluate('writes===1')
+ assert 'Commands sent' not in p.locator('dialog').inner_text()
+ assert 'Could not confirm' in p.locator('dialog').inner_text()
+ print('Retired Netflix menu and delayed command response isolated')
+ b.close()

@@ -154,12 +154,14 @@ public final class FamilyActivity extends Activity {
     body=layout(true); body.setBackgroundColor(INK);
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
     ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(INK); setContentView(s);
-    if(lib.active()==null && filter==1) filter=0;
-    String viewer=lib.active()==null?"Family":lib.active().optString("name");
+    // The title, viewer picker and shelf must use the same validated snapshot.
+    JSONObject activeViewer=lib.active();
+    if(activeViewer==null && filter==1) filter=0;
+    String viewer=activeViewer==null?"Family":activeViewer.optString("name");
     label(body,"H A L O    /    ENTERTAINMENT",12,ICE).setLetterSpacing(0.08f);
     label(body,manage?"Manage shows":viewer+" · Shows",25,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
     LinearLayout top=layout(false); body.addView(top);
-    action(top,viewer(this),()->people(false));
+    action(top,viewer+" ▾",()->people(false));
     action(top,"+ Show",()->edit(-1,""));
     action(top,manage?"Done":"Manage",()->{ manage=!manage; render(); });
     if(!manage && getCallingActivity()!=null && enabled(this))

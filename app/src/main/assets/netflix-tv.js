@@ -44,6 +44,20 @@
   dialog.setAttribute('aria-labelledby','halo-tv-heading');
   document.body.append(dialog);
   let busy = false, previousPage = null, unread = false;
+  // A slot only has meaning on the connection that supplied its menu.
+  const connection = () => typeof haSocket === 'undefined' ? null : haSocket;
+  let menuSocket = null;
+  window.addEventListener('home-states-updated', () => {
+    if (!menuSocket || (menuSocket === connection() && haVerified)) return;
+    menuSocket = null;
+    unread = false;
+    previousPage = null;
+    if (!busy) entry.textContent = 'Netflix TV';
+    if (!dialog.open && !busy) { dialog.replaceChildren(); return; }
+    page('Connection changed',busy ? 'Check the TV. A request may still be running.' :
+      'Reopen Netflix TV to load the current profiles.');
+    closeButton().focus();
+  });
   function showResult() {
     unread = !dialog.open;
     entry.textContent = unread ? 'Netflix TV · Result' : 'Netflix TV';
@@ -91,8 +105,11 @@
   async function call(data) {
     if (typeof haVerified === 'undefined' || !haVerified || typeof eufyWsCommand !== 'function')
       throw Error('offline');
+    const socket = connection();
+    if (socket !== menuSocket || (socket && socket.readyState !== 1)) throw Error('changed');
     const reply = await eufyWsCommand({type:'call_service',domain:'script',service:'halo_netflix_tv',
       service_data:data,return_response:true},data.operation === 'menu' ? 12000 : 75000);
+    if (socket !== connection() || socket !== menuSocket || !haVerified) throw Error('changed');
     if (!reply.success || !reply.result?.response) throw Error('unconfirmed');
     return reply.result.response;
   }
@@ -142,6 +159,7 @@
   async function load() {
     if (busy) return;
     busy = true;
+    menuSocket = connection();
     page('Who’s watching?','Connecting to Home Assistant…');
     closeButton().focus();
     try {
