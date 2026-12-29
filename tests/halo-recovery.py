@@ -58,5 +58,30 @@ with sync_playwright() as pw:
             warm=burst(p,1)
             print('Room',folder,n,'cold and recovery [registry, history]',cold,warm,flush=True)
             assert warm==[0,2]
+            if folder=='.':
+                assert cold==[3,2]
+                # Drop an old chart in flight and reconnect to an empty account.
+                p.evaluate('''()=>{
+                  openRoomDetails('Test');
+                  haVerified=false;dispatchEvent(new Event('home-states-updated'));
+                  haStates={};haSocket=makeSocket();haVerified=true;
+                  dispatchEvent(new Event('home-states-updated'));
+                }''')
+                p.wait_for_timeout(100)
+                assert not p.locator('.room-detail polyline').count()
+                assert p.evaluate('haSocket.calls.length')==3
+                assert 'No recorded data' in p.locator('.room-history-chart').inner_text()
+                # A warm registry must not retain an error or suppress a retry.
+                p.evaluate('''()=>{
+                  haStates['sensor.fixture_1']={entity_id:'sensor.fixture_1',state:'21',
+                    attributes:{friendly_name:'Test sensor',device_class:'temperature'}};
+                  window.origSend=haSocket.send;
+                  haSocket.send=()=>{throw Error('offline')};
+                  openRoomDetails('Test');
+                }''')
+                p.wait_for_function("document.querySelector('.room-history-chart').innerText.includes('No recorded data')")
+                p.evaluate("haSocket.send=origSend;openRoomDetails('Test')")
+                p.wait_for_function("document.querySelectorAll('.room-detail polyline').length===1")
+                print('Room session isolation and transport retry passed',flush=True)
             p.close()
     browser.close()
