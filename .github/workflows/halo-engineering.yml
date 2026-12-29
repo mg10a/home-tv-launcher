@@ -1,0 +1,24 @@
+name: Isolated Halo recovery
+on:
+  push:
+    branches: ['review/halo-family-engineering']
+    paths-ignore: ['docs/**', 'README.md']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 205bda13c160af1b1ac0974fa53ed99838419b40
+          path: original
+          persist-credentials: false
+      - run: python -m pip install playwright==1.51.0
+      - run: timeout 60s python tests/halo-recovery.py
+      - run: python tests/halo-ux.py
+      - run: python tests/netflix-tv.py
