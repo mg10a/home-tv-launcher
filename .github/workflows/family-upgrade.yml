@@ -1,0 +1,98 @@
+name: Offline signed Family upgrade rehearsal
+on:
+  push:
+    branches: ['review/family-443-validation']
+    paths: ['.github/workflows/family-upgrade.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch signed baseline from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52408106627
+          name: Halo-Family-4.4.1-signed
+      - name: Fetch signed preview from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52626828979
+          name: Halo-Family-4.4.3-signed
+      - name: Verify the two packages before installing
+        run: |
+          set -eu
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          echo '38efe7c3dacfc2b4e7a82218ec8c5ed48562cfe43052a097638f2b0871865f12  Halo-Family-4.4.1.apk' | sha256sum -c -
+          for v in 1 3; do
+            file="Halo-Family-4.4.$v.apk"
+            sha256sum "$file"
+            "$tools/apksigner" verify --verbose --print-certs "$file" > verify
+            grep -Fx 'Number of signers: 1' verify
+            grep -Fx 'Signer #1 certificate SHA-256 digest: dbf5df24546d400e2612755cc07925e83eaa2e73421e125fcac2468508003e9b' verify
+            grep -E 'Verified using v2 scheme.*true' verify
+            grep -E 'Verified using v3 scheme.*true' verify
+            "$tools/aapt" dump badging "$file" > badge
+            grep -F "package: name='uk.homecinema.launcher.stable.family' versionCode='44$v' versionName='4.4.$v'" badge
+            "$tools/aapt" dump permissions "$file" > "permissions$v"
+          done
+          diff -u permissions1 permissions3
+      - name: Boot a disposable Android 15 emulator
+        run: |
+          set -eu
+          if ! test -w /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          image="system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n HaloTest -k "$image" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd HaloTest -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none -no-metrics > emulator.log 2>&1 &
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -25 emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Replace in place and exercise native Share without a provider
+        run: |
+          set -eu
+          package=uk.homecinema.launcher.stable.family
+          share() {
+            adb shell am start -W -n "$package/uk.homecinema.launcher.PrimeShareActivity" -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://www.netflix.com/title/12345678
+            sleep 2
+            adb shell uiautomator dump /sdcard/fixture.xml
+            adb exec-out cat /sdcard/fixture.xml > screen.xml
+            grep -qi 'Add show' screen.xml
+            grep -q '12345678' screen.xml
+          }
+          adb install Halo-Family-4.4.1.apk
+          share
+          adb shell input keyevent KEYCODE_BACK
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > before
+          adb install -r Halo-Family-4.4.3.apk
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > after
+          grep -q firstInstallTime before
+          diff -u before after
+          adb shell dumpsys package "$package" | grep versionCode=443
+          share
+          adb shell settings put system user_rotation 1
+          sleep 2
+          adb shell uiautomator dump /sdcard/rotated.xml
+          adb exec-out cat /sdcard/rotated.xml > rotated.xml
+          grep -qi 'Add show' rotated.xml
+          python - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          a,b=[ET.parse(f).getroot().get('rotation') for f in ['screen.xml','rotated.xml']]
+          print('Android display rotations',a,b)
+          assert a!=b
+          PYTHON
+          adb shell input keyevent KEYCODE_DPAD_DOWN
+          adb shell input keyevent KEYCODE_BACK
+          echo 'Signed upgrade, package continuity and native Share passed'
