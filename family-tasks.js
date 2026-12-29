@@ -4,19 +4,19 @@
 const entity='todo.family_tasks',root=document.getElementById('familyTodoPanel');if(!root)return;
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n},button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const ready=()=>typeof haVerified!=='undefined'&&haVerified&&typeof haSocket!=='undefined'&&haSocket.readyState===1;
+const ready=()=>typeof haVerified!=='undefined'&&haVerified&&typeof haSocket!=='undefined'&&haSocket?.readyState===1;
 let items=[],loading=false,busy=false,error='',last=0,all=false,person="Everyone";
 function request(command){return new Promise((resolve,reject)=>{if(!ready())return reject(Error('Connect Home Assistant'));const socket=haSocket,id=haRequestId++;const clean=()=>{clearTimeout(timer);socket.removeEventListener('message',receive);socket.removeEventListener('close',closed)};const closed=()=>{clean();reject(Error('Home Assistant disconnected'))};const receive=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.id!==id||m.type!=='result')return;clean();m.success?resolve(m.result):reject(Error(m.error?.message||'Request failed'))};const timer=setTimeout(()=>{clean();reject(Error('Home Assistant timed out'))},20000);socket.addEventListener('message',receive);socket.addEventListener('close',closed);socket.send(JSON.stringify({id,...command}));})}
 const service=(name,data,response=false)=>request({type:'call_service',domain:'todo',service:name,target:{entity_id:entity},service_data:data,...(response?{return_response:true}:{})});
 function meta(item){const text=item.description||'',match=text.match(/\n\[Family task data\]\n([\s\S]+)$/);if(match){try{return JSON.parse(match[1])}catch{}}return {created:(text.match(/Created: (.+)/)?.[1]||''),owners:(text.match(/Assigned to: (.+)/)?.[1]||'').split(',').map(s=>s.trim()).filter(Boolean),repeat:/fortnightly/i.test(text)?14:/every Sunday/i.test(text)?7:0,status:item.status==='completed'?'completed':'pending',notes:match?'':text.replace(/^(Assigned to|Created|Repeat|Status):.*$/gm,'').trim()};}
 function description(m){return 'Assigned to: '+(m.owners.join(', ')||'Anyone')+'\nCreated: '+m.created+'\nRepeat: '+(m.repeat?'every '+m.repeat+' days':'one-off')+'\nStatus: '+m.status+'\n'+(m.notes||'')+'\n[Family task data]\n'+JSON.stringify(m)}
 function nextDate(due,days){let d=new Date(due+'T12:00:00Z');if(!Number.isFinite(+d))d=new Date(today()+'T12:00:00Z');do{d.setUTCDate(d.getUTCDate()+days)}while(d.toISOString().slice(0,10)<=today());return d.toISOString().slice(0,10)}
-let feedback='', revision=0, needsRefresh=false;
+let feedbackTimer, feedback='', revision=0, needsRefresh=false;
 async function load(force=false){
  if(loading || busy || !ready() || (!force && Date.now()-last<15000))return;
  const token=++revision, socket=haSocket;
  loading=true;
- if(force) feedback='';
+ if(force)feedback='';
  render();
  try{
   const result=await service('get_items',{},true);
@@ -34,7 +34,12 @@ async function load(force=false){
  }
 }
 async function save(fn){
- if(busy || needsRefresh)return;
+ if(busy)return;
+ if(needsRefresh){
+  status.textContent='Refresh the list before sending another update.';
+  addRetry();
+  return;
+ }
  ++revision;
  loading=false;
  busy=true;
@@ -45,6 +50,8 @@ async function save(fn){
  try{
   await fn();
   feedback='Task update accepted';
+  clearTimeout(feedbackTimer);
+  feedbackTimer=setTimeout(()=>{if(feedback==='Task update accepted'){feedback='';render()}},4500);
   if(editing && dialog.open)dialog.close();
  }catch(e){
   feedback='Update not confirmed. Check the list before trying again.';
@@ -54,8 +61,19 @@ async function save(fn){
   needsRefresh=true;
   last=0;
   await load();
+  if(editing && dialog.open && needsRefresh)addRetry();
   render();
  }
+}
+function addRetry(){
+ const retry=button('Refresh list',async()=>{
+   retry.disabled=true;
+   await load(true);
+   retry.disabled=false;
+   status.textContent=needsRefresh?'Still unavailable. Reconnect and refresh.':'List refreshed. Check the task before resubmitting.';
+   if(needsRefresh)status.append(retry);
+ });
+ status.append(retry);
 }
 const dialog=el('dialog');dialog.className='family-task-dialog';const status=el('p');status.setAttribute('role','status');document.body.append(dialog);
 function edit(item){const m=item?meta(item):{created:today(),owners:[],repeat:0,status:'pending',notes:''};dialog.replaceChildren();const head=el('header');head.append(el('h2',item?'Edit task':'Add task'),button('Close',()=>dialog.close()));const form=el('form');const field=(label,type,value)=>{const wrap=el('label',label),input=el('input');input.type=type;input.value=value||'';wrap.append(input);form.append(wrap);return input};const title=field('Title','text',item?.summary);title.required=true;title.maxLength=200;const due=field('Deadline / show from','date',item?.due?.slice(0,10)||today());due.required=true;form.append(el('small','Created: '+m.created));const owners=el('fieldset');owners.append(el('legend','Assigned to'));for(const person of ['Martin','Gill','Cameron','Molly']){const label=el('label',person),check=el('input');check.type='checkbox';check.value=person;check.checked=m.owners.includes(person);label.prepend(check);owners.append(label)}form.append(owners);const repeatLabel=el('label','Repeat'),repeat=el('select');for(const [v,t] of [[0,'One-off'],[1,'Daily'],[7,'Weekly'],[14,'Fortnightly'],[28,'Every 4 weeks']]){const o=el('option',t);o.value=v;repeat.append(o)}repeat.value=m.repeat||0;repeatLabel.append(repeat);form.append(repeatLabel,el('small','Weekly and fortnightly tasks keep the weekday of their deadline.'));const stateLabel=el('label','Status'),state=el('select');for(const [v,t] of [['pending','Pending'],['in progress','In progress'],['completed','Completed'],['cancelled','Cancelled']]){if(!item&&['completed','cancelled'].includes(v))continue;const o=el('option',t);o.value=v;state.append(o)}state.value=item?.status==='completed'&&m.status!=='cancelled'?'completed':m.status;stateLabel.append(state);form.append(stateLabel);const notesLabel=el('label','Notes'),notes=el('textarea');notes.value=m.notes||'';notesLabel.append(notes);form.append(notesLabel);const submit=el('button','Save task');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity()||busy)return;submit.disabled=true;const data={...m,owners:[...owners.querySelectorAll('input:checked')].map(n=>n.value),repeat:Number(repeat.value),status:state.value,notes:notes.value};let date=due.value;if(data.status==='completed'&&data.repeat){data.lastCompleted=new Date().toISOString();data.status='pending';date=nextDate(date,data.repeat)}const payload={description:description(data),due_date:date};save(()=>item?service('update_item',{item:item.uid,rename:title.value.trim(),status:['completed','cancelled'].includes(data.status)?'completed':'needs_action',...payload}):service('add_item',{item:title.value.trim(),...payload})).finally(()=>submit.disabled=false)};status.textContent='';dialog.append(head,form,status);dialog.showModal();head.querySelector('button').focus()}
@@ -87,7 +105,8 @@ function renderList(host,expanded=false){
  }
  if(index>=0){
    const target=controls[index];
-   const same=target && !target.disabled && target.textContent===active.textContent;
+   const same=target && !target.disabled && target.textContent===active.textContent &&
+     target.getAttribute('aria-label')===active.getAttribute('aria-label');
    (same?target:controls.find(b=>!b.disabled))?.focus({preventScroll:true});
  }
 }

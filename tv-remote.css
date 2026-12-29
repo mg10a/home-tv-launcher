@@ -73,3 +73,12 @@ html:root{--home-nav-height:calc(49px + env(safe-area-inset-top,0px))}
  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important;
  animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+@media(min-height:551px){
+ #dashboardPage .ha-connect-trigger{min-height:38px!important;font-size:clamp(12px,1vw,17px)!important}
+}
+@media(max-height:550px) and (pointer:fine){
+ #dashboardPage .ha-connect-trigger{min-height:32px!important;font-size:12px!important}
+}
+@media(min-width:350px) and (max-width:480px){
+ #homeScreenNav button:last-child{flex-grow:1.28}
+}

@@ -43,8 +43,8 @@ def measure(p,w,h):
             assert p.evaluate("""()=>[...document.querySelectorAll('#apps .tile')].every(el=>{
               const r=el.getBoundingClientRect();
               return !el.offsetWidth || (r.top>=document.querySelector('#halo-tv').getBoundingClientRect().bottom-1 &&
-                r.bottom<=document.querySelector('.launcher-photos').getBoundingClientRect().top+1 ||
-                matchMedia('(orientation:landscape)').matches);
+                (r.bottom<=document.querySelector('.launcher-photos').getBoundingClientRect().top+1 ||
+                matchMedia('(orientation:landscape)').matches));
             })""")
 
 def tv(p):
@@ -74,10 +74,15 @@ def tv(p):
     p.keyboard.press('Escape')
     assert cards.nth(2).evaluate('e=>e===document.activeElement')
     p.keyboard.press('Enter')
-    p.evaluate("""()=>{
+    ms=p.evaluate("""async()=>{
       const b=document.querySelector('#halo-tv-menu .primary');
+      const start=performance.now();
       b.click(); b.click();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      return document.querySelector('#halo-tv-menu progress')?.offsetWidth ? performance.now()-start : -1;
     }""")
+    assert ms>=0
+    print('Pending indicator laid out at next frame (ms)',round(ms,1),flush=True)
     assert p.locator('#halo-tv-menu progress').is_visible()
     p.locator('#halo-tv-menu .dismiss').click()
     p.evaluate('reply({success:false})')
@@ -99,9 +104,10 @@ def tasks(p):
         if(cmd.domain!=='todo')return;
         const answer=(success,result)=>socket.dispatchEvent(new MessageEvent('message',{
           data:JSON.stringify({id:cmd.id,type:'result',success,result})}));
+        if(cmd.service==='get_items' && window.readFails)return answer(false,{});
         if(cmd.service==='get_items')answer(true,{response:{'todo.family_tasks':{
-          items:[{uid:'1',summary:'Test item',status:'needs_action'}]}}});
-        else {updates++;window.fail=()=>answer(false,{})}
+          items:window.empty?[]:[{uid:'1',summary:'Test item',status:'needs_action'}]}}});
+        else {updates++;window.fail=()=>answer(false,{});window.accept=()=>answer(true,{})}
       };
       window.dispatchEvent(new Event('home-states-updated'));
     }""")
@@ -121,9 +127,16 @@ def tasks(p):
     editor=p.locator('.family-task-dialog:not(.family-task-list-dialog)')
     editor.locator('input[type=text]').fill('Edited item')
     editor.locator('button[type=submit]').click()
-    p.evaluate('fail()')
+    p.evaluate('window.readFails=true;fail()')
     assert editor.is_visible() and editor.locator('input[type=text]').input_value()=='Edited item'
+    p.evaluate('window.readFails=false')
+    editor.get_by_role('button',name='Refresh list').click()
+    assert 'List refreshed' in editor.inner_text()
     p.keyboard.press('Escape')
+    done.click()
+    p.evaluate('window.empty=true;accept()')
+    assert 'Task update accepted' in p.locator('.family-task-list-dialog').inner_text()
+    assert 'No matching tasks' in p.locator('.family-task-list-dialog').inner_text()
     p.keyboard.press('Escape')
     print('Repeated task completion, failed save and refresh passed',flush=True)
 
@@ -164,6 +177,7 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e: errors.append(e.name))
         launcher(p)
         measure(p,w,h)
+        assert not errors,errors
         p.close()
     for w,h in [(360,800),(960,540),(1280,800)]:
         p=browser.new_page(viewport=dict(width=w,height=h),service_workers='block',has_touch=w<900,reduced_motion='reduce')
@@ -185,6 +199,9 @@ with sync_playwright() as pw:
             assert p.evaluate("""()=>!document.dispatchEvent(new KeyboardEvent('keydown',
               {key:'BrowserBack',bubbles:true,cancelable:true}))""")
             assert not panel.is_visible()
+            p.locator('.coffee-details').tap()
+            assert panel.is_visible()
+            p.keyboard.press('Escape')
             print('Offline coffee and Machine focus passed',flush=True)
         if w in (360,960):
             tv(p)
