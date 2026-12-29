@@ -150,11 +150,15 @@ with sync_playwright() as pw:
                   haVerified=false;haStatesReady=false;
                   dispatchEvent(new Event('home-states-updated'));
                   haSocket=makeSocket();
+                  haStates['light.test']={entity_id:'light.test',state:'on',
+                    attributes:{friendly_name:'Test light',brightness:128}};
                   openRoomDetails('Test');
                   haVerified=true;dispatchEvent(new Event('home-states-updated'));
                 }''')
                 assert p.evaluate('haSocket.calls.length')==0
                 assert not p.locator('.room-climate-now').count()
+                assert p.locator('.room-detail input[type=range]').is_disabled()
+                assert p.locator('.room-detail output').inner_text()=='Unavailable'
                 p.evaluate("haStatesReady=true;dispatchEvent(new Event('home-states-updated'))")
                 p.wait_for_function("document.querySelectorAll('.room-detail polyline').length===1")
                 assert p.evaluate('haSocket.calls.length')==4
