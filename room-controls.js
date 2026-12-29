@@ -26,7 +26,15 @@ function picker(trigger,title,choices,selected,onChoose){
  trigger.setAttribute('aria-expanded','true');panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});render();dialog.append(panel);panel.querySelector('button').focus();
 }
 function sceneControl(host){const scenes=entities(room,['scene']),selectors=entities(room,['select']).filter(s=>/scene/i.test(s.entity_id+' '+s.attributes?.friendly_name));if(!scenes.length&&!selectors.length)return;const choices=[];for(const s of selectors)for(const name of s.attributes?.options||[])choices.push({label:name,value:s.entity_id+':'+name,domain:'select',id:s.entity_id,extra:{option:name}});for(const s of scenes)if(s.state!=='unavailable'&&!choices.some(c=>norm(c.label)===norm(shortName(s))))choices.push({label:shortName(s),value:s.entity_id,domain:'scene',id:s.entity_id});choices.sort((a,b)=>a.label.localeCompare(b.label,'en-GB',{numeric:true,sensitivity:'base'}));const label=el('div',null,'room-scene-control');label.append(el('span','Hue scene'));const active=choices.find(c=>c.domain==='select'&&stateMap()[c.id]?.state===c.extra.option),choose=btn((active?.label||'Choose scene')+' ▾',()=>picker(choose,'Hue scene',choices,active?.value,c=>call(choose,c.domain,c.domain==='scene'?'turn_on':'select_option',c.id,c.extra)));choose.setAttribute('aria-label','Choose Hue scene');choose.setAttribute('aria-haspopup','dialog');choose.disabled=!connected();label.append(choose);host.append(label)}
-function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;if(dialog.querySelector('.room-picker')||dialog.querySelector('input[type=range]:focus'))return;host.replaceChildren();sceneControl(host);const [temp,humidity]=readings(room);host.append(el('p',value(temp)+'  ·  '+value(humidity)+' humidity','room-climate-now'));window.appendSensorRefreshControl?.(host,room,[temp,humidity]);
+function roomReady(){
+ return connected() && (typeof haStatesReady==='undefined'||haStatesReady);
+}
+function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
+if(!roomReady()){
+ host.replaceChildren(el('p',connected()?'Waiting for fresh readings…':'Connect Home Assistant to see this room.'));
+ return;
+}
+if(dialog.querySelector('.room-picker')||dialog.querySelector('input[type=range]:focus'))return;host.replaceChildren();sceneControl(host);const [temp,humidity]=readings(room);host.append(el('p',value(temp)+'  ·  '+value(humidity)+' humidity','room-climate-now'));window.appendSensorRefreshControl?.(host,room,[temp,humidity]);
 const lights=entities(room,['light']).sort((a,b)=>shortName(a).localeCompare(shortName(b),'en-GB',{numeric:true,sensitivity:'base'}));const title=el('div',null,'room-light-heading');title.append(el('h3','Lighting'));lightPage=Math.min(lightPage,Math.max(0,Math.ceil(lights.length/4)-1));
 if(lights.length>4){const pager=el('div',null,'room-pager'),prev=btn('‹',()=>{lightPage--;renderControls()}),next=btn('›',()=>{lightPage++;renderControls()});prev.setAttribute('aria-label','Previous lights');next.setAttribute('aria-label','Next lights');prev.disabled=lightPage===0;next.disabled=(lightPage+1)*4>=lights.length;pager.append(prev,el('span',`${lightPage+1} / ${Math.ceil(lights.length/4)}`),next);title.append(pager)}host.append(title);
 const list=el('div',null,'room-light-list');if(!lights.length)list.append(el('p',connected()?'No lights assigned in HA.':'Connect Home Assistant to see this room.'));
@@ -35,7 +43,12 @@ const modes=s.attributes?.supported_color_modes||[],dimmable='brightness' in (s.
 if(room==='Living Room')host.append(el('small','Optimyst fire · awaiting SwitchBot connection','room-fire-note'));
 }
 const periods={'24h':'24 hours',week:'Week',month:'Month','6month':'6 months',year:'Year'};
-function renderHistory(){const target=dialog.querySelector('.room-history-chart');if(!target||!historyData)return;target.replaceChildren();const {start,end,days,series}=historyData,shown=series.filter(s=>seriesVisible[s.kind]&&s.points.length);if(!shown.length){target.append(el('p',Object.values(seriesVisible).some(Boolean)?'No recorded data for the selected readings and period.':'Select Temperature or Humidity above.'));return}const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 260');svg.setAttribute('role','img');svg.setAttribute('aria-label',room+' temperature in degrees Celsius and humidity in percent');const draw=(tag,attrs,text)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;svg.append(n);return n};
+function renderHistory(){const target=dialog.querySelector('.room-history-chart');if(!target||!historyData)return;target.replaceChildren();const {start,end,days,series}=historyData,shown=series.filter(s=>seriesVisible[s.kind]&&s.points.length);if(!shown.length){
+ if(series.some(s=>seriesVisible[s.kind] && s.failed)){
+   target.append(el('p','History unavailable. Check your connection and reopen this room.'));
+   return;
+ }
+ target.append(el('p',Object.values(seriesVisible).some(Boolean)?'No recorded data for the selected readings and period.':'Select Temperature or Humidity above.'));return}const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 260');svg.setAttribute('role','img');svg.setAttribute('aria-label',room+' temperature in degrees Celsius and humidity in percent');const draw=(tag,attrs,text)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;svg.append(n);return n};
 for(let i=0;i<5;i++)draw('line',{x1:60,x2:540,y1:20+i*47,y2:20+i*47,stroke:'#38516e','stroke-dasharray':'3 4'});
 for(const data of shown){const humidity=data.kind==='humidity',values=data.points.map(p=>p[1]),min=Math.min(...values),max=Math.max(...values),low=humidity?0:Math.floor(min*2)/2,high=humidity?100:Math.max(low+1,Math.ceil(max*2)/2),color=humidity?'#d6b1f6':'#9ecbff';for(let i=0;i<5;i++)draw('text',{x:humidity?548:52,y:24+i*47,'text-anchor':humidity?'start':'end',fill:color,'font-size':12},(high-i*(high-low)/4).toFixed(humidity?0:1)+(humidity?'%':'°C'));draw('polyline',{points:data.points.map(p=>`${60+Math.max(0,Math.min(1,(p[0]-start)/(end-start)))*480},${208-(p[1]-low)/(high-low)*188}`).join(' '),fill:'none',stroke:color,'stroke-width':2,'data-series':data.kind})}
 for(let i=0;i<4;i++){const d=new Date(+start+(end-start)*i/3),x=60+i*160;draw('text',{x,y:230,'text-anchor':i===0?'start':i===3?'end':'middle',fill:'#bed0e4','font-size':12},d.toLocaleDateString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short'}));if(days<=7)draw('text',{x,y:247,'text-anchor':i===0?'start':i===3?'end':'middle',fill:'#bed0e4','font-size':12},d.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}))}target.append(svg);const missing=series.filter(s=>seriesVisible[s.kind]&&!s.points.length).map(s=>s.kind+': '+(s.error||'no stored data'));if(missing.length||days>7)target.append(el('small',[...missing,...(days>7?['HA long-term averages']:[])].join(' · ')))}
@@ -63,11 +76,17 @@ function seriesKey(sensors){
  return JSON.stringify([period,...sensors.map(s=>[s?.entity_id,s?.attributes?.unit_of_measurement])]);
 }
 function readSeries(sensors,start,end,days){
- return Promise.all(sensors.map(async(sensor,i)=>{const kind=i?'humidity':'temperature';if(!sensor)return {kind,points:[],error:'no sensor assigned'};try{let points;if(days<=7){const result=await request({type:'history/history_during_period',start_time:start.toISOString(),end_time:end.toISOString(),entity_ids:[sensor.entity_id],minimal_response:false,no_attributes:true});points=(result[sensor.entity_id]||(Array.isArray(result)?result[0]:[])||[]).map(s=>[stamp(s.last_updated??s.last_changed??s.lu??s.lc),(s.state??s.s)==null||(s.state??s.s)===''?NaN:Number(s.state??s.s)])}else{const result=await request({type:'recorder/statistics_during_period',start_time:start.toISOString(),end_time:end.toISOString(),statistic_ids:[sensor.entity_id],period:days>30?'day':'hour',types:['mean']});points=(result[sensor.entity_id]||[]).map(s=>[stamp(s.start),s.mean==null?NaN:Number(s.mean)])}points=points.filter(p=>p.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(kind==='temperature'&&sensor.attributes?.unit_of_measurement==='°F')points=points.map(([t,v])=>[t,(v-32)*5/9]);return {kind,points}}catch(e){return {kind,points:[],error:e.message}}}));
+ return Promise.all(sensors.map(async(sensor,i)=>{const kind=i?'humidity':'temperature';if(!sensor)return {kind,points:[],error:'no sensor assigned'};try{let points;if(days<=7){const result=await request({type:'history/history_during_period',start_time:start.toISOString(),end_time:end.toISOString(),entity_ids:[sensor.entity_id],minimal_response:false,no_attributes:true});points=(result[sensor.entity_id]||(Array.isArray(result)?result[0]:[])||[]).map(s=>[stamp(s.last_updated??s.last_changed??s.lu??s.lc),(s.state??s.s)==null||(s.state??s.s)===''?NaN:Number(s.state??s.s)])}else{const result=await request({type:'recorder/statistics_during_period',start_time:start.toISOString(),end_time:end.toISOString(),statistic_ids:[sensor.entity_id],period:days>30?'day':'hour',types:['mean']});points=(result[sensor.entity_id]||[]).map(s=>[stamp(s.start),s.mean==null?NaN:Number(s.mean)])}points=points.filter(p=>p.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(kind==='temperature'&&sensor.attributes?.unit_of_measurement==='°F')points=points.map(([t,v])=>[t,(v-32)*5/9]);return {kind,points}}catch(e){return {kind,points:[],failed:true,error:'history unavailable'}}}));
 }
 async function history(){
  const target=dialog.querySelector('.room-history-chart');
  if(!target)return;
+ if(!roomReady()){
+   waitingForRoom=true;
+   historyData=null;
+   target.replaceChildren(el('p','Waiting for fresh readings…'));
+   return;
+ }
  const current=++epoch,name=room,socket=typeof haSocket==='undefined'?null:haSocket;
  historyData=null;
  target.replaceChildren(el('p','Loading climate history…'));
@@ -93,7 +112,7 @@ async function loadRoom(){
  renderControls();
  const key=seriesKey(readings(room));
  history();
- if(!connected() || registrySocket===haSocket)return;
+ if(!roomReady() || registrySocket===haSocket)return;
  const socket=haSocket;
  try{
    if(!await roomRegistry(socket) || ticket!==opening || !dialog.open || socket!==haSocket)return;
@@ -116,7 +135,7 @@ window.addEventListener('home-states-updated',()=>{
    }
  }
  if(!dialog.open)return;
- if(waitingForRoom && connected() && (typeof haStatesReady==='undefined'||haStatesReady)){
+ if(waitingForRoom && roomReady()){
    waitingForRoom=false;loadRoom();return;
  }
  renderControls();

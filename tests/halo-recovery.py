@@ -142,9 +142,22 @@ with sync_playwright() as pw:
                   haSocket.send=()=>{throw Error('offline')};
                   openRoomDetails('Test');
                 }''')
-                p.wait_for_function("document.querySelector('.room-history-chart').innerText.includes('No recorded data')")
+                p.wait_for_function("document.querySelector('.room-history-chart').innerText.includes('History unavailable')")
                 p.evaluate("haSocket.send=origSend;openRoomDetails('Test')")
                 p.wait_for_function("document.querySelectorAll('.room-detail polyline').length===1")
-                print('Room session isolation and transport retry passed',flush=True)
+                p.evaluate('''()=>{
+                  document.querySelector('.room-detail').close();
+                  haVerified=false;haStatesReady=false;
+                  dispatchEvent(new Event('home-states-updated'));
+                  haSocket=makeSocket();
+                  openRoomDetails('Test');
+                  haVerified=true;dispatchEvent(new Event('home-states-updated'));
+                }''')
+                assert p.evaluate('haSocket.calls.length')==0
+                assert not p.locator('.room-climate-now').count()
+                p.evaluate("haStatesReady=true;dispatchEvent(new Event('home-states-updated'))")
+                p.wait_for_function("document.querySelectorAll('.room-detail polyline').length===1")
+                assert p.evaluate('haSocket.calls.length')==4
+                print('Room session isolation, offline open and transport retry passed',flush=True)
             p.close()
     browser.close()
