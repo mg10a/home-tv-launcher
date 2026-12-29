@@ -381,7 +381,21 @@ public final class MainActivity extends Activity {
     }
   }
   @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
-      web.evaluateJavascript("(()=>{const d=document.querySelector('#halo-tv-menu[open]');if(d){if(d.haloBack)d.haloBack();else d.close();return true}const h=document.getElementById('haSetup');if(h&&!h.classList.contains('hidden')&&window.closeHaSetup){closeHaSetup();return true}return false})()",
+      web.evaluateJavascript("""
+          (() => {
+            const tv = document.querySelector('#halo-tv-menu[open]');
+            if (tv) {
+              if (tv.haloBack) tv.haloBack();
+              else tv.close();
+              return true;
+            }
+            if (!window.HaloTVRemoteModalOpen?.()) return false;
+            const back = new KeyboardEvent('keydown', {
+              key:'BrowserBack', bubbles:true, cancelable:true
+            });
+            return !document.dispatchEvent(back);
+          })()
+          """,
         closed->{if(!"true".equals(closed) && !isDestroyed() && !isFinishing()) backFromDashboard();});
     } else backFromDashboard();}
   private void backFromDashboard(){if(web.canGoBack())web.goBack();else super.onBackPressed();}

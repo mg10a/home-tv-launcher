@@ -25,7 +25,8 @@
     #halo-tv-menu .tv-grid button{margin:0;min-height:90px;font-size:18px}
     #halo-tv-menu span{display:block;color:#ceebff;font-size:14px;font-weight:400;margin-top:5px}
     #halo-tv-menu button.primary{background:#146375}
-    #halo-tv-menu button:focus,#halo-tv-menu button:hover{outline:3px solid #a6dfff;outline-offset:1px}
+    #halo-tv-menu button:hover{border-color:#a6dfff}
+    #halo-tv-menu button:focus{outline:3px solid #a6dfff;outline-offset:1px}
     #halo-tv-menu h2{overflow-wrap:anywhere}
     #halo-tv-menu button:active{background:#336790}
     #halo-tv-menu button[aria-pressed=true]{border-color:#a6dfff;background:#244d78}
@@ -156,7 +157,7 @@
         let preferred;
         people.forEach((p,i) => {
           const card = button(p.name, () => {
-            page(p.name,'This wakes the TV if needed and interrupts playback. Check the TV profile order before continuing. Halo will aim for position '+(i+1)+' and cannot verify the result.');
+            page(p.name,'TV profile '+(i+1)+' · Check the order on Netflix. This can wake the TV and interrupt playback. Halo cannot verify the active profile.');
             previousPage = () => list(i);
             let picker = false;
             const mode = button('',null,dialog);

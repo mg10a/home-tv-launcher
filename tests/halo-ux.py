@@ -164,15 +164,26 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e: errors.append(e.name))
         launcher(p)
         measure(p,w,h)
+        p.close()
+    for w,h in [(360,800),(960,540),(1280,800)]:
+        p=browser.new_page(viewport=dict(width=w,height=h),service_workers='block',has_touch=w<900,reduced_motion='reduce')
+        p.set_default_timeout(4000)
+        p.route('**/*',serve)
+        errors=[]
+        p.on('pageerror',lambda e: errors.append(e.name))
+        launcher(p)
+        p.evaluate("navigateHome('family')")
         if w==360:
             p.evaluate("navigateHome('home')")
-            p.locator('.coffee-card').click()
+            p.locator('.coffee-card').focus()
+            p.keyboard.press('Enter')
             panel=p.locator('dialog.coffee-detail')
             assert panel.is_visible()
             assert panel.get_by_role('button',name='Switch machine on').is_disabled()
             panel.get_by_role('button',name='Machine',exact=True).click()
             assert panel.get_by_role('button',name='Machine',exact=True).evaluate('b=>document.activeElement===b')
-            p.keyboard.press('Escape')
+            assert p.evaluate("""()=>!document.dispatchEvent(new KeyboardEvent('keydown',
+              {key:'BrowserBack',bubbles:true,cancelable:true}))""")
             assert not panel.is_visible()
             print('Offline coffee and Machine focus passed',flush=True)
         if w in (360,960):

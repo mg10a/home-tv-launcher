@@ -367,6 +367,7 @@ public final class FamilyActivity extends Activity {
   }
 
   void edit(int index,String share) {
+    String openedVersion=lib.previous;
     JSONObject item=index<0?new JSONObject():lib.shows.optJSONObject(index);
     LinearLayout form=form();
     EditText title=field(form,"Programme name",item.optString("title"),100);
@@ -394,7 +395,7 @@ public final class FamilyActivity extends Activity {
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
       .setOnDismissListener(d->{ artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
-      if(lib.changed(this)) {
+      if(lib.changed(this) || !Objects.equals(openedVersion,lib.previous)) {
         note("The library changed. Reopen this editor before saving.");
         lib=FamilyLibrary.read(this); render(); dialog.dismiss(); return;
       }
