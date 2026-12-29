@@ -37,6 +37,12 @@ public final class FamilyActivity extends Activity {
   FamilyLibrary lib;
   LinearLayout body;
   boolean manage;
+  String focusedShow;
+  View restoredCard;
+  @Override public void onBackPressed() {
+    if(manage) { manage=false; render(); }
+    else super.onBackPressed();
+  }
   int filter;
   final String[] sections={"All","Mine","Family","Kids","Recent"};
   @Override public void onConfigurationChanged(android.content.res.Configuration config) {
@@ -129,19 +135,22 @@ public final class FamilyActivity extends Activity {
       int choice=i;
       Button tab=action(tabs,sections[i],()->{ filter=choice; render(); });
       LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
-      params.width=dp(82); params.weight=0; tab.setLayoutParams(params);
+      tab.setMinWidth(dp(82)); params.width=ViewGroup.LayoutParams.WRAP_CONTENT; params.weight=0; tab.setLayoutParams(params);
       if(i==filter) {
         style(tab,0xff166b78);
         tab.setSelected(true);
         tab.post(()->{ if(tab.isAttachedToWindow()) {
           scroll.scrollTo(Math.max(0,tab.getLeft()-dp(84)),0);
-          if(!tab.isInTouchMode()) tab.requestFocus();
+          if(restoredCard==null && !tab.isInTouchMode()) tab.requestFocus();
         }});
       }
     }
   }
 
   void render() {
+    View old=getCurrentFocus();
+    focusedShow=old!=null && old.getTag() instanceof String ? (String)old.getTag() : null;
+    restoredCard=null;
     body=layout(true); body.setBackgroundColor(INK);
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
     ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(INK); setContentView(s);
@@ -159,6 +168,7 @@ public final class FamilyActivity extends Activity {
     if(manage) {
       SharedPreferences preferences=getSharedPreferences("family",0);
       CheckBox start=new CheckBox(this);
+      start.setTextColor(Color.WHITE); start.setMinHeight(dp(48));
       start.setText("Open Shows when Halo starts");
       start.setChecked(preferences.getBoolean("showsFirst",false));
       start.setOnCheckedChangeListener((v,on)->preferences.edit().putBoolean("showsFirst",on).apply());
@@ -175,7 +185,7 @@ public final class FamilyActivity extends Activity {
       String subtitle=filter==4?"Recently opened here · playback stays in the service":
         filter==3?"Shows marked for kids · use provider PINs for parental controls":
         filter==2?"Favourites everyone can see":filter==1?"Shows assigned to you":
-        "Your library · check the profile in each streaming app";
+        "On this device · check the profile in each streaming app";
       label(body,subtitle,14,ICE);
     }
     int columns=Math.max(1,Math.min(5,(getResources().getConfiguration().screenWidthDp-24)/158));
@@ -193,7 +203,7 @@ public final class FamilyActivity extends Activity {
     while(count++%columns!=0) add(row,new Space(this));
     if(!manage) {
       label(body,"Continue Watching",21,Color.WHITE);
-      label(body,"Open the service to resume with its active profile.",14,ICE);
+      label(body,"Resume on this device with the streaming app’s active profile.",14,ICE);
       for(int i=0;i<4;i++) {
         if(i%2==0) { row=layout(false); body.addView(row); }
         String service=ShowLinks.SERVICES[PROVIDER_ORDER[i]];
@@ -202,6 +212,10 @@ public final class FamilyActivity extends Activity {
       }
     }
     action(body,"Halo dashboard",this::finish);
+    View target=restoredCard;
+    if(target!=null) target.post(()->{
+      if(target.isAttachedToWindow() && !target.isInTouchMode()) target.requestFocus();
+    });
   }
 
   String reminder(String service) {
@@ -215,6 +229,8 @@ public final class FamilyActivity extends Activity {
     MainActivity.Programme show=ShowLinks.parse(item.optString("url"),item.optString("title"));
     LinearLayout card=layout(true);
     style(card,0xff172c46); add(row,card);
+    card.setTag(show.url);
+    if(show.url.equals(focusedShow) && restoredCard==null) restoredCard=card;
     int builtIn=FamilyLibrary.builtIn(show.url);
     if(item.has("art") || builtIn>=0) {
       ImageView image=new ImageView(this);
@@ -233,7 +249,7 @@ public final class FamilyActivity extends Activity {
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
     label(card,show.title,17,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-    label(card,show.service+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
+    label(card,show.service+(manage?"":" · This device")+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
     JSONArray owners=item.optJSONArray("owners");
     String info=owners.length()==0?"★ Family":"Personal";
     if(manage && owners.length()>0) {
@@ -391,10 +407,12 @@ public final class FamilyActivity extends Activity {
       }
       JSONArray owners=new JSONArray();
       boxes.forEach((id,box)->{ if(box.isChecked()) owners.put(id); });
-      put(item,"kids",kids.isChecked());
-      put(item,"title",n); put(item,"url",show.url); put(item,"owners",owners); put(item,"art",art);
-      if(index<0) lib.shows.put(item);
+      JSONObject draft=index<0?new JSONObject():lib.shows.optJSONObject(index);
+      put(draft,"kids",kids.isChecked());
+      put(draft,"title",n); put(draft,"url",show.url); put(draft,"owners",owners); put(draft,"art",art);
+      if(index<0) lib.shows.put(draft);
       if(save()) note("Saved to "+show.service+" favourites in Halo");
+      else return;
       dialog.dismiss();
     });
   }

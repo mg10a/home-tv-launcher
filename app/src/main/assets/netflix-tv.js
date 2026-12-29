@@ -26,6 +26,14 @@
     #halo-tv-menu span{display:block;color:#ceebff;font-size:14px;font-weight:400;margin-top:5px}
     #halo-tv-menu button.primary{background:#146375}
     #halo-tv-menu button:focus,#halo-tv-menu button:hover{outline:3px solid #a6dfff;outline-offset:1px}
+    #halo-tv-menu h2{overflow-wrap:anywhere}
+    #halo-tv-menu button:active{background:#336790}
+    #halo-tv-menu button[aria-pressed=true]{border-color:#a6dfff;background:#244d78}
+    @media(min-width:1200px){
+      #halo-tv-menu{font-size:20px}
+      #halo-tv-menu p,#halo-tv-menu span{font-size:18px}
+      #halo-tv-menu .tv-grid button{font-size:22px}
+    }
     #halo-tv-menu progress{width:100%;accent-color:#86defa}
     #halo-tv-menu .dismiss{text-align:center;background:transparent}
   `;
@@ -34,7 +42,28 @@
   dialog.id = 'halo-tv-menu';
   dialog.setAttribute('aria-labelledby','halo-tv-heading');
   document.body.append(dialog);
-  let busy = false;
+  let busy = false, previousPage = null, unread = false;
+  function showResult() {
+    unread = !dialog.open;
+    entry.textContent = unread ? 'Netflix TV · Result' : 'Netflix TV';
+  }
+  dialog.haloBack = () => {
+    if (previousPage) previousPage();
+    else dialog.close();
+  };
+  dialog.addEventListener('cancel', e => {
+    e.preventDefault();
+    dialog.haloBack();
+  });
+  window.addEventListener('keydown', e => {
+    if (!dialog.open || !['GoBack','BrowserBack','Backspace'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) dialog.haloBack();
+  }, true);
+  dialog.addEventListener('close', () => {
+    if (!dialog.open && document.activeElement === document.body) entry.focus();
+  });
   function node(tag, value, parent = dialog) {
     const el = document.createElement(tag);
     el.textContent = value;
@@ -48,7 +77,9 @@
     return b;
   }
   function page(title, note) {
+    previousPage = null;
     dialog.replaceChildren();
+    dialog.scrollTop = 0;
     node('small','NETFLIX   /   LIVING ROOM TV');
     node('h2',title).id = 'halo-tv-heading';
     node('p',note).setAttribute('role','status');
@@ -67,6 +98,7 @@
   async function power() {
     if (busy) return;
     busy = true;
+    entry.textContent = 'Netflix TV · Waiting';
     page('Turning on the TV…','Waiting for the living room LG and Chromecast. This won’t start Netflix.');
     node('progress','').setAttribute('aria-label','Waiting for TV power');
     closeButton('Hide · Power check will continue').focus();
@@ -75,18 +107,19 @@
       if (result.status !== 'on') throw Error();
       page('TV is on','Home Assistant reports the LG and Chromecast are both on.');
     } catch (e) {
-      page('Check your TV','Could not confirm TV power. Check Home Assistant and the Chromecast connection.');
+      page('Check your TV','Could not confirm TV power. The request may still be running. Check the TV before trying again.');
     } finally {
       busy = false;
-      if (dialog.open) {
-        button('Choose a Netflix profile',load,dialog,'primary').focus();
-        closeButton();
-      }
+      showResult();
+      const choose = button('Choose a Netflix profile',load,dialog,'primary');
+      closeButton();
+      if (dialog.open) choose.focus();
     }
   }
   async function start(person, slot, watch, picker) {
     if (busy) return;
     busy = true;
+    entry.textContent = 'Netflix TV · Waiting';
     const what = watch ? person.title : person.name;
     page('Getting '+what+' ready…','Switching to '+person.name+' on the TV. Leave the remote untouched and check the profile before watching.');
     node('progress','').setAttribute('aria-label','Sending TV commands');
@@ -97,10 +130,12 @@
       page('Check your TV','Commands sent for '+person.name+(watch?' · '+what:'')+'. Netflix may ask you to choose a profile or enter a PIN.');
     } catch (e) {
       page('Check your TV',e.message === 'offline' ? 'Connect Home Assistant in Halo first.' :
-        'Could not confirm completion. Check Netflix and the active profile before trying again.');
+        'Could not confirm completion. Commands may still be running. Check Netflix and the profile before trying again.');
     } finally {
       busy = false;
-      if (dialog.open) closeButton().focus();
+      showResult();
+      const close = closeButton();
+      if (dialog.open) close.focus();
     }
   }
   async function load() {
@@ -113,7 +148,7 @@
       if (!Array.isArray(people) || people.length !== 4 || !people.every(p =>
         typeof p?.name === 'string' && p.name.trim() && typeof p.title === 'string')) throw Error();
       if (!dialog.open) return;
-      const list = () => {
+      const list = (selected = -1) => {
         page('Who’s watching?','Choose a Netflix profile for the living room TV.');
         const grid = node('div','');
         grid.className = 'tv-grid';
@@ -122,9 +157,11 @@
         people.forEach((p,i) => {
           const card = button(p.name, () => {
             page(p.name,'This wakes the TV if needed and interrupts playback. Check the TV profile order before continuing. Halo will aim for position '+(i+1)+' and cannot verify the result.');
+            previousPage = () => list(i);
             let picker = false;
             const mode = button('',null,dialog);
             function modeLabel() {
+              mode.setAttribute('aria-pressed',String(picker));
               mode.textContent = picker ? 'Starting screen · Profile picker' : 'Starting screen · Netflix home or playback';
               node('span',picker?'Skip Back and Left. Only use when the picker is visible.':'Opens Netflix if needed. Change this if the profile picker is showing.',mode);
             }
@@ -132,7 +169,7 @@
             mode.onclick = () => { picker = !picker; modeLabel(); };
             if (p.title) button('Watch '+p.title,()=>start(p,i+1,true,picker),dialog,'primary');
             button('Switch profile only',()=>start(p,i+1,false,picker),dialog,p.title?'':'primary');
-            button('Change viewer',list);
+            button('Change viewer',previousPage);
             closeButton();
             dialog.querySelector('.primary').focus();
           },grid);
@@ -141,20 +178,31 @@
         });
         button('Turn on TV',power,dialog,'primary');
         closeButton();
-        (preferred || grid.firstChild).focus();
+        (grid.children[selected] || preferred || grid.firstChild).focus();
       };
       list();
     } catch (e) {
       if (!dialog.open) return;
       page('TV controls unavailable',e.message === 'offline' ? 'Connect Home Assistant in Halo, then try again.' :
         'Check the Halo Netflix TV script and Home Assistant connection.');
-      button('Try again',load).focus();
+      if (e.message === 'offline' && typeof openHaSetup === 'function') {
+        button('Connect Home Assistant', () => {
+          dialog.close();
+          entry.focus();
+          openHaSetup();
+        },dialog,'primary').focus();
+        button('Try again', load);
+      } else button('Try again',load).focus();
       closeButton();
     } finally { busy = false; }
   }
   entry.onclick = () => {
     if (dialog.open) return;
     dialog.showModal();
-    if (!busy) load();
+    if (unread) {
+      unread = false;
+      entry.textContent = 'Netflix TV';
+      dialog.querySelector('.dismiss').focus();
+    } else if (!busy) load();
   };
 })();

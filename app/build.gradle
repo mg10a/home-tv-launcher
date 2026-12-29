@@ -11,8 +11,8 @@ android {
         manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.4' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode (family ? 441 : 417)
-        versionName (family ? '4.4.1' : '4.1.7')
+        versionCode (family ? 442 : 417)
+        versionName (family ? '4.4.2' : '4.1.7')
     }
 
     testOptions { unitTests { includeAndroidResources = true } }
