@@ -1,5 +1,7 @@
 # Halo handover · 28 December 2026
 
+> **Superseded by the [29 December 2026 handover](HALO_HANDOVER_2026-12-29.md).** Start there for Halo Family 4.4.1 and the UX/UI and codebase reviews. The earlier prompt below is historical.
+
 **Start here for entertainment work.** [PR #19](https://github.com/mg10a/home-tv-launcher/pull/19) contains the working Android Shows preview. At handover it is separate from main. The user confirmed that Clarkson’s Farm now opens after testing 4.1.7. The next priorities are family profile mapping and editable programme tiles. Neither feature is implemented. The prompt below supersedes the task order in older handovers.
 
 ## Find the working version
