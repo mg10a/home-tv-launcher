@@ -106,7 +106,7 @@ def tasks(p):
       window.dispatchEvent(new Event('home-states-updated'));
     }""")
     p.evaluate('openFamilyTasks()')
-    done=p.get_by_role('button',name='Complete Test item')
+    done=p.locator('.family-task-list-dialog').get_by_role('button',name='Complete Test item')
     done.wait_for()
     p.evaluate("""()=>{
       const btn=document.querySelector('.family-task-list-dialog button[aria-label^=Complete]');
@@ -117,6 +117,13 @@ def tasks(p):
     assert p.evaluate('updates===1')
     assert 'Update not confirmed' in p.locator('.family-task-list-dialog').inner_text()
     assert done.is_enabled()
+    p.locator('.family-task-list-dialog .family-task-open').click()
+    editor=p.locator('.family-task-dialog:not(.family-task-list-dialog)')
+    editor.locator('input[type=text]').fill('Edited item')
+    editor.locator('button[type=submit]').click()
+    p.evaluate('fail()')
+    assert editor.is_visible() and editor.locator('input[type=text]').input_value()=='Edited item'
+    p.keyboard.press('Escape')
     p.keyboard.press('Escape')
     print('Repeated task completion, failed save and refresh passed',flush=True)
 
@@ -157,9 +164,28 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e: errors.append(e.name))
         launcher(p)
         measure(p,w,h)
+        if w==360:
+            p.evaluate("navigateHome('home')")
+            p.locator('.coffee-card').click()
+            panel=p.locator('dialog.coffee-detail')
+            assert panel.is_visible()
+            assert panel.get_by_role('button',name='Switch machine on').is_disabled()
+            panel.get_by_role('button',name='Machine',exact=True).click()
+            assert panel.get_by_role('button',name='Machine',exact=True).evaluate('b=>document.activeElement===b')
+            p.keyboard.press('Escape')
+            assert not panel.is_visible()
+            print('Offline coffee and Machine focus passed',flush=True)
         if w in (360,960):
             tv(p)
             tasks(p)
+        if w==1280:
+            p.set_viewport_size(dict(width=800,height=1280))
+            p.add_style_tag(content='button,input{font-size:125%!important}')
+            p.evaluate('openFamilyTasks()')
+            assert p.evaluate("document.querySelector('.family-task-list-dialog').scrollWidth<=document.querySelector('.family-task-list-dialog').clientWidth")
+            p.keyboard.press('Escape')
+            assert p.evaluate("document.body.dataset.homeScreen==='family'")
+            print('Rotation with enlarged button text passed',flush=True)
         assert not errors,errors
         p.close()
     browser.close()
