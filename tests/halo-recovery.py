@@ -48,10 +48,73 @@ def burst(p,n):
     return p.evaluate("""()=>[haSocket.calls.filter(c=>c.type.startsWith('config/')).length,
       haSocket.calls.filter(c=>c.type.startsWith('history/')).length]""")
 
+def task_failures(browser,root):
+    p=browser.new_page(service_workers='block')
+    p.route('**/*',lambda route:route.abort())
+    p.set_content('<section id="familyTodoPanel"></section>')
+    p.set_default_timeout(3000)
+    p.evaluate("""()=>{
+      window.haVerified=true;window.haRequestId=1;
+      window.tick=()=>dispatchEvent(new Event('home-states-updated'));
+      window.connectMock=()=>{
+        const s=haSocket=new EventTarget();
+        s.readyState=1;s.reads=0;s.writes=0;s.fail=true;
+        s.send=raw=>{
+          const c=JSON.parse(raw);
+          if(c.service==='get_items')s.reads++;else s.writes++;
+          if(s.reads>20 || s.writes>1)throw Error('Stop limit');
+          const reply=(success,result)=>s.dispatchEvent(new MessageEvent('message',{
+            data:JSON.stringify({type:'result',id:c.id,success,result})}));
+          if(s.hold){s.late=()=>reply(true,{response:{'todo.family_tasks':{items:[
+             {uid:'old',summary:'Retired',status:'needs_action'}]}}});return}
+          if(s.fail)reply(false,{});else reply(true,{response:{'todo.family_tasks':{
+            items:[{uid:'new',summary:s.label,status:'needs_action'}]}}});
+        };
+      };
+      connectMock();
+    }""")
+    p.add_script_tag(path=root/'family-tasks.js')
+    count=p.evaluate("""async()=>{
+      for(let i=0;i<12;i++){tick();await new Promise(r=>setTimeout(r,5))}
+      return haSocket.reads;
+    }""")
+    print('Task reads after initial failure and 12 updates',root,count,flush=True)
+    if root==Path('.'):
+        assert count==1
+        p.evaluate("haSocket.fail=false;haSocket.label='Current'")
+        refresh=p.locator('[aria-label="Refresh tasks"]').first
+        refresh.click()
+        p.get_by_text('Current',exact=False).first.wait_for()
+        p.evaluate('haSocket.hold=true;window.old=haSocket')
+        refresh.click()
+        p.evaluate("""()=>{
+          dispatchEvent(new Event('halo-session-replaced'));
+          connectMock();haSocket.fail=false;haSocket.label='Replacement';tick();old.late();
+        }""")
+        current=p.locator('#familyTodoPanel')
+        assert 'Replacement' in current.inner_text()
+        assert 'Retired' not in current.inner_text() and 'Current' not in current.inner_text()
+        p.evaluate("""()=>{
+          const schedule=window.setTimeout;
+          window.setTimeout=(f,ms,...a)=>schedule(f,ms===20000?10:ms,...a);
+          haSocket.hold=true;
+        }""")
+        p.locator('#familyTodoPanel button[aria-label^=Complete]').click()
+        p.wait_for_function("document.body.innerText.includes('Update not confirmed')")
+        p.wait_for_timeout(60)
+        p.evaluate('haSocket.late();tick()')
+        assert p.evaluate('haSocket.writes')==1
+        assert 'Task update accepted' not in current.inner_text()
+        p.evaluate('haVerified=false;tick()')
+        assert 'Replacement' not in current.inner_text()
+        print('Task retry, account isolation, timeout and no write replay passed',flush=True)
+    p.close()
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     print('Chrome',browser.version)
     for folder in ('original','.'):
+        task_failures(browser,Path(folder))
         for n in (1,3,8):
             p=page(browser,Path(folder))
             cold=burst(p,n)

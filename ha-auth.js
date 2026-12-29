@@ -26,7 +26,7 @@ async function finishHaOAuth(){
  const body=new URLSearchParams({grant_type:'authorization_code',code,client_id:HA_CLIENT_ID,code_verifier:pending.verifier});
  const response=await fetch(pending.base+'/auth/token',{method:'POST',body});
  if(!response.ok)throw Error('Token exchange failed ('+response.status+')');
- const data=await response.json();haAccessToken=data.access_token;
+ const data=await response.json();haAccessToken=data.access_token;window.dispatchEvent(new Event('halo-session-replaced'));
  localStorage.setItem('ha-oauth-session',JSON.stringify({base:pending.base,refresh:data.refresh_token}));
  haSetStage('haStepAuth','② Sign in securely — completed ✓');
  openHaSetup();haProgress('Signed in ✓ · Connecting to Home Assistant live data…');connectHaSocket(pending.base);
@@ -37,6 +37,6 @@ async function resumeHaSession(){
  if(!session||!validHaUrl(session.base)){if(haStoredUrl())haProgress('Saved address found, but no saved sign-in in this browser profile.');return}haProgress('Restoring saved Home Assistant connection…');
  try{const response=await fetch(session.base+'/auth/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:session.refresh,client_id:HA_CLIENT_ID})});
  if(!response.ok)throw Error('Session expired');
- const data=await response.json();haAccessToken=data.access_token;if(data.refresh_token){localStorage.setItem('ha-oauth-session',JSON.stringify({base:session.base,refresh:data.refresh_token}))}else if(!localStorage.getItem('ha-oauth-session'))localStorage.setItem('ha-oauth-session',JSON.stringify(session));haSetStage('haStepAuth','② Sign in securely — completed ✓');connectHaSocket(session.base);
+ const data=await response.json();haAccessToken=data.access_token;window.dispatchEvent(new Event('halo-session-replaced'));if(data.refresh_token){localStorage.setItem('ha-oauth-session',JSON.stringify({base:session.base,refresh:data.refresh_token}))}else if(!localStorage.getItem('ha-oauth-session'))localStorage.setItem('ha-oauth-session',JSON.stringify(session));haSetStage('haStepAuth','② Sign in securely — completed ✓');connectHaSocket(session.base);
  }catch(err){haProgress('Saved connection could not be restored ('+(err?.message||'network error')+'). Retry by reopening the page; sign in again only if the session expired.');}
 }
