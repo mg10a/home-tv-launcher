@@ -20,7 +20,7 @@ async function finishHaOAuth(){
  if(!code&&!error)return;
  url.searchParams.delete('code');url.searchParams.delete('state');url.searchParams.delete('error');url.searchParams.delete('error_description');history.replaceState(null,'',url.pathname+url.search+url.hash);
  const pending=JSON.parse(sessionStorage.getItem('ha-oauth-pending')||'null');sessionStorage.removeItem('ha-oauth-pending');
- if(error){haProgress('Home Assistant sign-in was cancelled or rejected.');openHaSetup();return}
+ if(error){openHaSetup();haProgress('Home Assistant sign-in was cancelled or rejected.');return}
  if(!pending||pending.state!==state||Date.now()-pending.created>600000){openHaSetup();haProgress('Sign-in expired or failed verification. Please start again.');return}
  try{
  const body=new URLSearchParams({grant_type:'authorization_code',code,client_id:HA_CLIENT_ID,code_verifier:pending.verifier});
@@ -29,7 +29,7 @@ async function finishHaOAuth(){
  const data=await response.json();haAccessToken=data.access_token;
  localStorage.setItem('ha-oauth-session',JSON.stringify({base:pending.base,refresh:data.refresh_token}));
  haSetStage('haStepAuth','② Sign in securely — completed ✓');
- haProgress('Signed in ✓ · Connecting to Home Assistant live data…');openHaSetup();connectHaSocket(pending.base);
+ openHaSetup();haProgress('Signed in ✓ · Connecting to Home Assistant live data…');connectHaSocket(pending.base);
  }catch(err){openHaSetup();haProgress('Sign-in could not finish: '+err.message+'. Check browser privacy settings and try again.')}
 }
 async function resumeHaSession(){

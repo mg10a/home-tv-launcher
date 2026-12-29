@@ -26,3 +26,50 @@ dialog a:focus-visible {
   font-size:clamp(10px,1.3vh,13px);line-height:1.4;
   max-height:120px;overflow:auto;
 }
+
+/* Keep Halo's blue surfaces and green selection. Reserve space above the panels. */
+html:root{--home-nav-height:calc(49px + env(safe-area-inset-top,0px))}
+#homeScreenNav{padding-block:calc(3px + env(safe-area-inset-top,0px)) 3px}
+#homeScreenNav button{font-size:clamp(12px,1.25vw,19px);line-height:1.15;padding:2px 5px}
+#homeScreenNav button[aria-pressed=true]{font-weight:700;box-shadow:inset 0 -3px #99d7bd}
+#homeScreenNav button:focus-visible,.shell .launcher-link:focus-visible,
+#haSetup :focus-visible,#dashboardPage button:focus-visible{
+ outline:3px solid #e4f6ff!important;outline-offset:-3px!important
+}
+:where(button:not(:disabled),[role=button],.tile):active{filter:brightness(1.25)}
+#haSetup .ha-setup-panel{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+#haSetup button,#eufyConnectionCheck,.family-task-dialog button,
+.samsung-shopping-dialog :is(a,button){min-height:44px;min-width:44px}
+.family-task-dialog{box-sizing:border-box}
+.family-task-dialog :is(input,textarea,select,fieldset,label){min-width:0;max-width:100%}
+.family-task-list-dialog .family-task-row button:last-child{min-width:44px}
+.family-task-open{overflow-wrap:anywhere}
+.family-task-tools + [role=status]{font-size:13px;line-height:1.25;color:#cdeaff}
+#dashboardPage #familyTodoPanel{overflow:auto!important}
+#dashboardPage #familyTodoPanel .family-task-tools button{min-width:38px;min-height:38px!important}
+#dashboardPage #familyTodoPanel .family-task-row>button:last-child:not(.family-task-open){
+ flex-basis:40px;max-width:40px;min-height:40px!important
+}
+@media(pointer:coarse){
+ html:root{--home-nav-height:calc(51px + env(safe-area-inset-top,0px))}
+ .shell .launcher-split .launcher-link{min-height:44px;font-size:12px;padding:4px 7px}
+ .shell .launcher-split .section-head{flex-wrap:wrap;gap:5px}
+ #dashboardPage .ha-connect-trigger{min-height:38px!important}
+}
+@media(min-width:1200px){
+ .shell .launcher-split .launcher-link{min-height:40px;font-size:clamp(14px,1vw,18px)}
+}
+@media(max-height:550px){
+ html:root{--home-nav-height:calc(41px + env(safe-area-inset-top,0px))}
+ .shell .launcher-split .launcher-link{min-height:34px;font-size:12px;padding:4px 6px}
+}
+@media(max-height:470px),(max-width:370px) and (max-height:730px){
+ body[data-home-screen] main.shell{overflow-y:auto!important}
+ main.shell>.launcher-split{min-height:245px}
+ .family-task-list-dialog[open]{overflow:auto}
+ .family-task-list-dialog>section{min-height:280px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important;
+ animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
