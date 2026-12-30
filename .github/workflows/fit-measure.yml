@@ -1,0 +1,26 @@
+name: Inspect native shelf measurements
+on:
+  push:
+    branches: ['review/halo-461-fit-checks']
+    paths: ['.github/workflows/fit-measure.yml']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: |
+          file=app/src/test/java/uk/homecinema/launcher/TvPageTest.java
+          sed -i '/assertTrue(rail.getChildAt/i\        dump(root,0);System.out.println("FIT: "+rail.getHeight()+" "+rail.getChildAt(0).getHeight()+" "+strip.getBottom());' "$file"
+          sed -i '/public class TvPageTest {/a\  void dump(android.view.View v,int n){ System.out.println("SIZE "+n+" "+v.getClass().getSimpleName()+" "+v.getWidth()+"x"+v.getHeight()); if(v instanceof android.view.ViewGroup g) for(int i=0;i<g.getChildCount();i++)dump(g.getChildAt(i),n+1);}' "$file"
+          gradle -Pandroid.useAndroidX=true :app:testReleaseUnitTest --tests '*TvPageTest.phoneWithCutoutAndButtons' --no-daemon || { grep -E 'SIZE |FIT:' app/build/test-results/testReleaseUnitTest/*TvPageTest.xml; exit 1; }
