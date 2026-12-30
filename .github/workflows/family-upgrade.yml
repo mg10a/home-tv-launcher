@@ -1,0 +1,159 @@
+name: Offline upgrade and automatic artwork controls
+on:
+  push:
+    branches: ['review/halo-454-validation']
+    paths: ['.github/workflows/family-upgrade.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  footer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/launcher-version.test.cjs
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch signed baseline from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52709954831
+          name: Halo-4.5.3-signed
+      - name: Fetch signed preview from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52711612726
+          name: Halo-4.5.4-signed
+      - name: Verify the two packages before installing
+        run: |
+          set -eu
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          echo '28e585132a4d9c7185807fa0ac23fdf8e8856e4f02331998eb0ff7960e18bcd0  Halo-4.5.3.apk' | sha256sum -c -
+          echo '3e730048e9e87457601d0fb11d3dc92b44b3db3ea65f74862f1b6a93f20ef1a7  Halo-4.5.4.apk' | sha256sum -c -
+          for v in 453 454; do
+            if [ "$v" = 453 ]; then file="Halo-4.5.3.apk"; version=4.5.3; else file="Halo-4.5.4.apk"; version=4.5.4; fi
+            sha256sum "$file"
+            "$tools/apksigner" verify --verbose --print-certs "$file" > verify
+            grep -Fx 'Number of signers: 1' verify
+            grep -Fx 'Signer #1 certificate SHA-256 digest: dbf5df24546d400e2612755cc07925e83eaa2e73421e125fcac2468508003e9b' verify
+            grep -E 'Verified using v2 scheme.*true' verify
+            grep -E 'Verified using v3 scheme.*true' verify
+            "$tools/aapt" dump badging "$file" > badge
+            grep -F "package: name='uk.homecinema.launcher.stable.family' versionCode='$v' versionName='$version'" badge
+            "$tools/aapt" dump permissions "$file" > "permissions$v"
+          done
+          diff -u permissions453 permissions454
+      - name: Boot a disposable Android 15 emulator
+        run: |
+          set -eu
+          if ! test -w /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          image="system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$image" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb version
+          adb start-server
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n halotest -k "$image" --device pixel_6 --force --path "$ANDROID_AVD_HOME/halotest.avd"
+          if ! test -s "$ANDROID_AVD_HOME/halotest.ini"; then
+            test -s "$ANDROID_AVD_HOME/halotest.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/halotest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/halotest.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx halotest
+          "$ANDROID_HOME/emulator/emulator" -avd halotest -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none > emulator.log 2>&1 &
+          pid=$!
+          for attempt in {1..40}; do
+            kill -0 "$pid" || { tail -35 emulator.log; exit 1; }
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 emulator.log; exit 1; }
+          sleep 4
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Replace in place and exercise native Share without a provider
+        run: |
+          set -eu
+          package=uk.homecinema.launcher.stable.family
+          share() {
+            adb shell am start -W -n "$package/uk.homecinema.launcher.PrimeShareActivity" -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://www.netflix.com/title/12345678
+            sleep 2
+            adb shell uiautomator dump /sdcard/fixture.xml
+            adb exec-out cat /sdcard/fixture.xml > screen.xml
+            grep -qi 'Add show' screen.xml
+            grep -q '12345678' screen.xml
+          }
+          adb install Halo-4.5.3.apk
+          share
+          adb shell input keyevent KEYCODE_BACK
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > before
+          adb install -r Halo-4.5.4.apk
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > after
+          grep -q firstInstallTime before
+          diff -u before after
+          adb shell dumpsys package "$package" | grep versionCode=454
+          share
+          adb shell settings put system user_rotation 1
+          sleep 2
+          adb shell uiautomator dump /sdcard/rotated.xml
+          adb exec-out cat /sdcard/rotated.xml > rotated.xml
+          grep -qi 'Add show' rotated.xml
+          python - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          a,b=[ET.parse(f).getroot().get('rotation') for f in ['screen.xml','rotated.xml']]
+          print('Android display rotations',a,b)
+          assert a!=b
+          PYTHON
+          adb shell input keyevent KEYCODE_DPAD_DOWN
+          adb shell input keyevent KEYCODE_BACK
+          adb shell settings put system user_rotation 0
+          sleep 2
+          adb shell "am start -W -n $package/uk.homecinema.launcher.PrimeShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'The Traitors, Series 4: Episode 1: www.bbc.co.uk/iplayer/episode/m002nzps via @bbciplayer'"
+          sleep 2
+          adb shell uiautomator dump /sdcard/bbc.xml
+          adb exec-out cat /sdcard/bbc.xml > bbc.xml
+          grep -q 'The Traitors S4E1' bbc.xml
+          grep -q 'https://www.bbc.co.uk/iplayer/episode/m002nzps' bbc.xml
+          grep -q 'From BBC iPlayer' bbc.xml
+          verify_share() {
+            adb shell input keyevent KEYCODE_BACK
+            sleep 2
+            adb shell "am start -W -n $package/uk.homecinema.launcher.PrimeShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1' --es android.intent.extra.SUBJECT '$2'"
+            sleep 2
+            adb shell uiautomator dump /sdcard/share.xml
+            adb exec-out cat /sdcard/share.xml > share.xml
+            python -c "import xml.etree.ElementTree as ET; print([e.get('text') for e in ET.parse('share.xml').iter('node') if e.get('class')=='android.widget.EditText'])"
+            grep -Fq "text=\"$3\"" share.xml
+            grep -Fq "$4" share.xml
+            echo "Verified $3"
+          }
+          verify_share 'Check out Night Train on Netflix! https://www.netflix.com/title/12345678?s=1' '' 'Night Train' 'https://www.netflix.com/title/12345678'
+          verify_share 'Hey I’m watching Star Lake – Season 1. Check it out now on Prime Video! https://watch.amazon.co.uk/detail?gti=amzn1.dv.gti.01234567-1234-1234-1234-123456789abc&ref_=atv_dp_share_seas' '' 'Star Lake – Season 1' 'https://app.primevideo.com/detail?gti=amzn1.dv.gti.01234567-1234-1234-1234-123456789abc&amp;territory=GB'
+          verify_share 'Watch River on Disney+! www.disneyplus.com/browse/entity-123?ref=1' '' 'River' 'https://www.disneyplus.com/browse/entity-123'
+          verify_share 'https://www.netflix.com/title/12345678' 'Second Test' 'Second Test' 'https://www.netflix.com/title/12345678'
+          python - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          for file in ['bbc.xml','share.xml']:
+              boxes=[n for n in ET.parse(file).iter('node') if 'Find artwork' in n.get('text','')]
+              assert len(boxes)==1 and boxes[0].get('checked')=='true'
+          print('Automatic artwork checked on offline shares')
+          PYTHON
+          echo 'Signed upgrade, rotation and four share formats passed'
