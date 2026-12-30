@@ -9,6 +9,7 @@ import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class TvPageTest {
   @Test public void opensNativeShelfAndBackKeepsLibrary() {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
@@ -53,6 +54,13 @@ public class TvPageTest {
       root.measure(android.view.View.MeasureSpec.makeMeasureSpec(a.dp(width),exact),
         android.view.View.MeasureSpec.makeMeasureSpec(a.dp(height),exact));
       root.layout(0,0,a.dp(width),a.dp(height));
+      android.view.ViewGroup nav=(android.view.ViewGroup)((android.view.ViewGroup)root).getChildAt(wide?0:1);
+      assertEquals(4,nav.getChildCount());
+      assertTrue(nav.getHeight()>=a.dp(40));
+      for(int i=1;i<4;i++){
+        assertTrue(Math.abs(nav.getChildAt(0).getWidth()-nav.getChildAt(i).getWidth())<=1);
+        assertEquals(nav.getChildAt(0).getHeight(),nav.getChildAt(i).getHeight());
+      }
       android.widget.HorizontalScrollView strip=null;
       for(int i=0;i<a.body.getChildCount();i++){
         android.view.View v=a.body.getChildAt(i);

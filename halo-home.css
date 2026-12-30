@@ -11,9 +11,7 @@ body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.home-room,.family
 body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.panel-kicker,.eyebrow,.family-title){color:var(--hh-accent)!important}
 body.haloSplit{--home-nav-height:calc(58px + env(safe-area-inset-top,0px))}
 body.haloSplit #homeScreenNav{gap:5px}
-body.haloSplit #homeScreenNav button{min-width:0;min-height:42px;padding:3px;font-size:clamp(12px,1.35vw,22px)}
-body.haloSplit #homeScreenNav button:nth-child(2){flex:.58}
-body.haloSplit #homeScreenNav button:last-child{flex:1.35}
+body.haloSplit #homeScreenNav button{box-sizing:border-box;flex:1 1 0!important;align-self:stretch;min-width:0;min-height:42px;padding:3px;font-size:clamp(12px,1.35vw,22px)}
 body.haloSplit[data-home-screen] main.shell:not(.hidden){
  display:flex!important;flex-direction:column;justify-content:flex-start;gap:clamp(6px,1.3vh,20px)!important;
  width:100%;max-width:none;box-sizing:border-box;padding-block:clamp(6px,1.2vh,20px)!important;

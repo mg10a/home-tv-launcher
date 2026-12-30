@@ -70,9 +70,16 @@ final class TvPage {
     root.addView(nav);
     button(nav,"Home",()->go("launcher"));
     Button tv=button(nav,"TV",()->{a.filter=0; a.render();});
-    a.style(tv,accent); fitButton(tv); tv.setTextColor(Color.BLACK); tv.setSelected(true);
+    a.style(tv,accent); tv.setPadding(a.dp(3),0,a.dp(3),0); fitButton(tv); tv.setTextColor(Color.BLACK); tv.setSelected(true);
     button(nav,"Smart Home",()->go("home"));
     button(nav,width<600?"Organiser":"Family Organiser",()->go("family"));
+    nav.setBaselineAligned(false);
+    for(int i=0;i<nav.getChildCount();i++){
+      View item=nav.getChildAt(i);
+      var params=(LinearLayout.LayoutParams)item.getLayoutParams();
+      params.height=LinearLayout.LayoutParams.MATCH_PARENT;
+      item.setLayoutParams(params);
+    }
   }
   void openApp(String name) {
     JSONArray web=prefs.optJSONArray("web");
@@ -104,7 +111,7 @@ final class TvPage {
       .setItems(APPS,(dialog,i)->openApp(APPS[i])).setNegativeButton("Cancel",null).show());
     button(row,compact?"Settings":"App settings",()->go("apps")).setContentDescription("App settings");
     if(compact)row=host;
-    Button remote=button(row,wide?"Living room remote\nNetflix TV":"Netflix TV\nLiving room",a::openTv);
+    Button remote=button(row,compact?"Netflix TV · Living room":wide?"Living room remote\nNetflix TV":"Netflix TV\nLiving room",a::openTv);
     a.style(remote,0xff503329); fitButton(remote); remote.setTextColor(0xffffd08a);
     remote.setContentDescription("Remote control · Living room Chromecast · Netflix TV");
   }
