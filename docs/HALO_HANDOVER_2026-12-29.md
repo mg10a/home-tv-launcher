@@ -1,6 +1,6 @@
 # Halo / Smart Home handover · 29 December 2026
 
-**Next work: UX/UI review first, codebase review second.** The owner has a separate prompt for each. Read this document first, use the supplied design brief, and carry the outcome forward into the later engineering review. If the first brief has not arrived, complete the orientation and ask for it. Earlier task lists and copyable prompts are historical.
+**Historical baseline.** Start with the [30 December handover and device checklist](HALO_HANDOVER_2026-12-30.md). Both reviews below have been completed. Keep this page for the architecture and earlier release history.
 
 ## 1. Find the right code
 
@@ -83,7 +83,7 @@ The living room Chromecast can be controlled from Halo Family on a phone, tablet
 - For a requested new build increment both Family version values. Review workflow changes before promotion. Use the Android workflow, Family release tests and signed artifact only. The protected signing environment runs on qualifying pushes to `release/halo-family`. Do not push review work there, expose signing files, regenerate keys or use a debug APK as an update. Check workflow filters before assuming a new review branch ran all checks.
 - During review use isolated fixtures. Keep production, live HA, integrations, credentials, recordings, camera pairings, backups, histories and private settings intact. Do not send live remote commands, change physical devices or restart services as part of review. Keep the preserved DEV Eufy backend stopped. Keep VTech as the official app shortcut only. Historical maintenance observations in older documents require fresh evidence in a separate maintenance task.
 
-## 5. Prompt for the next chat
+## 5. Archived pre-review prompt (superseded)
 
 > Continue my existing Halo / Smart Home project at https://github.com/mg10a/home-tv-launcher.
 >
