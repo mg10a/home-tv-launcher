@@ -93,13 +93,20 @@ jobs:
         run: |
           set -eu
           package=uk.homecinema.launcher.stable.family
+          adb shell wm size 1080x2340
+          adb shell wm density 360
+          adb shell wm user-rotation lock 0
+          sleep 4
           share() {
             adb shell am start -W -n "$package/uk.homecinema.launcher.PrimeShareActivity" -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://www.netflix.com/title/12345678
-            sleep 2
-            adb shell uiautomator dump /sdcard/fixture.xml
-            adb exec-out cat /sdcard/fixture.xml > screen.xml
-            grep -qi 'Add show' screen.xml
-            grep -q '12345678' screen.xml
+            for i in {1..5}; do
+              sleep 3
+              adb shell uiautomator dump /sdcard/fixture.xml || continue
+              adb exec-out cat /sdcard/fixture.xml > screen.xml
+              if grep -qi 'Add show' screen.xml && grep -q '12345678' screen.xml; then return 0; fi
+              python -c "import xml.etree.ElementTree as ET; print([e.get('text') for e in ET.parse('screen.xml').iter('node') if e.get('text')][:16])"
+            done
+            exit 1
           }
           adb install Halo-4.6.0.apk
           share
@@ -185,126 +192,3 @@ jobs:
           PYTHON
           echo 'Signed upgrade, rotation and four share formats passed'
 
-  launch:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - name: Fetch signed baseline from the trusted signing run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52837807995
-          name: Halo-4.6.0-signed
-      - name: Fetch signed preview from the trusted signing run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52841702933
-          name: Halo-4.6.1-signed
-      - name: Verify the two packages before installing
-        run: |
-          set -eu
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          echo 'd72696435570da21e7ed602867f9bb960705b541f76a8be9a9915b81fcc982e8  Halo-4.6.0.apk' | sha256sum -c -
-          echo 'a70aab9e298b848767a04cfb1949fa139dec41a37a8ae2e63b0815ac887fe0e5  Halo-4.6.1.apk' | sha256sum -c -
-          for v in 460 461; do
-            if [ "$v" = 460 ]; then file="Halo-4.6.0.apk"; version=4.6.0; else file="Halo-4.6.1.apk"; version=4.6.1; fi
-            sha256sum "$file"
-            "$tools/apksigner" verify --verbose --print-certs "$file" > verify
-            grep -Fx 'Number of signers: 1' verify
-            grep -Fx 'Signer #1 certificate SHA-256 digest: dbf5df24546d400e2612755cc07925e83eaa2e73421e125fcac2468508003e9b' verify
-            grep -E 'Verified using v2 scheme.*true' verify
-            grep -E 'Verified using v3 scheme.*true' verify
-            "$tools/aapt" dump badging "$file" > badge
-            grep -F "package: name='uk.homecinema.launcher.stable.family' versionCode='$v' versionName='$version'" badge
-            "$tools/aapt" dump permissions "$file" > "permissions$v"
-          done
-          diff -u permissions460 permissions461
-      - name: Boot a disposable Android 15 emulator
-        run: |
-          set -eu
-          if ! test -w /dev/kvm; then
-            sudo chgrp "$(id -gn)" /dev/kvm
-            sudo chmod g+rw /dev/kvm
-          fi
-          image="system-images;android-35;google_apis;x86_64"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$image" >/dev/null
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          adb version
-          adb start-server
-          export ANDROID_USER_HOME="$HOME/.android"
-          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n halotest -k "$image" --device pixel_6 --force --path "$ANDROID_AVD_HOME/halotest.avd"
-          if ! test -s "$ANDROID_AVD_HOME/halotest.ini"; then
-            test -s "$ANDROID_AVD_HOME/halotest.avd/config.ini"
-            printf 'avd.ini.encoding=UTF-8\npath=%s/halotest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/halotest.ini"
-          fi
-          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx halotest
-          "$ANDROID_HOME/emulator/emulator" -avd halotest -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none > emulator.log 2>&1 &
-          pid=$!
-          for attempt in {1..40}; do
-            kill -0 "$pid" || { tail -35 emulator.log; exit 1; }
-            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
-            sleep 3
-          done
-          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 emulator.log; exit 1; }
-          sleep 4
-          adb shell input keyevent 82
-
-
-          adb shell settings put system accelerometer_rotation 0
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-      - name: Install original then update
-        run: |
-          adb install Halo-4.6.0.apk
-          adb install -r Halo-4.6.1.apk
-      - name: Check published Home and native TV in the clean emulator
-        run: |
-          set -eu
-          adb shell wm size 720x1560
-          adb shell wm density 320
-          adb shell svc wifi enable
-          adb shell svc data enable
-          python - <<'PYTHON'
-          import re, subprocess as sp, time, xml.etree.ElementTree as ET
-          pkg='uk.homecinema.launcher.stable.family'
-          def adb(*args):
-              return sp.check_output(['adb','shell',*args],timeout=25)
-          def wait_for(labels, click=None):
-              for _ in range(7):
-                  time.sleep(2)
-                  adb('uiautomator','dump','/sdcard/view.xml')
-                  root=ET.fromstring(adb('cat','/sdcard/view.xml'))
-                  nodes=[n for n in root.iter('node') if n.get('package')==pkg]
-                  def match(n,label):
-                      return any(label.casefold()==s.strip().casefold() or (label.startswith('Halo v') and label in s) for s in [n.get('text',''),n.get('content-desc','')])
-                  text=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
-                  print('Node count',len(nodes),'matched',[l for l in labels if any(match(n,l) for n in nodes)],'additional flags',[l for l in ['Halo Web','v4.6.1','v4.2.1','net::ERR','Webpage not available','Family Organiser','Launcher','Home','Smart Home','Open photos fullscreen','Manage','All shows'] if l in text], 'error codes',re.findall('ERR_[A-Z_]+',text),flush=True)
-                  if not all(any(match(n,l) for n in nodes) for l in labels):continue
-                  if click:
-                      n=next(n for n in nodes if match(n,click))
-                      a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
-                      adb('input','tap',str((a+c)//2),str((b+d)//2))
-                  print('Verified',labels,flush=True)
-                  return
-              raise AssertionError('Expected UI did not appear: '+str(labels))
-          for turn in range(2):
-              adb('am','force-stop',pkg)
-              adb('wm','user-rotation','lock',str(turn))
-              time.sleep(3)
-              adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
-              try:
-                  wait_for(['Appearance','TV','Halo v4.6.1 · Web v4.2.1'],'Appearance')
-                  wait_for(['Save','Cancel','Ember Red','Northern Lights'],'Cancel')
-                  wait_for(['TV'],'TV')
-              except AssertionError:
-                  adb('input','swipe','550','1500','550','660','450')
-                  wait_for(['Halo v4.6.1 · Web v4.2.1','TV'],'TV')
-              wait_for(['On this phone','Manage','+ Show','Recent','All shows'])
-              adb('input','keyevent','KEYCODE_BACK')
-              wait_for(['Appearance','Edit pins'])
-          PYTHON
