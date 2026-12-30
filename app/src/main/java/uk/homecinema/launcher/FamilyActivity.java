@@ -51,6 +51,8 @@ public final class FamilyActivity extends Activity {
   }
   String art;
   Button artwork;
+  CheckBox automatic;
+  ProviderArtwork.Fetch artworkFetcher=ProviderArtwork::fetch;
   private static final int[] PROVIDER_ORDER={0,1,3,2};
   static final int PICK=1, EXPORT=2, IMPORT=3;
   static final int INK=0xff0c192d, BLUE=0xff243b59, ICE=0xffa6dfff;
@@ -250,6 +252,21 @@ public final class FamilyActivity extends Activity {
       cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
+    if(!item.has("art") && item.optBoolean("autoCover",false)) {
+      // The image overlays the old fallback without moving the card or focus.
+      View fallback=card.getChildAt(0);
+      int height=fallback.getLayoutParams().height;
+      card.removeViewAt(0);
+      FrameLayout stack=new FrameLayout(this);
+      stack.addView(fallback,-1,-1);
+      ImageView image=new ImageView(this);
+      image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      image.setBackground(shape(INK,false)); image.setClipToOutline(true);
+      image.setVisibility(View.GONE);
+      stack.addView(image,-1,-1);
+      card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:dp(94)));
+      ArtworkCache.load(this,show.url,image,artworkFetcher);
+    }
     label(card,show.title,17,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
     label(card,show.service+(manage?"":" · This device")+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
     JSONArray owners=item.optJSONArray("owners");
@@ -401,8 +418,14 @@ public final class FamilyActivity extends Activity {
     });
     if(source!=null) label(form,"From "+source.service,14,ICE);
     art=item.optString("art",null);
+    automatic=new CheckBox(this);
+    automatic.setText("Find artwork from the programme link after saving");
+    automatic.setTextColor(Color.WHITE); automatic.setMinHeight(dp(48));
+    automatic.setChecked(art==null && item.optBoolean("autoCover",true));
+    automatic.setEnabled(art==null);
+    form.addView(automatic);
     artwork=action(form,art==null?"Choose artwork":"Change artwork",()->document(PICK));
-    action(form,"Restore default cover",()->{ art=null; artwork.setText("Choose artwork"); });
+    action(form,"Restore default cover",()->{ art=null; automatic.setEnabled(true); automatic.setChecked(false); artwork.setText("Choose artwork"); });
     CheckBox kids=new CheckBox(this); kids.setText("Kids · include in the children’s section");
     kids.setChecked(FamilyLibrary.kids(item)); form.addView(kids);
     label(form,"Leave everyone unticked for a shared family favourite.",14,ICE);
@@ -435,9 +458,12 @@ public final class FamilyActivity extends Activity {
       JSONObject draft=index<0?new JSONObject():lib.shows.optJSONObject(index);
       put(draft,"kids",kids.isChecked());
       put(draft,"title",n); put(draft,"url",show.url); put(draft,"owners",owners); put(draft,"art",art);
+      boolean fetch=art==null && automatic.isChecked();
+      put(draft,"autoCover",fetch);
       if(index<0) lib.shows.put(draft);
-      if(save()) note("Saved to "+show.service+" favourites in Halo");
-      else return;
+      if(!save()) return;
+      if(fetch) ArtworkCache.load(this,show.url,null,artworkFetcher);
+      note("Saved to "+show.service+" favourites in Halo");
       dialog.dismiss();
     });
   }
@@ -455,6 +481,7 @@ public final class FamilyActivity extends Activity {
     if(result!=RESULT_OK || data==null || data.getData()==null) return;
     Uri uri=data.getData();
     if(!"content".equals(uri.getScheme())) return;
+    Button editor=artwork;
     String snapshot=lib.root.toString();
     new Thread(()->{
       try {
@@ -473,7 +500,7 @@ public final class FamilyActivity extends Activity {
           ByteArrayOutputStream out=new ByteArrayOutputStream();
           if(bitmap==null || !bitmap.compress(Bitmap.CompressFormat.JPEG,82,out)) throw new IOException();
           String image=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-          runOnUiThread(()->{ if(artwork!=null) { art=image; artwork.setText("Artwork ready · change"); } });
+          runOnUiThread(()->{ if(editor!=null && editor==artwork) { art=image; automatic.setChecked(false); automatic.setEnabled(false); artwork.setText("Artwork ready · change"); } });
         } else if(request==IMPORT) {
           ByteArrayOutputStream out=new ByteArrayOutputStream();
           try(InputStream in=getContentResolver().openInputStream(uri)) {

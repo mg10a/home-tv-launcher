@@ -20,6 +20,7 @@ public class FamilyJourneyTest {
     String message="The Traitors, Series 4: Episode 1: "+url+" via @bbciplayer";
     try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
       for(boolean shared:new boolean[]{true,false}) {
         a.edit(-1,shared?message:"");
         var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
@@ -37,6 +38,8 @@ public class FamilyJourneyTest {
         dialog.getButton(-1).performClick();
         var shows=FamilyLibrary.read(a).shows;
         var last=shows.getJSONObject(shows.length()-1);
+        assertTrue(last.getBoolean("autoCover"));
+        assertFalse(last.has("art"));
         assertEquals("My own name",last.getString("title"));
         assertEquals("https://"+url,last.getString("url"));
       }
@@ -54,6 +57,7 @@ public class FamilyJourneyTest {
     };
     try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
       for(String[] example:examples) for(boolean share:new boolean[]{true,false}) {
         a.edit(-1,share?example[0]:"");
         var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
@@ -68,6 +72,8 @@ public class FamilyJourneyTest {
         dialog.getButton(-1).performClick();
         var shows=FamilyLibrary.read(a).shows;
         var last=shows.getJSONObject(shows.length()-1);
+        assertTrue(last.getBoolean("autoCover"));
+        assertFalse(last.has("art"));
         assertEquals("Custom",last.getString("title"));
         assertEquals(example[2],last.getString("url"));
       }
@@ -98,6 +104,7 @@ public class FamilyJourneyTest {
     var before=prefs.getAll();
     try (var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
       assertEquals("Test viewer",a.lib.active().getString("name"));
       assertEquals("Saved programme",a.lib.shows.getJSONObject(0).getString("title"));
       a.render();
@@ -108,6 +115,7 @@ public class FamilyJourneyTest {
   @Test public void backLeavesManagementOnSameShelf() {
     try (var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
       a.filter=3;
       a.manage=true;
       a.render();
@@ -122,6 +130,7 @@ public class FamilyJourneyTest {
   @Test public void viewerButtonFollowsRenderedSnapshotWithoutReloadingStorage() throws Exception {
     try (var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
       String id=java.util.UUID.randomUUID().toString();
       a.lib.people.put(new org.json.JSONObject().put("id",id).put("name","Test viewer"));
       a.lib.root.put("active",id);

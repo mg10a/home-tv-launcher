@@ -1,5 +1,11 @@
 # Halo 4.5.0 · 30 December 2026
 
+## 4.5.3 · Automatic Shows artwork
+
+Halo v4.5.3 · Web v4.1.1. Save a supported programme with Find artwork checked. For an older show without artwork, edit and save it once. Existing manual images take precedence. Restore default cover turns lookup off until selected again. Missing or unavailable images leave the original tile intact. No key, account or new permission is required.
+
+Only a cleaned programme URL and public image requests go to provider sites and their image hosts. The provider may see the requested programme and device IP. No title search, custom names, original share text or household data. Downloaded images are disposable local cache files, excluded from library exports. The per-show preference travels with the library. Images can be fetched again when reopening Shows. Two workers, 80 cached files, 30-day disk freshness and a five-minute in-process failure cooldown. Check offline saves, overrides and actual provider coverage on a phone. Public previews vary by title, region and provider.
+
 ## 4.5.2 · Shows share text
 
 Halo v4.5.2 · Web v4.1.1. Paste the complete English Netflix, Prime Video, Disney+ or iPlayer message in the link field, or share plain text directly. Review the suggested name and clean link before saving. Keep a custom name. Android share subject or title can supply a missing name. With an ID-only link and no title, enter the name manually. Parsing stays on device. No redirect lookup, provider metadata service or account access. Prime still needs a supported GTI link. Test app handoff separately on hardware.
