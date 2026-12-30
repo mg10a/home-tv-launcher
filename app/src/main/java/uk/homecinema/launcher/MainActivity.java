@@ -25,8 +25,22 @@ public final class MainActivity extends Activity {
   private WebView web,authWeb;
   private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
   private final ExecutorService pool=Executors.newFixedThreadPool(3);
-  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.4";
+  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v="+BuildConfig.VERSION_NAME;
   private static final String VTECH_PACKAGE="com.cams.vtech.mvb.pro";
+  // Match the installed package, even when Pages still serves an older dashboard.
+  static String footerScript() {
+    String product="Halo";
+    return """
+        (app => {
+          const label = document.querySelector('main.shell > .footer > span:first-child');
+          if (!label) return;
+          const version = label.dataset.webVersion || label.textContent.match(/v([0-9.]+)$/)?.[1];
+          if (version) label.dataset.webVersion = version;
+          label.textContent = app + (version ? ' · Web v' + version : '');
+        })
+        """ + "(" + JSONObject.quote(product+" v"+BuildConfig.VERSION_NAME) + ")";
+  }
+
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
     web.setBackgroundColor(Color.BLACK);
@@ -36,6 +50,24 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(),"HomeTVNative");
     web.addJavascriptInterface(new LauncherBridge(),"AndroidLauncher");
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onPageFinished(WebView view,String url) {
+        if(!isLauncher(android.net.Uri.parse(url))) return;
+        view.evaluateJavascript(footerScript(),null);
+        // Older hosted dashboards also work with this APK.
+        view.evaluateJavascript("""
+          (() => {
+            const settings = document.querySelector('#apps')?.previousElementSibling?.querySelector('.launcher-link');
+            if (!settings || document.getElementById('halo-shows')) return;
+            const button = document.createElement('button');
+            button.id = 'halo-shows';
+            button.className = 'launcher-link';
+            button.textContent = 'Shows';
+            button.onclick = () => AndroidLauncher.showProgrammes();
+            settings.before(button);
+          })()
+          """,null);
+        refreshFamily();
+      }
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
         String url=r.getUrl().toString();
@@ -56,6 +88,52 @@ public final class MainActivity extends Activity {
     // Fetch current HTML on a cold launch without clearing sign-in or album preferences.
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
+    if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
+      startActivityForResult(new Intent(this,FamilyActivity.class), FAMILY_REQUEST);
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    refreshFamily();
+  }
+
+  private static final int FAMILY_REQUEST=440;
+  private boolean pendingTv;
+  private String tvMenu;
+
+  @Override protected void onActivityResult(int request,int result,Intent data) {
+    super.onActivityResult(request,result,data);
+    if(request==FAMILY_REQUEST && result==RESULT_OK && data!=null && data.getBooleanExtra("netflixTv",false))
+      pendingTv=true;
+  }
+
+  private void refreshFamily() {
+    if(!FamilyActivity.enabled(this) || web==null || web.getUrl()==null ||
+        !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
+    web.evaluateJavascript("""
+      (() => {
+        const shows=document.getElementById('halo-shows');
+        if(!shows) return;
+        const who=document.getElementById('halo-who') || document.createElement('button');
+        who.id='halo-who';
+        who.className='launcher-link';
+        who.style.cssText='max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        who.onclick=()=>AndroidLauncher.chooseViewer();
+        shows.parentElement.style.flexWrap='wrap';
+        shows.before(who);
+        shows.style.background="linear-gradient(115deg,#185e76,#284978)";
+        who.textContent=
+      """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
+    if(tvMenu==null) {
+      try(InputStream in=getAssets().open("netflix-tv.js");
+          Scanner reader=new Scanner(in,"UTF-8")) {
+        tvMenu=reader.useDelimiter("\\A").next();
+      } catch(IOException e) { return; }
+    }
+    web.evaluateJavascript(tvMenu,null);
+    if(pendingTv) web.evaluateJavascript("""
+        (()=>{const b=document.getElementById('halo-tv'); if(!b)return false; b.click();return true})()
+        """,ok->{if("true".equals(ok)) pendingTv=false;});
   }
 
   private void fitWebViewsToWindow() {
@@ -141,19 +219,80 @@ public final class MainActivity extends Activity {
       } catch(PackageManager.NameNotFoundException|SecurityException e) { return ""; }
     }
 
+    @JavascriptInterface public void chooseViewer() {
+      runOnUiThread(()->{
+        if(FamilyActivity.enabled(MainActivity.this) && web.getUrl()!=null &&
+            isLauncher(android.net.Uri.parse(web.getUrl())))
+          startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class).putExtra("choose",true), FAMILY_REQUEST);
+      });
+    }
+    @JavascriptInterface public void showProgrammes() {
+      runOnUiThread(() -> {
+        if(isFinishing() || isDestroyed() || web.getUrl()==null ||
+            !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
+        if(FamilyActivity.enabled(MainActivity.this)) {
+          startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class), FAMILY_REQUEST);
+          return;
+        }
+        String[] titles=new String[SHOWS.length];
+        for(int i=0;i<SHOWS.length;i++) titles[i]=SHOWS[i].title+"  ·  "+SHOWS[i].service;
+        new android.app.AlertDialog.Builder(MainActivity.this)
+          .setTitle("Shows").setItems(titles,(dialog,index)->openProgramme(SHOWS[index]))
+          .setNegativeButton("Close",null).show();
+      });
+    }
     @JavascriptInterface public void openApp(String name) {
-      runOnUiThread(() -> launchEntertainment(name));
+      runOnUiThread(() -> FamilyActivity.guide(MainActivity.this,name,()->launchEntertainment(name)));
     }
   }
-  private void launchEntertainment(String name) {
+  static final class Programme {
+    final String title,service,url;
+    final String[] packages;
+    Programme(String title,String service,String url,String... packages) {
+      this.title=title; this.service=service; this.url=url; this.packages=packages;
+    }
+  }
+  static final Programme PRIME=new Programme("Clarkson’s Farm","Prime Video","https://www.primevideo.com/detail/0SHGKA0J8D4G01ZGD647627NEJ",
+      "com.amazon.avod.thirdpartyclient","com.amazon.amazonvideo.livingroom");
+  static final Programme[] SHOWS={
+    new Programme("Monarch of the Glen","BBC iPlayer","https://www.bbc.co.uk/iplayer/episodes/p00tky0j/monarch-of-the-glen",
+      "bbc.iplayer.android","com.bbc.iplayer.android","uk.co.bbc.iplayer"),
+    PRIME,
+    new Programme("PAW Patrol","Netflix","https://www.netflix.com/title/80026226",
+      "com.netflix.mediaclient","com.netflix.ninja")
+  };
+
+  static boolean tryProgramme(Activity activity,Programme show) {
+    String[] links = show==PRIME
+      ? PrimeShareActivity.links(activity,show.url) : ShowLinks.targets(show);
+    for(String pkg:show.packages) for(String link:links) {
+      Intent intent=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)).setPackage(pkg);
+      try { activity.startActivity(intent);
+        return true; }
+      catch(android.content.ActivityNotFoundException | SecurityException ignored) {}
+    }
+    return false;
+  }
+
+  void openProgramme(Programme show) {
+    if(tryProgramme(this,show)) return;
+    Toast.makeText(this,"Direct link unavailable. Search for "+show.title+" in "+show.service+".",Toast.LENGTH_LONG).show();
+    launchEntertainment(show.service);
+  }
+
+  private void launchEntertainment(String name) { launchService(this,name); }
+
+  static void launchService(Activity activity,String name) {
     String[] names={"NOW","Netflix","Disney+","YouTube","BBC iPlayer","ITVX","Prime Video","Apple TV","Spotify","JustWatch","NordVPN","Sonos","Yoto","MyVTech Baby Pro"};
     if(!Arrays.asList(names).contains(name))return;
-    PackageManager pm=getPackageManager();
+    PackageManager pm=activity.getPackageManager();
     String[] packages="Yoto".equals(name)?new String[]{"com.yotoplay.yoto"}:"Sonos".equals(name)?new String[]{"com.sonos.acr2","com.sonos.acr"}:"MyVTech Baby Pro".equals(name)?new String[]{VTECH_PACKAGE}:new String[0];
+    int provider=Arrays.asList(ShowLinks.SERVICES).indexOf(name);
+    if(provider>=0 && FamilyActivity.enabled(activity)) packages=ShowLinks.packagesFor(name);
     for(String pkg:packages){
       Intent launch=pm.getLaunchIntentForPackage(pkg);
       if(launch==null)launch=pm.getLeanbackLaunchIntentForPackage(pkg);
-      if(launch!=null){try{startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
+      if(launch!=null){try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}}
     }
     // Query both TV and phone launchers so the installed platform variant is used.
     for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}) {
@@ -172,10 +311,10 @@ public final class MainActivity extends Activity {
         if(!same)continue;
         Intent launch=new Intent(Intent.ACTION_MAIN).addCategory(category);
         launch.setClassName(match.activityInfo.packageName,match.activityInfo.name);
-        try{startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
+        try{activity.startActivity(launch);return;}catch(android.content.ActivityNotFoundException|SecurityException ignored){}
       }
     }
-    Toast.makeText(this,name+" app not found. Check it is installed on this device.",Toast.LENGTH_LONG).show();
+    Toast.makeText(activity,name+" app not found. Check it is installed on this device.",Toast.LENGTH_LONG).show();
   }
 
   private boolean isSamsungFood(android.net.Uri uri) {
@@ -256,5 +395,23 @@ public final class MainActivity extends Activity {
       });
     }
   }
-  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(web.canGoBack())web.goBack();else super.onBackPressed();}
+  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
+      web.evaluateJavascript("""
+          (() => {
+            const tv = document.querySelector('#halo-tv-menu[open]');
+            if (tv) {
+              if (tv.haloBack) tv.haloBack();
+              else tv.close();
+              return true;
+            }
+            if (!window.HaloTVRemoteModalOpen?.()) return false;
+            const back = new KeyboardEvent('keydown', {
+              key:'BrowserBack', bubbles:true, cancelable:true
+            });
+            return !document.dispatchEvent(back);
+          })()
+          """,
+        closed->{if(!"true".equals(closed) && !isDestroyed() && !isFinishing()) backFromDashboard();});
+    } else backFromDashboard();}
+  private void backFromDashboard(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }

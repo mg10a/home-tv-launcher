@@ -3,6 +3,6 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start with the [current handover and device checklist — 30 December 2026](docs/HALO_HANDOVER_2026-12-30.md) for Web 4.1.1, Family 4.4.4 and both completed reviews. See the [29 December architecture and Family history](docs/HALO_HANDOVER_2026-12-29.md) and [28 December notes](docs/HALO_HANDOVER_2026-12-28.md) for the tested Halo Shows APK, [PR #19](https://github.com/mg10a/home-tv-launcher/pull/19), device results and next-chat prompt. See the [2 December architecture update](docs/HALO_HANDOVER_2026-12-02.md) for the single dashboard.
+Start with the [Halo 4.5.0 consolidation and upgrade checklist](docs/HALO_4.5.0.md). For earlier evidence see the [previous handover and device checklist — 30 December 2026](docs/HALO_HANDOVER_2026-12-30.md) for Web 4.1.1, Family 4.4.4 and both completed reviews. See the [29 December architecture and Family history](docs/HALO_HANDOVER_2026-12-29.md) and [28 December notes](docs/HALO_HANDOVER_2026-12-28.md) for the tested Halo Shows APK, [PR #19](https://github.com/mg10a/home-tv-launcher/pull/19), device results and next-chat prompt. See the [2 December architecture update](docs/HALO_HANDOVER_2026-12-02.md) for the single dashboard.
 
 Then read the [full project handover — 28 November 2026](docs/HALO_HANDOVER_2026-11-28.md) for architecture, integrations, decisions and recovery history, and the [refactoring notes](docs/REFACTORING.md). The December update supersedes older DEV/production architecture statements. Check subsequent commits for newer changes.
