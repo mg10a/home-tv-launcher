@@ -1,54 +1,72 @@
-name: Check layout measurements
+name: Verify published Halo and installed footer
 on:
   push:
     branches: ['review/halo-462-verified']
     paths: ['.github/workflows/family-upgrade.yml']
 permissions:
+  actions: read
   contents: read
 jobs:
   footer:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           ref: d5585e7b9b62b4f9830fb15f5112dbd5d08aeef7
           persist-credentials: false
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
-      - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/launcher-version.test.cjs tests/viewport-fit.test.cjs
-  measurements:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: d5585e7b9b62b4f9830fb15f5112dbd5d08aeef7
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-      - run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=next(Path('app/src/test').rglob('TvPageTest.java'))
-          s=p.read_text()
-          i=s.index('      assertEquals(12,logos(root));')
-          p.write_text(s[:i]+'''
-                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
-                root.draw(new android.graphics.Canvas(image));
-                try(var out=new java.io.FileOutputStream("tv"+width+".png")){
-                  image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
-                }catch(Exception e){throw new AssertionError(e);}
-          '''+s[i:])
-          PY
-          gradle -Pandroid.useAndroidX=true :app:testReleaseUnitTest --tests '*TvPageTest' --no-daemon
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layout
-          path: |
-            app/tv*.png
-            app/build/test-results/testReleaseUnitTest/*.xml
-          retention-days: 1
+      - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/launcher-version.test.cjs
+      - name: Check published dashboard, changed assets and reload
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          const base='https://mg10a.github.io/home-tv-launcher/';
+          (async()=>{
+            const expected=fs.readFileSync('index.html','utf8');
+            const paths=[...expected.matchAll(/(?:src|href)="\.\/((?:weather|home-screens|family-calendar|kia-controls|family-shopping|family-tasks|halo-home)\.(?:css|js)\?v=[^"]+)"/g)].map(m=>m[1]);
+            assert(paths.length>=8);
+            for(const path of ['',...paths]){
+              const res=await fetch(base+path,{headers:{'Cache-Control':'no-cache'}});
+              assert(res.ok);
+              const local=fs.readFileSync(path.split('?')[0]||'index.html','utf8');
+              assert((await res.text())===local,'Published bytes differ for '+path);
+              console.log('Verified',path||'index.html');
+            }
+            const browser=await chromium.launch({executablePath:process.env.HALO_CHROMIUM,args:['--no-sandbox']});
+            try{
+              for(const [width,height] of [[360,800],[695,324],[780,360],[800,1280],[1280,800],[960,540],[540,960],[1920,1080]]) {
+                const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+                await p.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+                const errors=[];p.on('pageerror',e=>errors.push(e.name));
+                await p.goto(base);
+                for(let n=0;n<2;n++){
+                  if(n)await p.reload();
+                  assert.deepEqual(await p.locator('#homeScreenNav button').allTextContents(),['Home','TV','Smart Home','Family Organiser']);
+                  const footer=p.locator('main.shell .footer span').first();
+                  assert.equal(await footer.textContent(),'Halo Web v4.2.2');
+                  const box=await footer.boundingBox(); assert(box&&box.y+box.height<=height+1);
+                  assert(await p.evaluate(()=>{const boxes=[...document.querySelectorAll('#homeScreenNav button')].map(b=>b.getBoundingClientRect());return boxes.every(r=>Math.abs(r.width-boxes[0].width)<=1 && Math.abs(r.height-boxes[0].height)<=1)}));
+                  await p.locator('#haloWelcome').getByText('Appearance').click();
+                  assert(await p.evaluate(()=>{const d=document.querySelector('#haloAppearance'),g=d.querySelector('.hhGrid').getBoundingClientRect(),f=d.querySelector('.hhFoot').getBoundingClientRect();return g.bottom<=f.top && f.bottom<=innerHeight+1 && g.top>=0}));
+                  await p.locator('#haloAppearance').getByText('Cancel').click();
+                  await p.locator('#homeScreenNav [data-home-screen=tv]').click();
+                  assert(await p.locator('#apps').isVisible());
+                  await p.locator('#homeScreenNav [data-home-screen=launcher]').click();
+                  assert(await p.locator('#photoStage').isVisible());
+                  for (const key of ['home','family','launcher']) {
+                    await p.locator('#homeScreenNav [data-home-screen='+key+']').click();
+                    assert.equal(await p.locator('body').getAttribute('data-home-screen'),key);
+                    assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
+                  }
+                }
+                assert.equal(errors.length,0);
+                console.log('Published Home and TV verified',width,height);
+                await p.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e.message.slice(0,160));process.exitCode=1});
+          NODE
+        env:
+          HALO_CHROMIUM: /usr/bin/google-chrome
