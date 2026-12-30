@@ -1,5 +1,7 @@
 # Halo / Smart Home handover · 30 December 2026
 
+> Historical snapshot. Start with the [4.5.5 handover and January device checklist](HALO_HANDOVER_4.5.5.md) for current versions, branch guidance and next steps.
+
 **Both reviews are complete. Physical acceptance remains open.** Use this page for the current release and the [29 December history](HALO_HANDOVER_2026-12-29.md) for the architecture, older guides and integration contracts. Its two review prompts are historical.
 
 ## What should be on screen

@@ -1,6 +1,6 @@
 # Halo release instructions
 
-Read the newest handover linked in README.md and the [Family signing guide](https://github.com/mg10a/home-tv-launcher/blob/release/halo-family/docs/HALO_FAMILY_SIGNING.md) before preparing an update. Use main for the consolidated app and dashboard. Only release/halo-family signs Halo. Preserve the existing Family package ID and key. Never publish an unsigned or preview build.
+Read the newest handover linked in README.md and the [Family signing guide](https://github.com/mg10a/home-tv-launcher/blob/release/halo-family/docs/HALO_FAMILY_SIGNING.md) before preparing an update. Compare both current heads before editing. Use main for the hosted dashboard. At the [4.5.5 handover](docs/HALO_HANDOVER_4.5.5.md), release/halo-family contains Android updates missing from main. Only release/halo-family signs Halo. Preserve the existing Family package ID and key. Never publish an unsigned or preview build.
 
 ## Visible version is a release requirement
 
