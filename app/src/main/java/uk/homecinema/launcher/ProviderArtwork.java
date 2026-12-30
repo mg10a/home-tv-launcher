@@ -72,8 +72,8 @@ final class ProviderArtwork {
     throw new IOException("Preview unavailable");
   }
 
-  private static final Pattern META=Pattern.compile("(?i)<meta\\s+([^<>]{1,8192})>");
-  private static final Pattern ATTR=Pattern.compile(
+  static final Pattern META=Pattern.compile("(?i)<meta\\s+([^<>]{1,8192})>");
+  static final Pattern ATTR=Pattern.compile(
       "(?i)\\b(property|name|content)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
   static URI preview(URI page,int provider,String html) {
     Matcher tags=META.matcher(html);
@@ -111,15 +111,19 @@ final class ProviderArtwork {
     return b;
   }
 
+  static URI pageUri(String url,int provider) {
+    if(provider==0) url=url.replace("/watch/","/title/");
+    if(provider==1) url=url.replace("https://app.primevideo.com/","https://www.primevideo.com/");
+    return URI.create(url);
+  }
+
   static Bitmap lookup(String url,Fetch fetcher) throws IOException {
     MainActivity.Programme show=ShowLinks.parse(url,"");
     if(show==null || !url.equals(show.url)) return null;
     int provider=Arrays.asList(ShowLinks.SERVICES).indexOf(show.service);
-    if(provider==0) url=url.replace("/watch/","/title/");
-    if(provider==1) url=url.replace("https://app.primevideo.com/","https://www.primevideo.com/");
-    URI page=URI.create(url);
+    URI page=pageUri(url,provider);
     if(!allowed(page,provider,false)) return null;
-    URI image=preview(page,provider,new String(fetcher.get(page,provider,false),UTF_8));
+    URI image=preview(page,provider,new String(Series.page(page,provider,fetcher),UTF_8));
     return image==null?null:thumbnail(fetcher.get(image,provider,true));
   }
 }

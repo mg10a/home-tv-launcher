@@ -1,5 +1,13 @@
 # Halo 4.5.0 · 30 December 2026
 
+## 4.5.5 · Open the series
+
+Halo v4.5.5 · Web v4.1.1. Saved shows and new shares use the same resolver as tiles appear. No editing or migration. The saved URL stays the artwork, history and backup key. Long press → Edit show → Open the original link keeps an exact shortcut. The provider controls resume and profiles.
+
+Two known BBC episode IDs resolve offline. Other eligible episode links use an explicit same-service partOfSeries URL or a unique matching programme slug on the BBC episode page. Netflix title pages retain the title ID, dropping clip and tracking parameters. Existing known Prime season GTI stays intact. Unsupported or ambiguous links retain their original target. The Series label indicates a resolved parent. Custom names are preserved in storage.
+
+When the shared message has no name, Halo checks bundled titles then public page metadata. This can contact the provider during paste or share. Series checks can also contact the provider on shelf display independently of artwork. Only cleaned links are sent. Up to 100 successful series mappings stay on device, separate from exports. Failed requests can retry after five minutes. Verify with a real UK profile, exact-link override, missing metadata and offline launch. No guarantee of automatic playback or a specific episode.
+
 ## 4.5.4 · Existing Shows artwork
 
 Halo v4.5.4 · Web v4.1.1. Open Shows → All. Older tiles with only initials now request public previews in the background when displayed. Manage displays the full library across viewers. No editing, resaving or library migration. Custom pictures, bundled covers and explicit opt-outs are preserved. An explicit opt-in still allows a preview over a bundled cover. Before 4.5.3 there was no recorded opt-out, so a reset to initials from that period also qualifies.

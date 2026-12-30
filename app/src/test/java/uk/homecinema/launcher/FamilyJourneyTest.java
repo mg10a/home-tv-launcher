@@ -50,6 +50,71 @@ public class FamilyJourneyTest {
     assertFalse(FamilyLibrary.automaticArtwork(item,-1));
   }
 
+  @Test public void netflixIdAndPublicNameFallback() throws Exception {
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
+      FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->"<meta property='og:title' content='Watch Coast &amp; Sea | Netflix'>".getBytes();
+      a.edit(-1,"");
+      var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      var fields=new java.util.ArrayList<android.widget.EditText>();
+      collectFields(dialog.getWindow().getDecorView(),fields);
+      fields.get(1).setText("https://www.netflix.com/gb/title/80026226?s=a&clip=81183838");
+      assertEquals(MainActivity.SHOWS[2].title,fields.get(0).getText().toString());
+      assertEquals("https://www.netflix.com/gb/title/80026226",fields.get(1).getText().toString());
+      fields.get(1).setText("https://www.netflix.com/title/19872651?s=a");
+      for(int i=0;i<100 && fields.get(0).length()==0;i++) {
+        Thread.sleep(20);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      }
+      assertEquals("Coast & Sea",fields.get(0).getText().toString());
+      fields.get(1).setText("https://www.netflix.com/title/19872652");
+      fields.get(0).setText("Custom");
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      assertEquals("Custom",fields.get(0).getText().toString());
+      dialog.cancel();
+    }
+  }
+
+  @Test public void existingEpisodeUsesSeriesWithoutRewritingItsLink() throws Exception {
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
+      FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
+      String url="https://www.bbc.co.uk/iplayer/episode/p00xf4z2";
+      var item=new org.json.JSONObject().put("url",url).put("title","Monarch of the Glen S2E5")
+          .put("owners",new org.json.JSONArray()).put("autoCover",false);
+      a.lib.shows.put(item);
+      assertTrue(a.lib.save(a));
+      String before=a.lib.previous;
+      a.render();
+      a.body.findViewWithTag(url).performClick();
+      assertEquals(MainActivity.SHOWS[0].url,Shadows.shadowOf(a).getNextStartedActivity().getDataString());
+      assertEquals(before,a.lib.root.toString());
+      item.put("exactLink",true);
+      a.render();
+      a.body.findViewWithTag(url).performClick();
+      assertEquals(url,Shadows.shadowOf(a).getNextStartedActivity().getDataString());
+    }
+  }
+
+  @Test public void seriesMustBeUnambiguousAndSameProvider() {
+    var bbc=ShowLinks.parse("www.bbc.co.uk/iplayer/episode/p1234567","A Show S1E2");
+    String link="<a href='/iplayer/episodes/p7654321/a-show'>Episodes</a>";
+    assertEquals(Series.BBC+"p7654321/a-show",Series.parent(bbc,link));
+    assertEquals("",Series.parent(bbc,link+link.replace("7654321","7654322")));
+    assertEquals("",Series.parent(bbc,link.replace("a-show","another")));
+    var netflix=ShowLinks.parse("https://www.netflix.com/watch/12345678","");
+    String ld="<script type='application/ld+json'>{\"@type\":\"TVEpisode\",\"partOfSeries\":{\"url\":\"/title/98765432\"}}</script>";
+    assertEquals("https://www.netflix.com/title/98765432",Series.parent(netflix,ld));
+    assertEquals("",Series.parent(netflix,ld.replace("/title/","https://example.org/title/")));
+    assertEquals("",Series.parent(netflix,""));
+    assertEquals("",Series.parent(netflix,ld.replace("partOfSeries","related")));
+    var disney=ShowLinks.parse("https://www.disneyplus.com/play/test","");
+    assertEquals("https://www.disneyplus.com/series/demo/id",Series.parent(disney,ld.replace("/title/98765432","/series/demo/id")));
+    var prime=ShowLinks.parse(ShowLinks.PRIME+ShowLinks.GTI,"");
+    assertEquals(ShowLinks.GTI,android.net.Uri.parse(prime.url).getQueryParameter("gti"));
+    assertFalse(Series.candidate(prime));
+  }
+
   private static void collectFields(android.view.View v,java.util.List<android.widget.EditText> fields) {
     if(v instanceof android.widget.EditText field) fields.add(field);
     if(v instanceof android.view.ViewGroup group)

@@ -52,7 +52,7 @@ public final class FamilyActivity extends Activity {
   String art;
   Button artwork;
   CheckBox automatic;
-  ProviderArtwork.Fetch artworkFetcher=ProviderArtwork::fetch;
+  ProviderArtwork.Fetch artworkFetcher=Series.NETWORK;
   private static final int[] PROVIDER_ORDER={0,1,3,2};
   static final int PICK=1, EXPORT=2, IMPORT=3;
   static final int INK=0xff0c192d, BLUE=0xff243b59, ICE=0xffa6dfff;
@@ -267,8 +267,22 @@ public final class FamilyActivity extends Activity {
       card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:dp(94)));
       ArtworkCache.load(this,show.url,image,artworkFetcher);
     }
-    label(card,show.title,17,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-    label(card,show.service+(manage?"":" · This device")+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
+    TextView heading=label(card,show.title,17,Color.WHITE);
+    heading.setTypeface(Typeface.DEFAULT_BOLD);
+    String suffix=FamilyLibrary.kids(item)?"  ·  Kids":"";
+    TextView service=label(card,show.service+(manage?"":" · This device")+suffix,13,ICE);
+    MainActivity.Programme[] target={show};
+    if(!item.optBoolean("exactLink") && Series.candidate(show)) {
+      service.setText(show.service+" · Checking series…"+suffix);
+      Series.resolve(this,show,false,artworkFetcher,url->{
+        MainActivity.Programme parent=Series.validate(show,url);
+        if(parent!=null) {
+          target[0]=parent;
+          if(!item.optBoolean("customTitle")) heading.setText(Series.seriesName(show.title));
+        }
+        service.setText(show.service+(parent==null?" · Original link":" · Series")+suffix);
+      });
+    }
     JSONArray owners=item.optJSONArray("owners");
     String info=owners.length()==0?"★ Family":"Personal";
     if(manage && owners.length()>0) {
@@ -284,7 +298,7 @@ public final class FamilyActivity extends Activity {
     card.setOnClickListener(v->{
       if(manage) options(index);
       else {
-        if(MainActivity.tryProgramme(this,show)) lib.remember(this,show.url);
+        if(MainActivity.tryProgramme(this,target[0]) || (target[0]!=show && MainActivity.tryProgramme(this,show))) lib.remember(this,show.url);
         else {
           note("Search for "+show.title+" in "+show.service+".");
           MainActivity.launchService(this,show.service);
@@ -398,22 +412,65 @@ public final class FamilyActivity extends Activity {
     EditText link=field(form,"Paste a link or share message · Netflix, BBC iPlayer, Disney+ or Prime Video",
       item.optString("url",source==null?share:source.url),8192);
     link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+    TextView hint=label(form,"",14,ICE);
+    hint.setVisibility(View.GONE);
+    hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    CheckBox exact=new CheckBox(this);
+    exact.setText("Open the original link instead of finding the series");
+    exact.setTextColor(Color.WHITE);
+    exact.setChecked(item.optBoolean("exactLink"));
+    exact.setMinHeight(dp(48));
+    form.addView(exact);
+    class Suggestion {
+      int revision;
+      String generated=index<0?title.getText().toString():"";
+      void update(MainActivity.Programme parsed,String suggestion) {
+        int request=++revision;
+        hint.setVisibility(View.GONE);
+        String current=title.getText().toString();
+        if(!current.isEmpty() && !current.equals(generated)) return;
+        generated=suggestion;
+        title.setText(suggestion);
+        if(parsed==null || !suggestion.isEmpty()) return;
+        hint.setText("Looking up programme name…");
+        hint.setVisibility(View.VISIBLE);
+        Series.resolve(FamilyActivity.this,parsed,true,artworkFetcher,name->{
+          if(revision!=request || isDestroyed() || isFinishing()) return;
+          hint.setVisibility(View.GONE);
+          if(!title.getText().toString().isEmpty()) return;
+          if(name.isEmpty()) {
+            hint.setText("No name found. Enter the programme name above.");
+            hint.setVisibility(View.VISIBLE);
+          } else {
+            generated=name;
+            title.setText(name);
+            title.setError(null);
+          }
+        });
+      }
+    }
+    Suggestion names=new Suggestion();
+    if(index<0 && source!=null) names.update(source,suggested);
     link.addTextChangedListener(new android.text.TextWatcher() {
-      boolean replaced;
+      boolean replaced,normalising;
       public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
       public void onTextChanged(CharSequence s,int start,int before,int count) {
         replaced=start==0 && count>1 && count==s.length();
       }
       public void afterTextChanged(android.text.Editable value) {
+        if(normalising) return;
+        names.revision++;
+        hint.setVisibility(View.GONE);
         if(!replaced) return;
         String message=value.toString();
         MainActivity.Programme parsed=ShowLinks.parse(message,"");
         if(parsed==null) return;
-        if(title.getText().toString().trim().isEmpty()) {
-          String suggestion=ShowLinks.suggestedTitle(message,parsed);
-          if(!suggestion.isEmpty()) title.setText(suggestion);
+        if(!message.equals(parsed.url)) {
+          normalising=true;
+          value.replace(0,value.length(),parsed.url);
+          normalising=false;
         }
-        if(!message.equals(parsed.url)) value.replace(0,value.length(),parsed.url);
+        names.update(parsed,ShowLinks.suggestedTitle(message,parsed));
       }
     });
     if(source!=null) label(form,"From "+source.service,14,ICE);
@@ -440,7 +497,7 @@ public final class FamilyActivity extends Activity {
     }
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(index<0?"Add show":"Edit show")
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
-      .setOnDismissListener(d->{ artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
+      .setOnDismissListener(d->{ names.revision++; artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
       if(lib.changed(this) || !Objects.equals(openedVersion,lib.previous)) {
         note("The library changed. Reopen this editor before saving.");
@@ -456,6 +513,8 @@ public final class FamilyActivity extends Activity {
       JSONArray owners=new JSONArray();
       boxes.forEach((id,box)->{ if(box.isChecked()) owners.put(id); });
       JSONObject draft=index<0?new JSONObject():lib.shows.optJSONObject(index);
+      put(draft,"exactLink",exact.isChecked());
+      if(index<0 || !n.equals(item.optString("title"))) put(draft,"customTitle",!n.equals(names.generated));
       put(draft,"kids",kids.isChecked());
       put(draft,"title",n); put(draft,"url",show.url); put(draft,"owners",owners); put(draft,"art",art);
       boolean fetch=art==null && automatic.isChecked();
