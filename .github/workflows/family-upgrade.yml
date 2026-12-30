@@ -1,0 +1,18 @@
+name: Validate responsive review and footer
+on:
+  push:
+    branches: ['review/halo-461-verified']
+    paths: ['.github/workflows/family-upgrade.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  footer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/{launcher-version,production-launcher,viewport-fit,halo-home}.test.cjs
