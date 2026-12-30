@@ -25,28 +25,28 @@ async function fixture(){
 {
  const f=await fixture();let rejectService;f.service(()=>new Promise((_,reject)=>{rejectService=reject}));
  f.start();await tick();assert.equal(f.calls.filter(c=>c.type==='call_service').length,1);
- await f.fire(1000);assert.match(f.d.textContent,/On · checking in background/);assert.equal(f.states['switch.coffee_power'].state,'off');
+ await f.fire(1000);assert.match(f.d.textContent,/Requested on · waiting for confirmation/);assert.equal(f.states['switch.coffee_power'].state,'off');
  assert(f.d.querySelector('footer button').disabled);f.start();assert.equal(f.calls.filter(c=>c.type==='call_service').length,1);
- f.panel.open();await tick();assert.match(f.d.textContent,/On · checking/);assert(f.d.querySelector('footer button').disabled);
+ f.panel.open();await tick();assert.match(f.d.textContent,/Requested on · waiting for confirmation/);assert(f.d.querySelector('footer button').disabled);
  f.push('on');await tick();assert.match(f.d.textContent,/Power confirmed/);
  rejectService(Error('late reply'));await tick();assert.match(f.d.textContent,/Power confirmed/);await f.close();
 }
 // Accepted command with stale HA readings stays assumed on, including after refresh.
 {
  const f=await fixture();f.start();await tick();await f.fire(1000);await f.fire(10000);
- assert.match(f.d.textContent,/On · checking/);assert.equal(f.calls.filter(c=>c.type==='call_service').length,1);
+ assert.match(f.d.textContent,/Requested on · waiting for confirmation/);assert.equal(f.calls.filter(c=>c.type==='call_service').length,1);
  const saved=f.w.localStorage.getItem('halo.coffee.powerIntent.v1');assert.equal(JSON.parse(saved).target,'on');
  // A re-created panel (equivalent to a reload) restores the duplicate guard.
  const d2=f.w.document.createElement('dialog');f.w.document.body.append(d2);
  const panel2=f.w.createCoffeePanel({dialog:d2,request:()=>Promise.resolve([]),states:()=>f.states,connected:()=>true});panel2.open();
- assert.match(d2.textContent,/On · checking/);assert(d2.querySelector('footer button').disabled);await f.close();
+ assert.match(d2.textContent,/Requested on · waiting for confirmation/);assert(d2.querySelector('footer button').disabled);await f.close();
 }
 // Off is explicit and works even when HA is still reporting the old off state.
 {
  const f=await fixture();f.start();await tick();await f.fire(1000);
  const off=[...f.d.querySelectorAll('button')].find(b=>b.textContent==='Switch machine off');assert(!off.disabled);off.click();await tick();await f.fire(1000);
  const writes=f.calls.filter(c=>c.type==='call_service');assert.deepEqual(writes.map(c=>c.service),['turn_on','turn_off']);
- assert.match(f.d.textContent,/Off · checking/);assert(f.d.querySelector('footer button').disabled);
+ assert.match(f.d.textContent,/Requested off · waiting for confirmation/);assert(f.d.querySelector('footer button').disabled);
  f.states['switch.coffee_power']={...f.states['switch.coffee_power'],last_updated:new Date(Date.now()+1000).toISOString()};f.w.dispatchEvent(new f.w.Event('home-states-updated'));await tick();
  assert.match(f.d.textContent,/Power confirmed/);assert.equal(f.w.localStorage.getItem('halo.coffee.powerIntent.v1'),null);await f.close();
 }

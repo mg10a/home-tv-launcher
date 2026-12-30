@@ -9,15 +9,15 @@ const seriesVisible={temperature:true,humidity:true};
 const stamp=v=>typeof v==='number'?(v<1e11?v*1000:v):Date.parse(v);
 const stateMap=()=>typeof haStates==='undefined'?{}:haStates;
 const connected=()=>typeof haVerified!=='undefined'&&haVerified;
-function request(command){return new Promise((resolve,reject)=>{if(!connected()||haSocket.readyState!==1)return reject(Error('Home Assistant disconnected'));const socket=haSocket,id=haRequestId++;const cleanup=()=>{clearTimeout(timer);socket.removeEventListener('message',receive);socket.removeEventListener('close',closed)};const closed=()=>{cleanup();reject(Error('Home Assistant disconnected'))};const receive=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.id!==id||m.type!=='result')return;cleanup();m.success?resolve(m.result):reject(Error(m.error?.message||'Request failed'))};const timer=setTimeout(()=>{cleanup();reject(Error('Home Assistant request timed out'))},30000);socket.addEventListener('message',receive);socket.addEventListener('close',closed);socket.send(JSON.stringify({id,...command}));})}
+function request(command){return new Promise((resolve,reject)=>{if(!connected()||haSocket.readyState!==1)return reject(Error('Home Assistant disconnected'));const socket=haSocket,id=haRequestId++;const cleanup=()=>{clearTimeout(timer);socket.removeEventListener('message',receive);socket.removeEventListener('close',closed)};const closed=()=>{cleanup();reject(Error('Home Assistant disconnected'))};const receive=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.id!==id||m.type!=='result')return;cleanup();m.success?resolve(m.result):reject(Error(m.error?.message||'Request failed'))};const timer=setTimeout(()=>{cleanup();reject(Error('Home Assistant request timed out'))},30000);socket.addEventListener('message',receive);socket.addEventListener('close',closed);try{socket.send(JSON.stringify({id,...command}))}catch(error){cleanup();reject(error)}})}
 const norm=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[_-]/g,' ').trim();
 function aliases(name){return (typeof lightRoomAliases!=='undefined'&&lightRoomAliases[name]||[name]).map(norm)}
-function belongs(s,name){const a=aliases(name),r=registry?.entities.find(e=>e.entity_id===s.entity_id),d=registry?.devices.find(d=>d.id===r?.device_id),area=registry?.areas.find(x=>x.area_id===(r?.area_id||d?.area_id));if(area)return a.includes(norm(area.name));return [s.attributes?.friendly_name,s.entity_id.split('.').slice(1).join('.')].some(label=>a.some(x=>norm(label)===x||norm(label).startsWith(x+' ')))}
+function belongs(s,name){const a=aliases(name),r=registry?.entities.get(s.entity_id),d=registry?.devices.get(r?.device_id),area=registry?.areas.get(r?.area_id||d?.area_id);if(area)return a.includes(norm(area.name));return [s.attributes?.friendly_name,s.entity_id.split('.').slice(1).join('.')].some(label=>a.some(x=>norm(label)===x||norm(label).startsWith(x+' ')))}
 function entities(name,domains){return Object.values(stateMap()).filter(s=>domains.includes(s.entity_id.split('.')[0])&&belongs(s,name))}
 function btn(text,action){const b=el('button',text);b.type='button';b.onclick=action;return b}
 function readings(name){const fixed=typeof roomClimateEntities!=='undefined'?roomClimateEntities[name]:null;const sensors=entities(name,['sensor']);return ['temperature','humidity'].map((kind,i)=>stateMap()[fixed?.[i]]||sensors.find(s=>s.attributes?.device_class===kind))}
 function value(s){return !s||['unknown','unavailable'].includes(s.state)?'Unavailable':s.state+' '+(s.attributes?.unit_of_measurement||'')}
-async function call(b,domain,service,id,extra={}){b.disabled=true;const status=dialog.querySelector('.room-command-status');status.textContent='Sending…';try{await request({type:'call_service',domain,service,target:{entity_id:id},service_data:extra});status.textContent='Command sent. Waiting for updated state.'}catch(e){status.textContent=e.message}finally{b.disabled=false}}
+async function call(b,domain,service,id,extra={}){if(!roomReady())return;b.disabled=true;const status=dialog.querySelector('.room-command-status');status.textContent='Sending…';try{await request({type:'call_service',domain,service,target:{entity_id:id},service_data:extra});status.textContent='Command sent. Waiting for updated state.'}catch(e){status.textContent=e.message}finally{b.disabled=false}}
 function shortName(s){const name=s.attributes?.friendly_name||s.entity_id;return name.replace(new RegExp('^'+room.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[ ·_-]*','i'),'')||name}
 function picker(trigger,title,choices,selected,onChoose){
  dialog.querySelector('.room-picker')?.remove();const panel=el('section',null,'room-picker');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',title);let page=0;
@@ -26,24 +26,121 @@ function picker(trigger,title,choices,selected,onChoose){
  trigger.setAttribute('aria-expanded','true');panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});render();dialog.append(panel);panel.querySelector('button').focus();
 }
 function sceneControl(host){const scenes=entities(room,['scene']),selectors=entities(room,['select']).filter(s=>/scene/i.test(s.entity_id+' '+s.attributes?.friendly_name));if(!scenes.length&&!selectors.length)return;const choices=[];for(const s of selectors)for(const name of s.attributes?.options||[])choices.push({label:name,value:s.entity_id+':'+name,domain:'select',id:s.entity_id,extra:{option:name}});for(const s of scenes)if(s.state!=='unavailable'&&!choices.some(c=>norm(c.label)===norm(shortName(s))))choices.push({label:shortName(s),value:s.entity_id,domain:'scene',id:s.entity_id});choices.sort((a,b)=>a.label.localeCompare(b.label,'en-GB',{numeric:true,sensitivity:'base'}));const label=el('div',null,'room-scene-control');label.append(el('span','Hue scene'));const active=choices.find(c=>c.domain==='select'&&stateMap()[c.id]?.state===c.extra.option),choose=btn((active?.label||'Choose scene')+' ▾',()=>picker(choose,'Hue scene',choices,active?.value,c=>call(choose,c.domain,c.domain==='scene'?'turn_on':'select_option',c.id,c.extra)));choose.setAttribute('aria-label','Choose Hue scene');choose.setAttribute('aria-haspopup','dialog');choose.disabled=!connected();label.append(choose);host.append(label)}
-function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;if(dialog.querySelector('.room-picker')||dialog.querySelector('input[type=range]:focus'))return;host.replaceChildren();sceneControl(host);const [temp,humidity]=readings(room);host.append(el('p',value(temp)+'  ·  '+value(humidity)+' humidity','room-climate-now'));window.appendSensorRefreshControl?.(host,room,[temp,humidity]);
+function roomReady(){
+ return connected() && (typeof haStatesReady==='undefined'||haStatesReady);
+}
+function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
+if(!roomReady()){
+ host.replaceChildren(el('p',connected()?'Waiting for fresh readings…':'Offline · last light settings unavailable'));
+}else{
+if(dialog.querySelector('.room-picker')||dialog.querySelector('input[type=range]:focus'))return;host.replaceChildren();sceneControl(host);const [temp,humidity]=readings(room);host.append(el('p',value(temp)+'  ·  '+value(humidity)+' humidity','room-climate-now'));window.appendSensorRefreshControl?.(host,room,[temp,humidity]);
+}
 const lights=entities(room,['light']).sort((a,b)=>shortName(a).localeCompare(shortName(b),'en-GB',{numeric:true,sensitivity:'base'}));const title=el('div',null,'room-light-heading');title.append(el('h3','Lighting'));lightPage=Math.min(lightPage,Math.max(0,Math.ceil(lights.length/4)-1));
 if(lights.length>4){const pager=el('div',null,'room-pager'),prev=btn('‹',()=>{lightPage--;renderControls()}),next=btn('›',()=>{lightPage++;renderControls()});prev.setAttribute('aria-label','Previous lights');next.setAttribute('aria-label','Next lights');prev.disabled=lightPage===0;next.disabled=(lightPage+1)*4>=lights.length;pager.append(prev,el('span',`${lightPage+1} / ${Math.ceil(lights.length/4)}`),next);title.append(pager)}host.append(title);
 const list=el('div',null,'room-light-list');if(!lights.length)list.append(el('p',connected()?'No lights assigned in HA.':'Connect Home Assistant to see this room.'));
-for(const s of lights.slice(lightPage*4,lightPage*4+4)){const row=el('div',null,'room-control-row room-light-row'),available=connected()&&['on','off'].includes(s.state),on=s.state==='on';const toggle=btn(shortName(s),()=>call(toggle,'light',stateMap()[s.entity_id]?.state==='on'?'turn_off':'turn_on',s.entity_id));toggle.className='room-light-name';toggle.disabled=!available;toggle.setAttribute('aria-pressed',String(on));toggle.setAttribute('aria-label',shortName(s)+': '+(on?'turn off':'turn on'));row.classList.toggle('is-on',on);row.onclick=e=>{if(!e.target.closest('button,input'))toggle.click()};const percent=on?(Number.isFinite(s.attributes?.brightness)?Math.max(1,Math.min(100,Math.round(s.attributes.brightness/255*100))):100):0;const output=el('output',available?(on?percent+'%':'Off'):'Unavailable');row.append(toggle,output);
+for(const s of lights.slice(lightPage*4,lightPage*4+4)){const row=el('div',null,'room-control-row room-light-row'),available=roomReady()&&['on','off'].includes(s.state),on=s.state==='on';const toggle=btn(shortName(s),()=>call(toggle,'light',stateMap()[s.entity_id]?.state==='on'?'turn_off':'turn_on',s.entity_id));toggle.className='room-light-name';toggle.disabled=!available;if(available)toggle.setAttribute('aria-pressed',String(on));toggle.setAttribute('aria-label',shortName(s)+': '+(!available?'unavailable':on?'turn off':'turn on'));row.classList.toggle('is-on',available&&on);row.onclick=e=>{if(!e.target.closest('button,input'))toggle.click()};const percent=on?(Number.isFinite(s.attributes?.brightness)?Math.max(1,Math.min(100,Math.round(s.attributes.brightness/255*100))):100):0;const output=el('output',available?(on?percent+'%':'Off'):'Unavailable');row.append(toggle,output);
 const modes=s.attributes?.supported_color_modes||[],dimmable='brightness' in (s.attributes||{})||modes.some(m=>!['onoff','unknown'].includes(m));if(dimmable){const slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.step='1';slider.value=String(percent);slider.disabled=!available;slider.setAttribute('aria-label',shortName(s)+' brightness');slider.setAttribute('aria-valuetext',available?(percent?percent+' percent':'Off'):'Unavailable');slider.oninput=()=>{output.textContent=Number(slider.value)?slider.value+'%':'Off';slider.setAttribute('aria-valuetext',Number(slider.value)?slider.value+' percent':'Off')};slider.onclick=e=>e.stopPropagation();slider.onchange=()=>{const brightness=Number(slider.value);return call(slider,'light',brightness?'turn_on':'turn_off',s.entity_id,brightness?{brightness_pct:brightness}:{})};slider.onblur=()=>setTimeout(renderControls,0);row.append(slider)}else row.append(el('small','On/off light','room-light-no-dim'));list.append(row)}host.append(list);
 if(room==='Living Room')host.append(el('small','Optimyst fire · awaiting SwitchBot connection','room-fire-note'));
 }
 const periods={'24h':'24 hours',week:'Week',month:'Month','6month':'6 months',year:'Year'};
-function renderHistory(){const target=dialog.querySelector('.room-history-chart');if(!target||!historyData)return;target.replaceChildren();const {start,end,days,series}=historyData,shown=series.filter(s=>seriesVisible[s.kind]&&s.points.length);if(!shown.length){target.append(el('p',Object.values(seriesVisible).some(Boolean)?'No recorded data for the selected readings and period.':'Select Temperature or Humidity above.'));return}const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 260');svg.setAttribute('role','img');svg.setAttribute('aria-label',room+' temperature in degrees Celsius and humidity in percent');const draw=(tag,attrs,text)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;svg.append(n);return n};
+function renderHistory(){const target=dialog.querySelector('.room-history-chart');if(!target||!historyData)return;target.replaceChildren();const {start,end,days,series}=historyData,shown=series.filter(s=>seriesVisible[s.kind]&&s.points.length);if(!shown.length){
+ if(series.some(s=>seriesVisible[s.kind] && s.failed)){
+   target.append(el('p','History unavailable. Check your connection and reopen this room.'));
+   return;
+ }
+ target.append(el('p',Object.values(seriesVisible).some(Boolean)?'No recorded data for the selected readings and period.':'Select Temperature or Humidity above.'));return}const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 260');svg.setAttribute('role','img');svg.setAttribute('aria-label',room+' temperature in degrees Celsius and humidity in percent');const draw=(tag,attrs,text)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;svg.append(n);return n};
 for(let i=0;i<5;i++)draw('line',{x1:60,x2:540,y1:20+i*47,y2:20+i*47,stroke:'#38516e','stroke-dasharray':'3 4'});
 for(const data of shown){const humidity=data.kind==='humidity',values=data.points.map(p=>p[1]),min=Math.min(...values),max=Math.max(...values),low=humidity?0:Math.floor(min*2)/2,high=humidity?100:Math.max(low+1,Math.ceil(max*2)/2),color=humidity?'#d6b1f6':'#9ecbff';for(let i=0;i<5;i++)draw('text',{x:humidity?548:52,y:24+i*47,'text-anchor':humidity?'start':'end',fill:color,'font-size':12},(high-i*(high-low)/4).toFixed(humidity?0:1)+(humidity?'%':'°C'));draw('polyline',{points:data.points.map(p=>`${60+Math.max(0,Math.min(1,(p[0]-start)/(end-start)))*480},${208-(p[1]-low)/(high-low)*188}`).join(' '),fill:'none',stroke:color,'stroke-width':2,'data-series':data.kind})}
 for(let i=0;i<4;i++){const d=new Date(+start+(end-start)*i/3),x=60+i*160;draw('text',{x,y:230,'text-anchor':i===0?'start':i===3?'end':'middle',fill:'#bed0e4','font-size':12},d.toLocaleDateString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short'}));if(days<=7)draw('text',{x,y:247,'text-anchor':i===0?'start':i===3?'end':'middle',fill:'#bed0e4','font-size':12},d.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}))}target.append(svg);const missing=series.filter(s=>seriesVisible[s.kind]&&!s.points.length).map(s=>s.kind+': '+(s.error||'no stored data'));if(missing.length||days>7)target.append(el('small',[...missing,...(days>7?['HA long-term averages']:[])].join(' · ')))}
-async function history(){const target=dialog.querySelector('.room-history-chart');if(!target)return;const current=++epoch,name=room;historyData=null;target.replaceChildren(el('p','Loading climate history…'));const sensors=readings(name),days={'24h':1,week:7,month:30,'6month':183,year:365}[period],end=new Date(),start=new Date(+end-days*86400000);const series=await Promise.all(sensors.map(async(sensor,i)=>{const kind=i?'humidity':'temperature';if(!sensor)return {kind,points:[],error:'no sensor assigned'};try{let points;if(days<=7){const result=await request({type:'history/history_during_period',start_time:start.toISOString(),end_time:end.toISOString(),entity_ids:[sensor.entity_id],minimal_response:false,no_attributes:true});points=(result[sensor.entity_id]||(Array.isArray(result)?result[0]:[])||[]).map(s=>[stamp(s.last_updated??s.last_changed??s.lu??s.lc),(s.state??s.s)==null||(s.state??s.s)===''?NaN:Number(s.state??s.s)])}else{const result=await request({type:'recorder/statistics_during_period',start_time:start.toISOString(),end_time:end.toISOString(),statistic_ids:[sensor.entity_id],period:days>30?'day':'hour',types:['mean']});points=(result[sensor.entity_id]||[]).map(s=>[stamp(s.start),s.mean==null?NaN:Number(s.mean)])}points=points.filter(p=>p.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(kind==='temperature'&&sensor.attributes?.unit_of_measurement==='°F')points=points.map(([t,v])=>[t,(v-32)*5/9]);return {kind,points}}catch(e){return {kind,points:[],error:e.message}}}));if(current!==epoch||room!==name||!dialog.open)return;historyData={start,end,days,series};renderHistory()}
-window.openRoomDetails=async function(name){room=name;lightPage=0;epoch++;dialog.setAttribute('aria-label',name+' room controls');dialog.replaceChildren();const head=el('header');head.append(el('h2',name),btn('Close',()=>dialog.close()));const live=el('div',null,'room-live'),status=el('p','','room-command-status');status.setAttribute('role','status');const section=el('section',null,'room-history'),label=el('div',null,'room-history-heading');label.append(el('strong','Climate history'));const periodButton=btn(periods[period]+' ▾',()=>picker(periodButton,'History period',Object.entries(periods).map(([value,label])=>({value,label})),period,c=>{period=c.value;periodButton.textContent=c.label+' ▾';history()}));periodButton.setAttribute('aria-label','History period');periodButton.setAttribute('aria-haspopup','dialog');label.append(periodButton);const pills=el('div',null,'room-series-pills');for(const [kind,text] of [['temperature','Temperature'],['humidity','Humidity']]){const b=btn(text,()=>{seriesVisible[kind]=!seriesVisible[kind];b.setAttribute('aria-pressed',String(seriesVisible[kind]));renderHistory()});b.dataset.series=kind;b.setAttribute('aria-pressed',String(seriesVisible[kind]));pills.append(b)}section.append(label,pills,el('div',null,'room-history-chart'));dialog.append(head,live,status,section);renderControls();if(!dialog.open)dialog.showModal();history();if(connected()&&registrySocket!==haSocket){const socket=haSocket;try{const [areas,devices,entities]=await Promise.all(['config/area_registry/list','config/device_registry/list','config/entity_registry/list'].map(type=>request({type})));if(socket!==haSocket)return;registry={areas,devices,entities};registrySocket=socket;if(dialog.open&&room===name){renderControls();history()}}catch{}}};
+// Keep first-match behaviour for duplicate rows. Data belongs to one HA socket.
+function byId(rows,key){
+ const index=new Map();
+ for(const row of rows)if(!index.has(row[key]))index.set(row[key],row);
+ return index;
+}
+let registryRead=null, pendingChart=null, opening=0;
+function roomRegistry(socket){
+ if(registryRead?.socket===socket)return registryRead.promise;
+ const job={socket};
+ registryRead=job;
+ job.promise=Promise.all(['config/area_registry/list','config/device_registry/list','config/entity_registry/list']
+   .map(type=>request({type}))).then(([areas,devices,entities])=>{
+   if(registryRead!==job || socket!==haSocket || !connected())return false;
+   registry={areas:byId(areas,'area_id'),devices:byId(devices,'id'),entities:byId(entities,'entity_id')};
+   registrySocket=socket;
+   return true;
+ }).finally(()=>{if(registryRead===job)registryRead=null});
+ return job.promise;
+}
+function seriesKey(sensors){
+ return JSON.stringify([period,...sensors.map(s=>[s?.entity_id,s?.attributes?.unit_of_measurement])]);
+}
+function readSeries(sensors,start,end,days){
+ return Promise.all(sensors.map(async(sensor,i)=>{const kind=i?'humidity':'temperature';if(!sensor)return {kind,points:[],error:'no sensor assigned'};try{let points;if(days<=7){const result=await request({type:'history/history_during_period',start_time:start.toISOString(),end_time:end.toISOString(),entity_ids:[sensor.entity_id],minimal_response:false,no_attributes:true});points=(result[sensor.entity_id]||(Array.isArray(result)?result[0]:[])||[]).map(s=>[stamp(s.last_updated??s.last_changed??s.lu??s.lc),(s.state??s.s)==null||(s.state??s.s)===''?NaN:Number(s.state??s.s)])}else{const result=await request({type:'recorder/statistics_during_period',start_time:start.toISOString(),end_time:end.toISOString(),statistic_ids:[sensor.entity_id],period:days>30?'day':'hour',types:['mean']});points=(result[sensor.entity_id]||[]).map(s=>[stamp(s.start),s.mean==null?NaN:Number(s.mean)])}points=points.filter(p=>p.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(kind==='temperature'&&sensor.attributes?.unit_of_measurement==='°F')points=points.map(([t,v])=>[t,(v-32)*5/9]);return {kind,points}}catch(e){return {kind,points:[],failed:true,error:'history unavailable'}}}));
+}
+async function history(){
+ const target=dialog.querySelector('.room-history-chart');
+ if(!target)return;
+ if(!roomReady()){
+   waitingForRoom=true;
+   historyData=null;
+   target.replaceChildren(el('p','Waiting for fresh readings…'));
+   return;
+ }
+ const current=++epoch,name=room,socket=typeof haSocket==='undefined'?null:haSocket;
+ historyData=null;
+ target.replaceChildren(el('p','Loading climate history…'));
+ const sensors=readings(name),key=seriesKey(sensors);
+ let job=pendingChart;
+ // Share only overlapping reads, never a completed chart or a device command.
+ if(!job || job.socket!==socket || job.key!==key || Date.now()-job.end>1000){
+   const days={'24h':1,week:7,month:30,'6month':183,year:365}[period];
+   const end=new Date(),start=new Date(+end-days*86400000);
+   job={socket,key,days,start,end,promise:readSeries(sensors,start,end,days)};
+   pendingChart=job;
+ }
+ const series=await job.promise;
+ if(pendingChart===job)pendingChart=null;
+ if(current!==epoch || room!==name || !dialog.open || socket!==(typeof haSocket==='undefined'?null:haSocket))return;
+ const {start,end,days}=job;
+ historyData={start,end,days,series};
+ renderHistory();
+}
+async function loadRoom(){
+ const ticket=++opening;
+ if(!connected() || registrySocket!==haSocket){registry=null;registrySocket=null}
+ renderControls();
+ const key=seriesKey(readings(room));
+ history();
+ if(!roomReady() || registrySocket===haSocket)return;
+ const socket=haSocket;
+ try{
+   if(!await roomRegistry(socket) || ticket!==opening || !dialog.open || socket!==haSocket)return;
+   renderControls();
+   if(seriesKey(readings(room))!==key)history();
+ }catch{/* Restricted registries keep the existing name-based fallback. */}
+}
+window.openRoomDetails=async function(name){room=name;lightPage=0;epoch++;dialog.setAttribute('aria-label',name+' room controls');dialog.replaceChildren();const head=el('header');head.append(el('h2',name),btn('Close',()=>dialog.close()));const live=el('div',null,'room-live'),status=el('p','','room-command-status');status.setAttribute('role','status');const section=el('section',null,'room-history'),label=el('div',null,'room-history-heading');label.append(el('strong','Climate history'));const periodButton=btn(periods[period]+' ▾',()=>picker(periodButton,'History period',Object.entries(periods).map(([value,label])=>({value,label})),period,c=>{period=c.value;periodButton.textContent=c.label+' ▾';history()}));periodButton.setAttribute('aria-label','History period');periodButton.setAttribute('aria-haspopup','dialog');label.append(periodButton);const pills=el('div',null,'room-series-pills');for(const [kind,text] of [['temperature','Temperature'],['humidity','Humidity']]){const b=btn(text,()=>{seriesVisible[kind]=!seriesVisible[kind];b.setAttribute('aria-pressed',String(seriesVisible[kind]));renderHistory()});b.dataset.series=kind;b.setAttribute('aria-pressed',String(seriesVisible[kind]));pills.append(b)}section.append(label,pills,el('div',null,'room-history-chart'));dialog.append(head,live,status,section);if(!dialog.open)dialog.showModal();await loadRoom()};
 function bind(){document.querySelectorAll('#homeRoomGrid .home-room').forEach(b=>{b.disabled=false;b.classList.remove('disabled');b.onclick=()=>openRoomDetails(b.querySelector('strong').textContent);const info=b.querySelector('.room-info');if(info)info.onclick=null});}
 const grid=document.getElementById('homeRoomGrid');if(grid){new MutationObserver(bind).observe(grid,{childList:true});bind()}
-window.addEventListener('home-states-updated',()=>{if(!connected()){registry=null;registrySocket=null}if(dialog.open)renderControls()});dialog.addEventListener('close',()=>epoch++);
+let waitingForRoom=false;
+window.addEventListener('home-states-updated',()=>{
+ if(!connected() || (registrySocket && registrySocket!==haSocket)){
+   registry=null;registrySocket=null;registryRead=null;pendingChart=null;historyData=null;
+   opening++;epoch++;
+   waitingForRoom=dialog.open;
+   if(dialog.open){
+     dialog.querySelector('.room-picker')?.remove();
+     dialog.querySelector('.room-history-chart')?.replaceChildren(el('p','Waiting for fresh readings…'));
+   }
+ }
+ if(!dialog.open)return;
+ if(waitingForRoom && roomReady()){
+   waitingForRoom=false;loadRoom();return;
+ }
+ renderControls();
+});
+dialog.addEventListener('close',()=>{if(!dialog.open){epoch++;opening++;waitingForRoom=false}});
 document.addEventListener('keydown',e=>{if(dialog.open&&['Escape','Backspace','BrowserBack'].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();const picker=dialog.querySelector('.room-picker');if(picker){picker.querySelector('header button').click();return}dialog.close()}},true);
 const coffeeDialog=el('dialog',null,'coffee-detail');document.body.append(coffeeDialog);
 function coffeeAutomation(){return Object.values(stateMap()).find(s=>s.entity_id.startsWith('automation.')&&String(s.attributes?.id)==='1764506571330')||Object.values(stateMap()).find(s=>s.entity_id.startsWith('automation.')&&s.attributes?.friendly_name==='Coffee')}

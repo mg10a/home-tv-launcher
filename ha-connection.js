@@ -1,8 +1,11 @@
-// Extracted without behaviour changes; synchronous classic script using existing dashboard globals.
+// Synchronous dashboard script. Only the current transport owns the heartbeat.
 function connectHaSocket(base){
  clearInterval(haHeartbeatTimer);haHeartbeatTimer=null;haHeartbeatPending=null;petHistoryRequestId=null;haHistoryWsId=null;haGetStatesRequestId=null;
  if(haReconnectTimer){clearTimeout(haReconnectTimer);haReconnectTimer=null}if(haSocket)haSocket.close();
  const ws=new WebSocket(base.replace(/^https:/,'wss:')+'/api/websocket');haSocket=ws;
+ // Do not expose the previous session's snapshot during the authentication gap.
+ haStates={};
+ if(haVerified || haStatesReady)haConnectionStatus(false);
  const timeout=setTimeout(()=>{if(haSocket===ws&&!haVerified)ws.close()},20000);
  ws.onmessage=e=>{if(haSocket!==ws)return;haLastMessageAt=Date.now();const data=JSON.parse(e.data);
  
@@ -41,7 +44,17 @@ function connectHaSocket(base){
  }
  };
  ws.onerror=()=>{if(haSocket===ws)haLastDisconnect='WebSocket network error'};
- ws.onclose=event=>{clearTimeout(timeout);clearInterval(haHeartbeatTimer);haHeartbeatTimer=null;haHeartbeatPending=null;if(haSocket!==ws)return;haDisconnectCount++;haLastDisconnect=haLastDisconnect||('WebSocket closed ('+event.code+')');haConnectionStatus(false,'Home Assistant connection lost. Reconnecting automatically…');if(haAccessToken){const delay=Math.min(30000,1500*Math.pow(2,Math.min(haRetryCount++,4)));haReconnectTimer=setTimeout(()=>connectHaSocket(base),delay)}};
+ ws.onclose=event=>{
+ clearTimeout(timeout);
+ if(haSocket!==ws)return;
+ clearInterval(haHeartbeatTimer);haHeartbeatTimer=null;haHeartbeatPending=null;
+ haDisconnectCount++;haLastDisconnect=haLastDisconnect||('WebSocket closed ('+event.code+')');haConnectionStatus(false,'Home Assistant connection lost. Reconnecting automatically…');if(haAccessToken){const delay=Math.min(30000,1500*Math.pow(2,Math.min(haRetryCount++,4)));haReconnectTimer=setTimeout(()=>connectHaSocket(base),delay)}};
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&haAccessToken&&haStoredUrl()&&(!haSocket||haSocket.readyState!==WebSocket.OPEN))connectHaSocket(haStoredUrl())});
-window.addEventListener('online',()=>{if(haAccessToken&&haStoredUrl()&&(!haSocket||haSocket.readyState!==WebSocket.OPEN))connectHaSocket(haStoredUrl())});
+function resumeHaTransport(){
+ if(!haAccessToken || !haStoredUrl())return;
+ // Online and visibility events often arrive together on Android.
+ if(haSocket && (haSocket.readyState===0 || haSocket.readyState===WebSocket.OPEN))return;
+ connectHaSocket(haStoredUrl());
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHaTransport()});
+window.addEventListener('online',resumeHaTransport);

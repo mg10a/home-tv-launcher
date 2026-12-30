@@ -36,3 +36,35 @@ test('valid callback exchanges PKCE code, saves session and removes callback fie
 test('network failure retains saved session for retry',async()=>{const {c}=harness();const saved=JSON.stringify({base:c.haStoredUrl(),refresh:'synthetic'});c.localStorage.setItem('ha-oauth-session',saved);c.fetch=async()=>{throw Error('offline')};await c.resumeHaSession();assert.equal(c.localStorage.getItem('ha-oauth-session'),saved);assert.match(c.progress,/offline/);assert.equal(c.haSocket,null)});
 test('heartbeat waits while hidden and clears matched pong',()=>{const {c,connect,intervals}=harness(),ws=connect();ws.message({type:'auth_ok'});const heartbeat=[...intervals.values()][0].f;const n=ws.sent.length;c.document.hidden=true;heartbeat();assert.equal(ws.sent.length,n);c.document.hidden=false;heartbeat();const id=c.haHeartbeatPending;assert.equal(ws.sent.at(-1).type,'ping');ws.message({type:'pong',id});assert.equal(c.haHeartbeatPending,null)});
 test('foreground and online reconnect only when transport is not open',()=>{const {c,connect,events}=harness(),ws=connect();events.online();assert.equal(c.haSocket,ws);ws.readyState=3;events.visibilitychange();assert.notEqual(c.haSocket,ws);assert.equal(ws.closed,true)});
+
+test('late close of a replaced socket cannot cancel the current heartbeat',()=>{
+ const {connect,intervals}=harness();
+ const old=connect();old.message({type:'auth_ok'});
+ const next=connect();next.message({type:'auth_ok'});
+ old.onclose({code:1000});
+ assert.equal(intervals.size,1);
+ [...intervals.values()][0].f();
+ assert.equal(next.sent.at(-1).type,'ping');
+});
+test('resume burst shares a connecting socket and clears prior readiness',()=>{
+ const {c,connect,events}=harness();
+ const original=connect();original.message({type:'auth_ok'});c.haStatesReady=true;
+ const next=connect();next.readyState=0;
+ for(let i=0;i<8;i++){events.online();events.visibilitychange()}
+ assert.equal(next.closed,undefined);
+ assert.equal(c.haSocket,next);
+ assert.equal(c.haVerified,false);
+ assert.equal(c.haStatesReady,false);
+});
+test('a session replacement drops previous readings and rejects late snapshots',()=>{
+ const {c,connect}=harness();
+ const first=connect();first.message({type:'auth_ok'});
+ const id=c.haGetStatesRequestId;
+ c.haStates={'sensor.before':{state:'20'}};
+ const next=connect();
+ first.message({type:'result',id,success:true,result:[{entity_id:'sensor.before'}]});
+ assert.equal(Object.keys(c.haStates).length,0);
+ next.message({type:'auth_ok'});
+ next.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[{entity_id:'sensor.after'}]});
+ assert.deepEqual(Object.keys(c.haStates),['sensor.after']);
+});
