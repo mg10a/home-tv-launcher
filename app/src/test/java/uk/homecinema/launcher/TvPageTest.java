@@ -84,7 +84,8 @@ public class TvPageTest {
         if(!java.util.Arrays.asList("Recent","All shows").contains(v.getContentDescription().toString()))continue;
         shelves++;
         android.view.ViewGroup row=(android.view.ViewGroup)v;
-        assertTrue(row.getChildCount()>=2);
+        if("Recent".contentEquals(v.getContentDescription()))assertEquals(1,row.getChildCount());
+        else assertTrue(row.getChildCount()>=2);
         assertTrue("Artwork height "+((android.view.ViewGroup)row.getChildAt(0)).getChildAt(0).getHeight(),
           ((android.view.ViewGroup)row.getChildAt(0)).getChildAt(0).getHeight()>=a.dp(34));
         assertTrue(row.getChildAt(0).getWidth()>=a.dp(102));
