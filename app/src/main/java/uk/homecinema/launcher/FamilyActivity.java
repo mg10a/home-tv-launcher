@@ -252,7 +252,7 @@ public final class FamilyActivity extends Activity {
       cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
-    if(!item.has("art") && item.optBoolean("autoCover",false)) {
+    if(FamilyLibrary.automaticArtwork(item,builtIn)) {
       // The image overlays the old fallback without moving the card or focus.
       View fallback=card.getChildAt(0);
       int height=fallback.getLayoutParams().height;
@@ -421,7 +421,7 @@ public final class FamilyActivity extends Activity {
     automatic=new CheckBox(this);
     automatic.setText("Find artwork from the programme link after saving");
     automatic.setTextColor(Color.WHITE); automatic.setMinHeight(dp(48));
-    automatic.setChecked(art==null && item.optBoolean("autoCover",true));
+    automatic.setChecked(index<0 || FamilyLibrary.automaticArtwork(item,FamilyLibrary.builtIn(item.optString("url"))));
     automatic.setEnabled(art==null);
     form.addView(automatic);
     artwork=action(form,art==null?"Choose artwork":"Change artwork",()->document(PICK));

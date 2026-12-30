@@ -1,5 +1,11 @@
 # Halo 4.5.0 · 30 December 2026
 
+## 4.5.4 · Existing Shows artwork
+
+Halo v4.5.4 · Web v4.1.1. Open Shows → All. Older tiles with only initials now request public previews in the background when displayed. Manage displays the full library across viewers. No editing, resaving or library migration. Custom pictures, bundled covers and explicit opt-outs are preserved. An explicit opt-in still allows a preview over a bundled cover. Before 4.5.3 there was no recorded opt-out, so a reset to initials from that period also qualifies.
+
+The same provider requests and private cache limits described below apply. If offline or a provider has no usable preview, the tile remains usable. Reopen Shows after five minutes to retry. Check an older placeholder, a manual cover and a disabled tile after updating. Verify stored preferences and launch targets remain unchanged.
+
 ## 4.5.3 · Automatic Shows artwork
 
 Halo v4.5.3 · Web v4.1.1. Save a supported programme with Find artwork checked. For an older show without artwork, edit and save it once. Existing manual images take precedence. Restore default cover turns lookup off until selected again. Missing or unavailable images leave the original tile intact. No key, account or new permission is required.

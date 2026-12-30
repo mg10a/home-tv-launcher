@@ -9,6 +9,47 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyJourneyTest {
+  @Test public void existingPlaceholderLoadsOnceWithoutEditingLibrary() throws Exception {
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
+      FamilyActivity a=controller.get();
+      String url=ShowLinks.parse("https://www.netflix.com/title/19872654","").url;
+      var legacy=new org.json.JSONObject().put("url",url).put("title","Fixture")
+          .put("owners",new org.json.JSONArray());
+      a.lib.shows.put(legacy);
+      assertTrue(a.lib.save(a));
+      String snapshot=a.lib.previous;
+      a.lib=FamilyLibrary.read(a);
+      var started=new java.util.concurrent.CountDownLatch(1);
+      var requests=new java.util.concurrent.atomic.AtomicInteger();
+      a.artworkFetcher=(uri,provider,image)->{
+        if(uri.getPath().equals("/title/19872654")) {
+          requests.incrementAndGet();
+          started.countDown();
+        }
+        return new byte[0];
+      };
+      a.render();
+      a.render();
+      assertTrue(started.await(4,java.util.concurrent.TimeUnit.SECONDS));
+      assertEquals(1,requests.get());
+      assertFalse(a.lib.changed(a));
+      assertEquals(snapshot,a.lib.root.toString());
+      assertEquals(snapshot,a.getSharedPreferences("family",0).getString("library",null));
+    }
+  }
+
+  @Test public void respectBundledManualAndDisabledArtwork() throws Exception {
+    var item=new org.json.JSONObject();
+    assertTrue(FamilyLibrary.automaticArtwork(item,-1));
+    assertFalse(FamilyLibrary.automaticArtwork(item,0));
+    item.put("autoCover",false);
+    assertFalse(FamilyLibrary.automaticArtwork(item,-1));
+    item.put("autoCover",true);
+    assertTrue(FamilyLibrary.automaticArtwork(item,0));
+    item.put("art","custom");
+    assertFalse(FamilyLibrary.automaticArtwork(item,-1));
+  }
+
   private static void collectFields(android.view.View v,java.util.List<android.widget.EditText> fields) {
     if(v instanceof android.widget.EditText field) fields.add(field);
     if(v instanceof android.view.ViewGroup group)
