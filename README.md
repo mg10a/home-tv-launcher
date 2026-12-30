@@ -3,7 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start with the [Halo 4.6.1 responsive layout handover](docs/HALO_HANDOVER_4.6.1.md).
+Start with the [Halo 4.6.2 fullscreen TV and app logos handover](docs/HALO_HANDOVER_4.6.2.md).
+
+See the [Halo 4.6.1 responsive layout handover](docs/HALO_HANDOVER_4.6.1.md).
 
 See the [Halo 4.6.0 release, appearance and rollback guide](docs/HALO_HANDOVER_4.6.0.md). Web 4.2.0 and signed Android 4.6.0 were promoted together.
 
