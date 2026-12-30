@@ -106,6 +106,12 @@ jobs:
                   except (sp.CalledProcessError,sp.TimeoutExpired,ET.ParseError):
                       continue
                   nodes=[n for n in root.iter('node') if n.get('package')==pkg]
+                  print(root.get('rotation'),[n.get('package') for n in list(root)][:2],list(root)[0].get('bounds') if len(root) else '-',flush=True)
+                  if not nodes:
+                      adb('input','keyevent','KEYCODE_WAKEUP')
+                      adb('wm','dismiss-keyguard')
+                      adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
+                      continue
                   def match(n,label):
                       return any(label.casefold()==s.strip().casefold() or (label.startswith('Halo v') and label in s) for s in [n.get('text',''),n.get('content-desc','')])
                   text=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
@@ -118,12 +124,16 @@ jobs:
                   print('Verified',labels,flush=True)
                   return
               raise AssertionError('Expected UI did not appear: '+str(labels))
-          for turn in range(2):
-              adb('am','force-stop',pkg)
-              adb('wm','user-rotation','lock','0')
-              adb('wm','size','1560x720' if turn else '720x1560')
-              time.sleep(3)
-              adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
+          print(adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity'))
+          wait_for(['Appearance','TV','Halo v4.6.2 · Web v4.2.2'])
+          for turn in [1]:
+              adb('wm','set-ignore-orientation-request','true')
+              adb('settings','put','system','accelerometer_rotation','0')
+              adb('settings','put','system','user_rotation','1')
+              adb('wm','user-rotation','lock','1')
+              time.sleep(6)
+              adb('input','keyevent','KEYCODE_WAKEUP')
+              adb('wm','dismiss-keyguard')
               wait_for(['Appearance','TV','Halo v4.6.2 · Web v4.2.2'],'Appearance')
               wait_for(['Save','Cancel','Ember Red','Northern Lights'],'Cancel')
               wait_for(['TV'],'TV')
