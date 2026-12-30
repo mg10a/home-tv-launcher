@@ -167,6 +167,16 @@ def split_layout(browser):
         assert p.evaluate('''()=>{const rects=[...document.querySelectorAll('#homeScreenNav button')].map(b=>b.getBoundingClientRect());
           return rects.length===4 && rects.every(r=>Math.abs(r.width-rects[0].width)<=1 && Math.abs(r.height-rects[0].height)<=1 && r.height>=40)
         }'''),(w,h,'uneven navigation')
+        for screen in ['tv','home','family','launcher']:
+            p.evaluate('s=>navigateHome(s)',screen)
+            assert p.evaluate("""()=>{const nav=document.querySelector('#homeScreenNav');
+              const r=nav.getBoundingClientRect();
+              const buttons=[...nav.querySelectorAll('button')];
+              return r.top>=0 && r.bottom<=innerHeight+1 && (innerHeight>500 || r.height<=43)
+                && buttons.every(b=>Math.abs(b.offsetWidth-buttons[0].offsetWidth)<=1
+                  && b.scrollHeight<=b.clientHeight+1 && b.offsetHeight===buttons[0].offsetHeight)
+                && document.body.scrollWidth<=innerWidth+1;
+            }"""),(w,h,screen)
         print('Home',w,h,boxes,flush=True)
         for x,y,width,height in boxes:
             assert width>0 and height>0 and x>=0 and x+width<=w+1

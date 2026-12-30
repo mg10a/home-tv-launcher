@@ -125,3 +125,30 @@ body.haloSplit :is(#homeScreenNav,main.shell,#haloAppearance) button:focus-visib
  #haloWelcome strong{font-size:clamp(14px,4vw,18px)}
  .haloSplit[data-home-screen=launcher] main.shell>.launcher-split{min-height:423px}
 }
+
+/* Use a quieter shared rail. The transparent border keeps the entire hit
+   area active, including the space above and below each visible tab. */
+body.haloSplit #homeScreenNav button{
+ max-width:none;background-clip:padding-box;border:4px solid transparent;
+ border-inline-width:0;border-radius:13px;min-height:40px;padding:1px 3px;
+ box-shadow:none;font-weight:500;line-height:1.1}
+body.haloSplit #homeScreenNav button[aria-pressed=true]{
+ border-color:transparent;font-weight:700;box-shadow:none}
+body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-accent);outline-offset:-2px}
+@media (orientation:landscape) and (max-height:500px){
+ body.haloSplit{--home-nav-height:calc(42px + env(safe-area-inset-top,0px))}
+ body.haloSplit #homeScreenNav{padding-block:calc(1px + env(safe-area-inset-top,0px)) 1px;border-bottom:0}
+ body.haloSplit #homeScreenNav button{font-size:12px}
+ body.haloSplit :is(#haloWelcome,#haloSummary>div:first-child,.launcher-photos) :is(button.launcher-link,#haloWelcome button,#haloSummary button){
+   min-height:32px;padding:3px 8px;font-size:12px;border-radius:8px}
+ body.haloSplit #haloCards button{min-height:38px;border-radius:9px;padding-block:3px}
+ body.haloSplit #haloCards strong{font-size:14px}
+ body.haloSplit #haloCards small{font-size:11px}
+ body.haloSplit[data-home-screen=tv] #apps{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:repeat(2,56px)!important;grid-auto-rows:56px!important}
+ body.haloSplit[data-home-screen=tv] #apps .brand-logo{height:34px;max-height:34px}
+}
+@media (orientation:portrait) and (max-width:599px){
+ body.haloSplit{--home-nav-height:calc(51px + env(safe-area-inset-bottom,0px) + env(safe-area-inset-top,0px))}
+ body.haloSplit #homeScreenNav{padding-block:3px max(3px,env(safe-area-inset-bottom,0px))}
+ body.haloSplit #haloCards button{min-height:46px;padding-block:5px}
+}

@@ -171,11 +171,15 @@ public final class MainActivity extends Activity {
   }
 
   private void updateSystemBars(Configuration config) {
-    boolean immersive=authWeb==null&&config.orientation==Configuration.ORIENTATION_LANDSCAPE
+    applyScreenBars(this,config,authWeb==null);
+  }
+
+  static void applyScreenBars(Activity host,Configuration config,boolean allowImmersive) {
+    boolean immersive=allowImmersive&&config.orientation==Configuration.ORIENTATION_LANDSCAPE
       &&config.smallestScreenWidthDp<600
-      &&getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+      &&host.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
     if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
-      WindowInsetsController controller=getWindow().getInsetsController();
+      WindowInsetsController controller=host.getWindow().getInsetsController();
       if(controller==null)return;
       controller.setSystemBarsBehavior(immersive
         ?WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -187,7 +191,7 @@ public final class MainActivity extends Activity {
     }
     int flags=View.SYSTEM_UI_FLAG_FULLSCREEN;
     if(immersive)flags|=View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-    getWindow().getDecorView().setSystemUiVisibility(flags);
+    host.getWindow().getDecorView().setSystemUiVisibility(flags);
   }
 
   @Override public void onConfigurationChanged(Configuration config) {

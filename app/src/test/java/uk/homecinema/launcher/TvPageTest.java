@@ -41,6 +41,17 @@ public class TvPageTest {
     }
   }
 
+  private int logos(android.view.View view){
+    if(view instanceof android.widget.ImageButton){
+      assertNotNull(((android.widget.ImageButton)view).getDrawable());
+      return 1;
+    }
+    int total=0;
+    if(view instanceof android.view.ViewGroup g)
+      for(int i=0;i<g.getChildCount();i++)total+=logos(g.getChildAt(i));
+    return total;
+  }
+
   private void checkWindow(boolean phone,boolean wide,boolean compact,int width,int height) {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
     intent.putExtra(TvPage.CONFIG,"{}");
@@ -49,6 +60,9 @@ public class TvPageTest {
       assertEquals(phone,a.tvPage.phone);
       assertEquals(wide,a.tvPage.wide);
       assertEquals(compact,a.tvPage.compact);
+      a.lib.remember(a,a.lib.shows.optJSONObject(0).optString("url"));
+      for(int i=0;i<15;i++)a.lib.shows.put(a.lib.shows.optJSONObject(0));
+      a.render();
       android.view.View root=((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
       int exact=android.view.View.MeasureSpec.EXACTLY;
       root.measure(android.view.View.MeasureSpec.makeMeasureSpec(a.dp(width),exact),
@@ -61,24 +75,31 @@ public class TvPageTest {
         assertTrue(Math.abs(nav.getChildAt(0).getWidth()-nav.getChildAt(i).getWidth())<=1);
         assertEquals(nav.getChildAt(0).getHeight(),nav.getChildAt(i).getHeight());
       }
-      android.widget.HorizontalScrollView strip=null;
+      assertEquals(12,logos(root));
+      android.widget.ScrollView viewport=(android.widget.ScrollView)a.body.getParent();
+      int shelves=0;
       for(int i=0;i<a.body.getChildCount();i++){
         android.view.View v=a.body.getChildAt(i);
-        if("All shows".contentEquals(String.valueOf(v.getContentDescription())))strip=(android.widget.HorizontalScrollView)v;
+        if(v.getContentDescription()==null)continue;
+        if(!java.util.Arrays.asList("Recent","All shows").contains(v.getContentDescription().toString()))continue;
+        shelves++;
+        android.view.ViewGroup row=(android.view.ViewGroup)v;
+        assertTrue(row.getChildCount()>=2);
+        assertTrue(row.getChildAt(0).getWidth()>=a.dp(102));
+        assertTrue("Shelf "+shelves+" ends at "+row.getBottom()+" viewport "+viewport.getHeight(),
+          row.getBottom()<=viewport.getHeight());
       }
-      assertNotNull(strip);
-      android.view.ViewGroup row=(android.view.ViewGroup)strip.getChildAt(0);
-      int slots=TvPage.columnsFor(strip.getWidth(),a.dp(compact?146:a.tvPage.television?205:170));
-      assertTrue(slots>=2);
-      assertTrue(row.getChildAt(0).getWidth()>a.dp(120));
-      for(int i=0;i<Math.min(slots,row.getChildCount());i++)
-        assertTrue(row.getChildAt(i).getRight()<=strip.getWidth());
+      assertTrue(shelves>=2);
       if(compact){
         android.widget.ScrollView rail=(android.widget.ScrollView)((android.view.ViewGroup)
           ((android.view.ViewGroup)root).getChildAt(1)).getChildAt(0);
         assertTrue(rail.getChildAt(0).getHeight()<=rail.getHeight());
-        assertTrue("First shelf must fit above system bars",strip.getBottom()<=rail.getHeight());
+        assertTrue(nav.getHeight()<=a.dp(42));
       }
+      java.util.ArrayList<android.view.View> next=new java.util.ArrayList<>();
+      root.findViewsWithText(next,"Next All shows page",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+      assertEquals(1,next.size());
+      assertTrue(next.get(0).performClick());
     }
   }
   @Test @Config(qualifiers="sw360dp-w780dp-h360dp-land-mdpi")

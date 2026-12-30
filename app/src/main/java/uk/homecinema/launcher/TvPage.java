@@ -57,12 +57,14 @@ final class TvPage {
     return b;
   }
   void fitButton(Button b) {
-    if(!compact)return;
-    b.setTextSize(13);
-    b.setMinHeight(a.dp(40)); b.setMinimumHeight(a.dp(40));
-    b.setPadding(a.dp(3),a.dp(2),a.dp(3),a.dp(2));
+    if(television)return;
+    b.setTextSize(compact?12:phone?13:14);
+    int hit=a.dp(compact?40:44);
+    b.setMinHeight(hit); b.setMinimumHeight(hit);
+    b.setBackground(new android.graphics.drawable.InsetDrawable(b.getBackground(),0,a.dp(4),0,a.dp(4)));
+    b.setPadding(a.dp(3),a.dp(4),a.dp(3),a.dp(4));
     var lp=(LinearLayout.LayoutParams)b.getLayoutParams();
-    lp.setMargins(a.dp(2),a.dp(2),a.dp(2),a.dp(2));
+    lp.setMargins(a.dp(2),0,a.dp(2),0);
     b.setLayoutParams(lp);
   }
   void rail(LinearLayout root) {
@@ -88,101 +90,155 @@ final class TvPage {
       a.finish();
     } else FamilyActivity.guide(a,name,()->MainActivity.launchService(a,name));
   }
+  // Keep the original launcher artwork available offline. No package scan or
+  // request to an icon service is needed when switching tabs or rotating.
+  static final String[] DOMAINS={"netflix.com","nowtv.com","bbc.co.uk","primevideo.com",
+    "disneyplus.com","youtube.com","itv.com","tv.apple.com","justwatch.com","spotify.com","sonos.com","yotoplay.com"};
   void shortcuts(LinearLayout host) {
-    TextView title=a.label(host,television?"On this Chromecast":phone?"On this phone":"On this tablet",compact?13:15,accent);
-    if(compact)title.setPadding(a.dp(5),a.dp(3),0,a.dp(3));
-    LinearLayout row=wide?host:a.layout(false);
-    if(!wide)host.addView(row);
-    Set<String> favourites=new LinkedHashSet<>();
+    TextView title=a.label(host,television?"On this Chromecast":phone?"On this phone":"On this tablet",compact?12:15,accent);
+    title.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
+    Set<String> order=new LinkedHashSet<>();
     JSONArray choices=prefs.optJSONArray("favourites");
-    if(choices!=null)for(int i=0;i<choices.length() && favourites.size()<4;i++) {
+    if(choices!=null)for(int i=0;i<choices.length() && order.size()<4;i++) {
       String name=choices.optString(i);
-      if(Arrays.asList(APPS).contains(name))favourites.add(name);
+      if(Arrays.asList(APPS).contains(name))order.add(name);
     }
-    for(String name:APPS)if(favourites.size()<4)favourites.add(name);
+    Collections.addAll(order,APPS);
+    int cols=wide && !compact?3:4;
     int position=0;
-    for(String name:favourites) {
-      if(compact && position++%2==0){row=a.layout(false);host.addView(row);}
-      String shortName=(compact||(!wide && width<600))?name.replace("BBC ","").replace("Prime Video","Prime").replace("Apple TV","Apple"):name;
-      button(row,shortName,()->openApp(name)).setContentDescription("Open "+name+" on this device");
+    LinearLayout row=null;
+    for(String name:order){
+      if(position++%cols==0){row=a.layout(false);host.addView(row);}
+      int slot=Arrays.asList(APPS).indexOf(name);
+      ImageButton tile=new ImageButton(a);
+      a.style(tile,panel);
+      tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
+      tile.setPadding(a.dp(3),a.dp(3),a.dp(3),a.dp(3));
+      tile.setContentDescription("Open "+name+" on this device");
+      tile.setTooltipText(name);
+      tile.setOnClickListener(v->openApp(name));
+      try(java.io.InputStream in=a.getAssets().open("brands/"+DOMAINS[slot]+".png")){
+        android.graphics.Bitmap logo=android.graphics.BitmapFactory.decodeStream(in);
+        if(logo==null)throw new java.io.IOException();
+        tile.setImageBitmap(logo);
+        var lp=new LinearLayout.LayoutParams(0,a.dp(compact?42:phone?46:television?68:60),1);
+        lp.setMargins(a.dp(2),a.dp(2),a.dp(2),a.dp(2));
+        row.addView(tile,lp);
+      }catch(java.io.IOException missing){button(row,name,()->openApp(name));}
     }
-    if(!wide||compact){row=a.layout(false);host.addView(row);}
-    button(row,"More apps",()->new AlertDialog.Builder(a).setTitle("Open on this device")
-      .setItems(APPS,(dialog,i)->openApp(APPS[i])).setNegativeButton("Cancel",null).show());
-    button(row,compact?"Settings":"App settings",()->go("apps")).setContentDescription("App settings");
-    if(compact)row=host;
-    Button remote=button(row,compact?"Netflix TV · Living room":wide?"Living room remote\nNetflix TV":"Netflix TV\nLiving room",a::openTv);
+    row=a.layout(false);host.addView(row);
+    button(row,"Settings",()->go("apps")).setContentDescription("App settings");
+    Button remote=button(row,wide?"Netflix TV":"Netflix TV · Living room",a::openTv);
+    ((LinearLayout.LayoutParams)remote.getLayoutParams()).weight=wide?1.4f:2;
     a.style(remote,0xff503329); fitButton(remote); remote.setTextColor(0xffffd08a);
     remote.setContentDescription("Remote control · Living room Chromecast · Netflix TV");
+    if(wide){
+      TextView hint=a.label(host,"Netflix TV · Living room remote",compact?11:13,0xffffd08a);
+      hint.setPadding(a.dp(4),0,0,0);
+    }
   }
-  static int columnsFor(int available,int target) {
-    return Math.max(1,Math.min(5,available/target));
-  }
-  void shelf(String title,List<Integer> items) {
-    if(items.isEmpty())return;
-    TextView heading=a.label(a.body,title,compact?16:20,Color.WHITE);
-    if(compact)heading.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
-    LinearLayout row=a.layout(false);
-    // Size integral columns from the actual pane after bars, cutouts, rail and
-    // padding. Measuring again also handles inset changes without rotation.
-    HorizontalScrollView strip=new HorizontalScrollView(a) {
-      @Override protected void onMeasure(int w,int h) {
-        int area=MeasureSpec.getSize(w)-getPaddingLeft()-getPaddingRight();
-        if(area>0) {
-          int columns=columnsFor(area,a.dp(compact?146:television?205:170));
-          for(int i=0;i<row.getChildCount();i++){
-            View child=row.getChildAt(i);
-            var lp=(LinearLayout.LayoutParams)child.getLayoutParams();
-            int size=Math.max(1,area/columns-lp.leftMargin-lp.rightMargin);
-            if(lp.width!=size){lp.width=size;child.forceLayout();row.forceLayout();}
-          }
-        }
-        super.onMeasure(w,h);
-      }
-    };
-    strip.setClipToPadding(false);
-    strip.setContentDescription(title);
-    strip.addView(row); a.body.addView(strip);
 
-    for(int id:items) {
-      a.tile(row,a.lib.shows.optJSONObject(id),id);
-      View card=row.getChildAt(row.getChildCount()-1);
-      a.shelfNames.put(card,title);
-      if(title.equals(a.targetShelf) && card.getTag().equals(a.focusedShow))a.restoredCard=card;
-      LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)card.getLayoutParams();
-      lp.weight=0; lp.width=a.dp(160); card.setLayoutParams(lp);
+  void fitCard(LinearLayout card,TextView title,TextView provider) {
+    int gap=a.dp(compact?2:4);
+    ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,gap,gap,gap);
+    card.setPadding(gap,gap,gap,gap);
+    View cover=card.getChildAt(0);
+    cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?38:phone?46:64),1));
+    title.setTextSize(compact?12:phone?14:16);
+    provider.setTextSize(compact?10:phone?11:13);
+    for(int i=1;i<card.getChildCount();i++){
+      TextView line=(TextView)card.getChildAt(i);
+      line.setSingleLine();
+      line.setIncludeFontPadding(false);
+      line.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      line.setPadding(gap,a.dp(1),gap,0);
+    }
+    card.setTooltipText(title.getText());
+  }
+
+  private final Map<String,Integer> pages=new HashMap<>();
+  void shelf(String title,List<Integer> items,int rows) {
+    if(items.isEmpty())return;
+    int cols=compact?(width>=720?4:3):wide?Math.max(3,Math.min(6,(width-226)/162)):phone?2:4;
+    int size=rows*cols;
+    int count=(items.size()+size-1)/size;
+    int page=Math.min(count-1,pages.getOrDefault(title,0));
+    LinearLayout header=a.layout(false);
+    header.setGravity(Gravity.CENTER_VERTICAL);
+    a.body.addView(header);
+    TextView heading=a.label(header,title+(count>1?"   "+(page+1)+" / "+count:""),compact?14:17,Color.WHITE);
+    heading.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
+    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+    if(count>1)for(int step:new int[]{-1,1}){
+      Button turn=button(header,step<0?"‹":"›",()->{
+        pages.put(title,Math.floorMod(page+step,count));
+        a.render();
+      });
+      turn.setContentDescription((step<0?"Previous ":"Next ")+title+" page");
+      turn.setTextSize(18);
+      var lp=(LinearLayout.LayoutParams)turn.getLayoutParams();
+      lp.weight=0;lp.width=a.dp(48);
+    }
+    for(int start=page*size; start<Math.min(items.size(),(page+1)*size);start+=cols){
+      LinearLayout row=a.layout(false);
+      row.setContentDescription(title);
+      row.setBaselineAligned(false);
+      a.body.addView(row,new LinearLayout.LayoutParams(-1,-2,1));
+      for(int n=start;n<start+cols;n++){
+        if(n>=items.size()){
+          row.addView(new Space(a),new LinearLayout.LayoutParams(0,0,1));
+          continue;
+        }
+        int id=items.get(n);
+        a.tile(row,a.lib.shows.optJSONObject(id),id);
+        View card=row.getChildAt(row.getChildCount()-1);
+        card.getLayoutParams().height=LinearLayout.LayoutParams.MATCH_PARENT;
+        a.shelfNames.put(card,title);
+        if(title.equals(a.targetShelf) && card.getTag().equals(a.focusedShow))a.restoredCard=card;
+      }
     }
   }
   void render() {
     LinearLayout root=a.layout(true),center=a.layout(false);
     root.setBackgroundColor(bg);
-    int pad=a.dp(compact?3:television?18:6);
+    int pad=a.dp(compact?1:television?10:3);
     root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
     root.addView(center,new LinearLayout.LayoutParams(-1,0,1));
     if(wide){
       LinearLayout side=a.layout(true);
       shortcuts(side);
-      center.addView(a.scroll(side),new LinearLayout.LayoutParams(a.dp(compact?172:214),-1));
+      center.addView(a.scroll(side),new LinearLayout.LayoutParams(a.dp(compact?186:214),-1));
     }
     ScrollView vertical=a.scroll(a.body);
+    vertical.setFillViewport(true);
     center.addView(vertical,new LinearLayout.LayoutParams(0,-1,1));
     if(!wide)rail(root);
     a.setContentView(root);
-    a.body.setPadding(a.dp(4),0,a.dp(4),a.dp(12));
-    LinearLayout top=a.layout(false); a.body.addView(top);
+    a.body.setPadding(a.dp(4),0,a.dp(4),0);
+    LinearLayout tools=a.layout(false); a.body.addView(tools);
+    boolean inline=wide && width>=680;
+    LinearLayout top=a.layout(false);
+    tools.addView(top,new LinearLayout.LayoutParams(inline?a.dp(compact?216:315):-1,-2));
     Button viewer=button(top,FamilyActivity.viewer(a),()->a.people(false));
     viewer.setSingleLine();viewer.setEllipsize(android.text.TextUtils.TruncateAt.END);
     button(top,"+ Show",()->a.edit(-1,""));
     button(top,"Manage",()->{a.manage=true;a.render();});
-    if(!wide && width<600)shortcuts(a.body);
-    a.sectionTabs();
-    if(a.filter==0)shelf("Recent",a.lib.shelf(a,4));
+    if(inline)a.sectionTabs(tools);else a.sectionTabs();
+    if(!wide)shortcuts(a.body);
+    List<Integer> recent=a.filter==0?a.lib.shelf(a,4):Collections.emptyList();
+    int rows=a.getResources().getConfiguration().screenHeightDp>=700?3:2;
+    if(!recent.isEmpty()){
+      shelf("Recent",recent,1);
+      rows--;
+    }
     List<Integer> items=a.lib.shelf(a,a.filter);
-    shelf(a.filter==0?"All shows":a.sections[a.filter],items);
+    shelf(a.filter==0?"All shows":a.sections[a.filter],items,rows);
     if(items.isEmpty())a.label(a.body,a.filter==4?"Open a show here to see it in Recent.":"No shows here yet. Add a show or choose another filter.",16,accent);
-    if(!wide && width>=600)shortcuts(a.body);
-    a.label(a.body,"Playback and resume use the provider’s active profile.",14,accent);
+    if(!compact){
+      TextView note=a.label(a.body,"Playback and resume use the provider’s active profile.",12,accent);
+      note.setPadding(a.dp(4),0,0,0);
+    }
     if(a.restoredCard!=null) {
       View target=a.restoredCard;
       target.post(()->{if(target.isAttachedToWindow()) {

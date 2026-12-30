@@ -84,8 +84,15 @@ public final class FamilyActivity extends Activity {
   final String[] sections={"All","Mine","Family","Kids","Recent"};
   @Override public void onConfigurationChanged(android.content.res.Configuration config) {
     super.onConfigurationChanged(config);
-    if(tvPage!=null)tvPage=new TvPage(this);
+    if(tvPage!=null){
+      tvPage=new TvPage(this);
+      MainActivity.applyScreenBars(this,config,true);
+    }
     if(artwork==null) render();
+  }
+  @Override public void onWindowFocusChanged(boolean focused) {
+    super.onWindowFocusChanged(focused);
+    if(focused && tvPage!=null)MainActivity.applyScreenBars(this,getResources().getConfiguration(),true);
   }
   String art;
   Button artwork;
@@ -113,6 +120,7 @@ public final class FamilyActivity extends Activity {
       });
       content.requestApplyInsets();
     }
+    if(tvPage!=null)MainActivity.applyScreenBars(this,getResources().getConfiguration(),true);
     lib=FamilyLibrary.read(this);
     render();
     if(getIntent().getBooleanExtra("choose",false)) people(true);
@@ -181,18 +189,21 @@ public final class FamilyActivity extends Activity {
     render(); return ok;
   }
 
-  void sectionTabs() {
+  void sectionTabs(){sectionTabs(body);}
+  void sectionTabs(LinearLayout host) {
     HorizontalScrollView scroll=new HorizontalScrollView(this);
     scroll.setHorizontalScrollBarEnabled(false);
     LinearLayout tabs=layout(false);
-    scroll.addView(tabs); body.addView(scroll);
+    scroll.addView(tabs);
+    if(host==body)host.addView(scroll);
+    else host.addView(scroll,new LinearLayout.LayoutParams(0,-2,1));
     for(int i=0;i<sections.length;i++) {
       if(i==1 && lib.active()==null) continue;
       int choice=i;
       Button tab=action(tabs,sections[i],()->{ filter=choice; render(); });
       LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
       tab.setMinWidth(dp(82)); params.width=ViewGroup.LayoutParams.WRAP_CONTENT; params.weight=0; tab.setLayoutParams(params);
-      if(tvPage!=null && !manage) {tvPage.fitButton(tab);tab.setMinWidth(dp(tvPage.compact?64:72));}
+      if(tvPage!=null && !manage) {tvPage.fitButton(tab);tab.setMinWidth(dp(tvPage.compact?48:68));}
       if(i==filter) {
         style(tab,tvPage==null?0xff166b78:tvPage.accent);
         if(tvPage!=null){tab.setTextColor(Color.BLACK);tvPage.fitButton(tab);}
@@ -376,6 +387,7 @@ public final class FamilyActivity extends Activity {
       TextView hint=label(card,reminder(show.service),shortPane?12:14,Color.WHITE);
       if(shortPane)hint.setPadding(dp(4),0,dp(4),dp(1));
     }
+    if(tvPage!=null && !manage)tvPage.fitCard(card,heading,service);
     java.util.function.Consumer<MainActivity.Programme> open=destination->{
       if(MainActivity.tryProgramme(this,destination) || (destination!=show && MainActivity.tryProgramme(this,show)))
         {lib.remember(this,show.url);if(tvPage!=null){lastTapped=show.url;targetShelf=shelfNames.get(card);recentChanged=true;}}
