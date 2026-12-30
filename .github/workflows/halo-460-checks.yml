@@ -1,0 +1,17 @@
+name: Halo 4.6 dashboard validation
+on:
+  push:
+    branches: ['review/halo-460-validation']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - name: Validate release footer, dashboard, palettes and safe widths
+        run: HALO_CHROMIUM=$(which google-chrome) node --test tests/{launcher-version,viewport-fit,halo-home,view-state,family-shopping,family-calendar,production-launcher}.test.cjs
