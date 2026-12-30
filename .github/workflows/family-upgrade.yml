@@ -120,7 +120,8 @@ jobs:
               raise AssertionError('Expected UI did not appear: '+str(labels))
           for turn in range(2):
               adb('am','force-stop',pkg)
-              adb('wm','user-rotation','lock',str(turn))
+              adb('wm','user-rotation','lock','0')
+              adb('wm','size','1560x720' if turn else '720x1560')
               time.sleep(3)
               adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
               wait_for(['Appearance','TV','Halo v4.6.2 · Web v4.2.2'],'Appearance')
@@ -134,6 +135,9 @@ jobs:
                   tv=bounds()
                   print('TV bounds',tv,flush=True)
                   assert tv=='[0,0][1560,720]'
+                  nodes=ET.fromstring(adb('cat','/sdcard/view.xml'))
+                  print('TV rail',[(n.get('text'),n.get('bounds')) for n in nodes.iter('node') if n.get('text') in ['Home','TV','Family Organiser']],flush=True)
+                  assert any(n.get('text')=='Home' and int(re.findall(r'\d+',n.get('bounds'))[1])<20 for n in nodes.iter('node'))
               adb('input','keyevent','KEYCODE_BACK')
               wait_for(['Appearance','Edit pins'])
               if turn==1:
