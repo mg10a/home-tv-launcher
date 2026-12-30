@@ -11,10 +11,11 @@ android {
         manifestPlaceholders = [haloAppLabel: family ? 'Halo Family 4.4' : haloPreview ? 'Halo VTech Preview' : showsPreview ? 'Halo Shows' : 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode (family ? 443 : 417)
-        versionName (family ? '4.4.3' : '4.1.7')
+        versionCode (family ? 444 : 417)
+        versionName (family ? '4.4.4' : '4.1.7')
     }
 
+    buildFeatures { buildConfig = true }
     testOptions { unitTests { includeAndroidResources = true } }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

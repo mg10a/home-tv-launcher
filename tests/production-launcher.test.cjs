@@ -15,7 +15,7 @@ test('all inline scripts parse without JavaScript errors',()=>{
  for(const [i,s] of scripts.entries())assert.doesNotThrow(()=>new vm.Script(s[1],{filename:'inline-'+i+'.js'}));
 });
 test('Halo version and original snapshot path preserved',()=>{
- assert.match(html,/v4\.0/);
+ assert.match(html,/<div class="footer"><span data-web-version="(\d+\.\d+(?:\.\d+)?)">Halo Web v\1<\/span>/);
  assert.match(html,/id="eufyLiveVideo"/);
  assert.match(html,/id="eufyCameraSelect"/);
  assert.match(html,/async function refreshEufySnapshot\(\)/);

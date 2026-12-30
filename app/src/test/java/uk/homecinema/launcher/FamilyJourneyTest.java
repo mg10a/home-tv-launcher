@@ -9,6 +9,15 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyJourneyTest {
+  @Test public void footerUsesInstalledVersion() throws Exception {
+    android.content.Context app=RuntimeEnvironment.getApplication();
+    String version=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName;
+    String script=MainActivity.footerScript();
+    assertEquals(version,BuildConfig.VERSION_NAME);
+    assertTrue(script.contains(" v"+version+"\""));
+    if(FamilyActivity.enabled(app))assertTrue(script.contains("Halo Family v"+version));
+  }
+
   @Test public void backLeavesManagementOnSameShelf() {
     try (var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();

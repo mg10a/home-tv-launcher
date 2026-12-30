@@ -25,8 +25,24 @@ public final class MainActivity extends Activity {
   private WebView web,authWeb;
   private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
   private final ExecutorService pool=Executors.newFixedThreadPool(3);
-  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v=4.1.7";
+  private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v="+BuildConfig.VERSION_NAME;
   private static final String VTECH_PACKAGE="com.cams.vtech.mvb.pro";
+  // Match the installed package, even when Pages still serves an older dashboard.
+  static String footerScript() {
+    String id=BuildConfig.APPLICATION_ID;
+    String product=id.endsWith(".family") ? "Halo Family" : id.endsWith(".shows") ?
+      "Halo Shows" : id.endsWith(".vtechpreview") ? "Halo VTech" : "Halo";
+    return """
+        (app => {
+          const label = document.querySelector('main.shell > .footer > span:first-child');
+          if (!label) return;
+          const version = label.dataset.webVersion || label.textContent.match(/v([0-9.]+)$/)?.[1];
+          if (version) label.dataset.webVersion = version;
+          label.textContent = app + (version ? ' · Web v' + version : '');
+        })
+        """ + "(" + JSONObject.quote(product+" v"+BuildConfig.VERSION_NAME) + ")";
+  }
+
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
     web.setBackgroundColor(Color.BLACK);
@@ -38,6 +54,7 @@ public final class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient(){
       @Override public void onPageFinished(WebView view,String url) {
         if(!isLauncher(android.net.Uri.parse(url))) return;
+        view.evaluateJavascript(footerScript(),null);
         // Older hosted dashboards also work with this APK.
         view.evaluateJavascript("""
           (() => {
