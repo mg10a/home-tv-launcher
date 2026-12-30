@@ -87,6 +87,7 @@ jobs:
       - name: Check published Home and native TV in the clean emulator
         run: |
           set -eu
+          adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm size 720x1560
           adb shell wm density 320
           adb shell svc wifi enable
@@ -107,6 +108,13 @@ jobs:
                       continue
                   nodes=[n for n in root.iter('node') if n.get('package')==pkg]
                   print(root.get('rotation'),[n.get('package') for n in list(root)][:2],list(root)[0].get('bounds') if len(root) else '-',flush=True)
+                  if not nodes and any(n.get('package')=='android' for n in list(root)):
+                      print('Android dialog',[(n.get('resource-id'),n.get('text','')[:50]) for n in root.iter('node') if n.get('package')=='android'],flush=True)
+                      done=next((n for n in root.iter('node') if n.get('package')=='android' and (n.get('text','').lower()=='got it' or n.get('resource-id')=='android:id/ok')),None)
+                      if done is not None:
+                          a,b,c,d=map(int,re.findall(r'\d+',done.get('bounds')))
+                          adb('input','tap',str((a+c)//2),str((b+d)//2))
+                          continue
                   if not nodes:
                       adb('input','keyevent','KEYCODE_WAKEUP')
                       adb('wm','dismiss-keyguard')
