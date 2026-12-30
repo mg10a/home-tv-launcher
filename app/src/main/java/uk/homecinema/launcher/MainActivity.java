@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
     if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
-      startTv(getSharedPreferences("family",0).getString("tvPage",null),false);
+      startTv(getSharedPreferences("family",0).getString("tvPage","{}"),false);
   }
 
   @Override protected void onResume() {
@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
 
   private void startTv(String options,boolean recent) {
     Intent intent=new Intent(this,FamilyActivity.class);
-    if(options!=null)intent.putExtra(TvPage.CONFIG,options).putExtra("recent",recent);
+    if(options!=null && !options.isEmpty())intent.putExtra(TvPage.CONFIG,options).putExtra("recent",recent);
     startActivityForResult(intent,FAMILY_REQUEST);
   }
 
@@ -134,6 +134,10 @@ public final class MainActivity extends Activity {
         shows.parentElement.style.flexWrap='wrap';
         shows.before(who);
         shows.style.background="linear-gradient(115deg,#185e76,#284978)";
+        if (document.body.classList.contains('haloSplit')) {
+          who.textContent='Viewer';
+          return;
+        }
         who.textContent=
       """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
     if(tvMenu==null) {
@@ -238,7 +242,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.haloTvOptions?.() || null",options->{
           if(!trustedPage() || options==null || options.length()>2048)return;
           String value=options.startsWith("{")?options:null;
-          getSharedPreferences("family",0).edit().putString("tvPage",value).apply();
+          getSharedPreferences("family",0).edit().putString("tvPage",value==null?"":value).apply();
           if(launch)startTv(value,recent);
         });
       });

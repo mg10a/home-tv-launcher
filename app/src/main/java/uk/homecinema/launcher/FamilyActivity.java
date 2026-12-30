@@ -37,7 +37,9 @@ public final class FamilyActivity extends Activity {
   FamilyLibrary lib;
   TvPage tvPage;
   boolean recentChanged;
-  String lastTapped;
+  String lastTapped, targetShelf;
+  // Recent and All can contain the same URL. Restore the row as well as the show.
+  final Map<View,String> shelfNames=new WeakHashMap<>();
   private float downX,downY;
   private boolean pageSwipe;
 
@@ -101,6 +103,16 @@ public final class FamilyActivity extends Activity {
     }
     getWindow().setStatusBarColor(tvPage==null?INK:tvPage.bg);
     getWindow().setNavigationBarColor(INK);
+    if(android.os.Build.VERSION.SDK_INT>=35) {
+      View content=findViewById(android.R.id.content);
+      content.setOnApplyWindowInsetsListener((view,insets)->{
+        android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()
+          | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+        view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+        return WindowInsets.CONSUMED;
+      });
+      content.requestApplyInsets();
+    }
     lib=FamilyLibrary.read(this);
     render();
     if(getIntent().getBooleanExtra("choose",false)) people(true);
@@ -195,6 +207,7 @@ public final class FamilyActivity extends Activity {
   void render() {
     View old=getCurrentFocus();
     focusedShow=old!=null && old.getTag() instanceof String ? (String)old.getTag() : null;
+    if(lastTapped==null)targetShelf=shelfNames.get(old);
     if(lastTapped!=null){focusedShow=lastTapped;lastTapped=null;}
     restoredCard=null;
     body=layout(true); body.setBackgroundColor(INK);
@@ -343,11 +356,11 @@ public final class FamilyActivity extends Activity {
       }
       info=names.toString();
     }
-    label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
+    if(tvPage==null || manage)label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
     if(!manage && lib.active()!=null) label(card,reminder(show.service),14,Color.WHITE);
     java.util.function.Consumer<MainActivity.Programme> open=destination->{
       if(MainActivity.tryProgramme(this,destination) || (destination!=show && MainActivity.tryProgramme(this,show)))
-        {lib.remember(this,show.url);if(tvPage!=null){lastTapped=show.url;recentChanged=true;}}
+        {lib.remember(this,show.url);if(tvPage!=null){lastTapped=show.url;targetShelf=shelfNames.get(card);recentChanged=true;}}
       else {
         note("Search for "+show.title+" in "+show.service+".");
         MainActivity.launchService(this,show.service);

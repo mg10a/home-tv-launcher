@@ -21,7 +21,7 @@ function options(value={}){
    favourites:list([...(Array.isArray(value?.favourites)?value.favourites:[]),...defaults],apps,4)};
 }
 function choose(cards,selected){
- const priority=['offline','alert',...selected,'event','tasks','shopping','room','quiet'];
+ const priority=['offline','alert',...selected,'event','tasks','shopping','quiet','room'];
  return [...new Set(priority)].filter(k=>cards[k]&&(selected.includes(k)||!cards[k].optional)).slice(0,3);
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={choose,list,themes};return}
@@ -114,7 +114,9 @@ function apply(reset){
  window.haloLayout(!settings.classic);
  const screen=body.dataset.homeScreen;
  const restoring=document.querySelector('.view-resume-boot,dialog[open]')||document.documentElement.classList.contains('view-resume-boot');
- if(!restoring)navigateHome(reset||(!settings.classic&&!sessionStorageSafe())?'launcher':screen,false,true);
+ if(restoring){
+  document.querySelectorAll('#homeScreenNav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.homeScreen===screen)));
+ }else navigateHome(reset||(!settings.classic&&!sessionStorageSafe())?'launcher':screen,false,true);
  if(native)AndroidLauncher.tvPage(false,false);
  window.haloPaint();
 }
@@ -185,9 +187,10 @@ function model(){
  const car=window.haloVehicleSummary?.(),cal=window.haloCalendarSummary?.();
  const due=window.haloTaskSummary?.(),count=window.haloShoppingSummary?.();
  if(car){
-  const age=car.age==null?'Report time unknown':(car.age>30?'Last report · ':'Updated ')+car.age+' min ago';
-  if(car.count)add('alert',shared?'Home alert':car.unlocked?'Car unlocked':'Vehicle alert',age,vehicle);
-  if(car.range&&!shared)add('range','Range · '+car.range,age,vehicle,true);
+  const fresh=car.age!=null&&car.age<=30;
+  const age=car.age==null?'Report time unknown':(fresh?'Updated ':'Last report · ')+car.age+' min ago';
+  if(car.count)add('alert',!fresh?'Check last report':shared?'Home alert':car.unlocked?'Car unlocked':'Vehicle alert',age,vehicle);
+  if(car.range&&!shared)add('range',(fresh?'Range · ':'Last range · ')+car.range,age,vehicle,true);
  }
  if(cal){
   const label=cal.next&&!shared?'Next event at '+cal.next:cal.count+' event'+(cal.count===1?'':'s')+' today';
@@ -195,10 +198,13 @@ function model(){
  }
  if(due!=null)add('tasks',due+' task'+(due===1?'':'s')+' due','Today and overdue',tasks,!due);
  if(count!=null)add('shopping',count+' shopping item'+(count===1?'':'s'),'Shopping list',shopping,!count);
+ const sensor=haStates[roomClimateEntities['Living Room']?.[0]];
+ const stamp=Date.parse(sensor?.last_reported||sensor?.last_updated);
+ const current=Number.isFinite(stamp)&&Date.now()-stamp>=0&&Date.now()-stamp<=3600000;
  const temp=roomClimateText('Living Room').match(/-?\d+(?:\.\d+)?°C/)?.[0];
- if(temp)add('room','Living room · '+temp,'Room details',room,true);
+ if(temp)add('room','Living room · '+temp,current?'Room details':'Last reading · Check room',room,!current);
  const heat=document.getElementById('salusCurrent')?.textContent?.trim();
- if(heat&&/\d/.test(heat))add('heat','Heating · '+heat,'Heating details',actions.heat,true);
+ if(heat&&/\d/.test(heat))add('heat','Heating target · '+heat,'Heating details',actions.heat,true);
  const battery=document.getElementById('petBattery')?.textContent?.match(/\d+\s*%/)?.[0];
  if(battery)add('pets','Pet care · '+battery,'Flap battery',actions.pets,true);
  if(!car?.count&&!cal?.count&&!due&&!count){

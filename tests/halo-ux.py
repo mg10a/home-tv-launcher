@@ -191,6 +191,31 @@ def split_layout(browser):
       haloNativeReady(true);navigateHome('tv');
     }""")
     assert p.evaluate("window.launched===true")
+    # Module summaries are anonymous and never contact external services.
+    p.evaluate("""()=>{
+      haVerified=haStatesReady=true;haSocket=new EventTarget();haSocket.readyState=1;
+      haSocket.send=()=>{throw new Error('Highlights must not send requests')};
+      window.haloVehicleSummary=()=>({age:2,count:1,unlocked:true});
+      window.haloCalendarSummary=()=>({count:1,next:'18:30'});
+      window.haloTaskSummary=()=>2; window.haloShoppingSummary=()=>4;
+      haloPaint();
+    }""")
+    summary=p.locator('#haloCards')
+    assert summary.locator('button').count()==3
+    assert 'Home alert' in summary.inner_text()
+    assert 'unlocked' not in summary.inner_text() and '18:30' not in summary.inner_text()
+    p.evaluate('haloNativeReady(false)')
+    assert 'Car unlocked' in summary.inner_text() and '18:30' in summary.inner_text()
+    p.evaluate("window.haloVehicleSummary=()=>({age:90,count:1,unlocked:true});haloPaint()")
+    assert 'Check last report' in summary.inner_text() and 'Car unlocked' not in summary.inner_text()
+    p.evaluate("haVerified=haStatesReady=false;haSocket=null;haloPaint()")
+    assert 'Home Assistant offline' in summary.inner_text() and '18:30' not in summary.inner_text()
+    p.locator('#haloWelcome').get_by_text('Appearance').click()
+    click('Favourites')
+    p.locator('[data-choice="NOW"]').click()
+    p.locator('[data-choice="Disney+"]').click()
+    click('Save')
+    assert p.evaluate('haloTvOptions().favourites')==['Netflix','BBC iPlayer','Prime Video','Disney+']
     p.locator('#haloWelcome').get_by_text('Appearance').click()
     click('Layout · Home and TV')
     click('Save')

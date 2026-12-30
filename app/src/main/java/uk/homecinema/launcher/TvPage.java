@@ -95,6 +95,7 @@ final class TvPage {
     a.label(a.body,title,20,Color.WHITE);
     HorizontalScrollView strip=new HorizontalScrollView(a);
     strip.setClipToPadding(false);
+    strip.setContentDescription(title);
     LinearLayout row=a.layout(false);
     strip.addView(row); a.body.addView(strip);
     int available=width-(wide?236:0)-32;
@@ -102,6 +103,8 @@ final class TvPage {
     for(int id:items) {
       a.tile(row,a.lib.shows.optJSONObject(id),id);
       View card=row.getChildAt(row.getChildCount()-1);
+      a.shelfNames.put(card,title);
+      if(title.equals(a.targetShelf) && card.getTag().equals(a.focusedShow))a.restoredCard=card;
       LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)card.getLayoutParams();
       lp.weight=0; lp.width=a.dp(size); card.setLayoutParams(lp);
     }
