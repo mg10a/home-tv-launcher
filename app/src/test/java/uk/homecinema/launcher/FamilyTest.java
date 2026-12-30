@@ -11,6 +11,20 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyTest {
+  @Test public void bbcShareWithoutScheme() {
+    String bare="www.bbc.co.uk/iplayer/episode/m002nzps";
+    String message="The Traitors, Series 4: Episode 1: "+bare+" via @bbciplayer";
+    for(String input:new String[]{bare,message,message.replace(": www",":\nwww"),"https://"+bare+"?ref=test"}) {
+      MainActivity.Programme show=ShowLinks.parse(input,"My title");
+      assertEquals("https://"+bare,show.url);
+      assertEquals("My title",show.title);
+    }
+    assertEquals("The Traitors S4E1",ShowLinks.suggestedTitle(message,ShowLinks.parse(message,"")));
+    for(String bad:new String[]{"http://"+bare,"evil."+bare,"https://example.org/"+bare,
+        "www.bbc.co.uk.example.org/iplayer/episode/m002nzps",bare+"/../bad",bare+"x"})
+      assertNull(ShowLinks.parse(bad,""));
+  }
+
   @Test public void defaultsAndPrimeIsolation() {
     Context c=RuntimeEnvironment.getApplication();
     FamilyLibrary lib=FamilyLibrary.read(c);

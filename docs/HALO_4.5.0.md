@@ -1,5 +1,11 @@
 # Halo 4.5.0 · 30 December 2026
 
+## 4.5.1 · iPlayer share update
+
+Expected footer **Halo v4.5.1 · Web v4.1.1**. Android code 451 updates 450 using the same signed identity. Paste the complete BBC share message into the link field in + Show, or share plain text directly to Halo. A recognised BBC episode address gets HTTPS and the editor suggests an editable title from the BBC prefix when blank. Check the programme and press Save. Keep an existing title, artwork and viewer selections. Test a bare BBC episode link, a complete message, cancellation and opening the saved show on a device. No web or provider changes.
+
+## 4.5.0 baseline
+
 One Android release, code 450. The signed Halo APK updates Family 4.4.4 (444) in place. It keeps `uk.homecinema.launcher.stable.family`, its certificate, launcher activity, WebView origin, permissions, preferences, library schema and provider links. No storage reset, new permission or data migration. The installed footer should read **Halo v4.5.0 · Web v4.1.1** when loading the current page. No web files changed in this consolidation.
 
 ## S26 acceptance first

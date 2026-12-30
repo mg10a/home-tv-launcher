@@ -11,13 +11,30 @@ final class ShowLinks {
   }
   static final String GTI="amzn1.dv.gti.e1255a8e-97c3-421d-b4ef-189178a4fc3b";
   static final String PRIME="https://app.primevideo.com/detail?gti=";
-  private static final Pattern URL=Pattern.compile("https://[^\\s<>]+");
+  // BBC shares omit the scheme. Only allow the bare host at a token boundary.
+  private static final Pattern URL=Pattern.compile(
+    "(?:https://|(?<!\\S)(?:www\\.)?bbc\\.(?:co\\.uk|com)/iplayer/)[^\\s<>]+");
+  private static final Pattern EPISODE=Pattern.compile(
+    "(?i)^(.+),\\s*Series\\s+(\\d{1,3}):\\s*Episode\\s+(\\d{1,4})$");
+
+  static String suggestedTitle(String text,MainActivity.Programme programme) {
+    if(programme==null || !SERVICES[3].equals(programme.service)) return "";
+    Matcher link=URL.matcher(text);
+    if(!link.find() || link.start()==0) return "";
+    String name=text.substring(0,link.start()).trim();
+    if(!name.endsWith(":") || link.find()) return "";
+    name=name.substring(0,name.length()-1).trim().replaceAll("\\s+"," ");
+    Matcher episode=EPISODE.matcher(name);
+    if(episode.matches()) name=episode.group(1)+" S"+episode.group(2)+"E"+episode.group(3);
+    return name.length()<=100 ? name : "";
+  }
 
   static MainActivity.Programme parse(String text,String title) {
     if(text==null || text.length()>8192) return null;
     Matcher m=URL.matcher(text);
     while(m.find()) {
       String raw=m.group();
+      if(!raw.startsWith("https://")) raw="https://"+raw;
       Uri uri=Uri.parse(raw);
       String h=uri.getEncodedAuthority(), p=uri.getEncodedPath();
       if(h==null || p==null || raw.contains("\\")) continue;

@@ -372,11 +372,29 @@ public final class FamilyActivity extends Activity {
     String openedVersion=lib.previous;
     JSONObject item=index<0?new JSONObject():lib.shows.optJSONObject(index);
     LinearLayout form=form();
-    EditText title=field(form,"Programme name",item.optString("title"),100);
-    EditText link=field(form,"Netflix, BBC iPlayer, Disney+ or Prime Video link",
-      item.optString("url",share),8192);
-    link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
     MainActivity.Programme source=ShowLinks.parse(share,"");
+    EditText title=field(form,"Programme name",item.optString("title",ShowLinks.suggestedTitle(share,source)),100);
+    EditText link=field(form,"Paste a link or share message · Netflix, BBC iPlayer, Disney+ or Prime Video",
+      item.optString("url",source!=null && ShowLinks.SERVICES[3].equals(source.service)?source.url:share),8192);
+    link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+    link.addTextChangedListener(new android.text.TextWatcher() {
+      boolean replaced;
+      public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+      public void onTextChanged(CharSequence s,int start,int before,int count) {
+        replaced=start==0 && count>1 && count==s.length();
+      }
+      public void afterTextChanged(android.text.Editable value) {
+        if(!replaced) return;
+        String message=value.toString();
+        MainActivity.Programme parsed=ShowLinks.parse(message,"");
+        if(parsed==null || !ShowLinks.SERVICES[3].equals(parsed.service)) return;
+        if(title.getText().toString().trim().isEmpty()) {
+          String suggestion=ShowLinks.suggestedTitle(message,parsed);
+          if(!suggestion.isEmpty()) title.setText(suggestion);
+        }
+        if(!message.equals(parsed.url)) value.replace(0,value.length(),parsed.url);
+      }
+    });
     if(source!=null) label(form,"From "+source.service,14,ICE);
     art=item.optString("art",null);
     artwork=action(form,art==null?"Choose artwork":"Change artwork",()->document(PICK));
@@ -405,7 +423,7 @@ public final class FamilyActivity extends Activity {
       if(n.isEmpty()) { title.setError("Enter the programme name"); return; }
       MainActivity.Programme show=ShowLinks.parse(link.getText().toString(),n);
       if(show==null) {
-        link.setError("Use a full programme link. For Prime, use Share with a gti from the app.");
+        link.setError("Paste the full iPlayer share message or a programme link. For Prime, use Share from the app.");
         link.requestFocus(); return;
       }
       JSONArray owners=new JSONArray();
