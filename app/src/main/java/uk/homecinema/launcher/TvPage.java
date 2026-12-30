@@ -112,6 +112,7 @@ final class TvPage {
       int slot=Arrays.asList(APPS).indexOf(name);
       ImageButton tile=new ImageButton(a);
       a.style(tile,panel);
+      tile.setClipToOutline(true);
       tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
       tile.setPadding(a.dp(3),a.dp(3),a.dp(3),a.dp(3));
       tile.setContentDescription("Open "+name+" on this device");
@@ -121,7 +122,7 @@ final class TvPage {
         android.graphics.Bitmap logo=android.graphics.BitmapFactory.decodeStream(in);
         if(logo==null)throw new java.io.IOException();
         tile.setImageBitmap(logo);
-        var lp=new LinearLayout.LayoutParams(0,a.dp(compact?42:phone?46:television?68:60),1);
+        var lp=new LinearLayout.LayoutParams(0,a.dp(compact?42:phone?42:television?68:60),1);
         lp.setMargins(a.dp(2),a.dp(2),a.dp(2),a.dp(2));
         row.addView(tile,lp);
       }catch(java.io.IOException missing){button(row,name,()->openApp(name));}
@@ -173,6 +174,11 @@ final class TvPage {
       Button turn=button(header,step<0?"‹":"›",()->{
         pages.put(title,Math.floorMod(page+step,count));
         a.render();
+        if(!a.body.isInTouchMode()){
+          ArrayList<View> buttons=new ArrayList<>();
+          a.body.findViewsWithText(buttons,(step<0?"Previous ":"Next ")+title+" page",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+          if(!buttons.isEmpty())buttons.get(0).requestFocus();
+        }
       });
       turn.setContentDescription((step<0?"Previous ":"Next ")+title+" page");
       turn.setTextSize(18);
@@ -183,12 +189,10 @@ final class TvPage {
       LinearLayout row=a.layout(false);
       row.setContentDescription(title);
       row.setBaselineAligned(false);
+      row.setWeightSum(cols);
       a.body.addView(row,new LinearLayout.LayoutParams(-1,-2,1));
       for(int n=start;n<start+cols;n++){
-        if(n>=items.size()){
-          row.addView(new Space(a),new LinearLayout.LayoutParams(0,0,1));
-          continue;
-        }
+        if(n>=items.size())break;
         int id=items.get(n);
         a.tile(row,a.lib.shows.optJSONObject(id),id);
         View card=row.getChildAt(row.getChildCount()-1);
@@ -221,7 +225,7 @@ final class TvPage {
     LinearLayout top=a.layout(false);
     tools.addView(top,new LinearLayout.LayoutParams(inline?a.dp(compact?216:315):-1,-2));
     Button viewer=button(top,FamilyActivity.viewer(a),()->a.people(false));
-    viewer.setSingleLine();viewer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    viewer.setMaxLines(1);viewer.setEllipsize(android.text.TextUtils.TruncateAt.END);
     button(top,"+ Show",()->a.edit(-1,""));
     button(top,"Manage",()->{a.manage=true;a.render();});
     if(inline)a.sectionTabs(tools);else a.sectionTabs();

@@ -203,7 +203,7 @@ public final class FamilyActivity extends Activity {
       Button tab=action(tabs,sections[i],()->{ filter=choice; render(); });
       LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
       tab.setMinWidth(dp(82)); params.width=ViewGroup.LayoutParams.WRAP_CONTENT; params.weight=0; tab.setLayoutParams(params);
-      if(tvPage!=null && !manage) {tvPage.fitButton(tab);tab.setMinWidth(dp(tvPage.compact?48:68));}
+      if(tvPage!=null && !manage) {tvPage.fitButton(tab);tab.setMinimumWidth(0);tab.setMinWidth(dp(tvPage.compact?48:68));}
       if(i==filter) {
         style(tab,tvPage==null?0xff166b78:tvPage.accent);
         if(tvPage!=null){tab.setTextColor(Color.BLACK);tvPage.fitButton(tab);}
@@ -353,11 +353,7 @@ public final class FamilyActivity extends Activity {
       service.setPadding(dp(4),dp(1),dp(4),dp(3));
       heading.setMaxLines(shortPane?1:2);
       heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      if(shortPane){
-        heading.setTextSize(14);
-        service.setTextSize(12);
-        service.setText(show.service+suffix);
-      }
+      service.setText(show.service+suffix);
     }
     MainActivity.Programme[] target={show};
     if(!item.optBoolean("exactLink") && Series.candidate(show)) {

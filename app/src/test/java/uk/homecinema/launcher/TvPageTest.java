@@ -85,6 +85,8 @@ public class TvPageTest {
         shelves++;
         android.view.ViewGroup row=(android.view.ViewGroup)v;
         assertTrue(row.getChildCount()>=2);
+        assertTrue("Artwork height "+((android.view.ViewGroup)row.getChildAt(0)).getChildAt(0).getHeight(),
+          ((android.view.ViewGroup)row.getChildAt(0)).getChildAt(0).getHeight()>=a.dp(34));
         assertTrue(row.getChildAt(0).getWidth()>=a.dp(102));
         assertTrue("Shelf "+shelves+" ends at "+row.getBottom()+" viewport "+viewport.getHeight(),
           row.getBottom()<=viewport.getHeight());
@@ -95,6 +97,9 @@ public class TvPageTest {
           ((android.view.ViewGroup)root).getChildAt(1)).getChildAt(0);
         assertTrue(rail.getChildAt(0).getHeight()<=rail.getHeight());
         assertTrue(nav.getHeight()<=a.dp(42));
+        android.widget.HorizontalScrollView tabs=(android.widget.HorizontalScrollView)
+          ((android.view.ViewGroup)a.body.getChildAt(0)).getChildAt(1);
+        assertTrue(tabs.getChildAt(0).getWidth()<=tabs.getWidth());
       }
       java.util.ArrayList<android.view.View> next=new java.util.ArrayList<>();
       root.findViewsWithText(next,"Next All shows page",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
