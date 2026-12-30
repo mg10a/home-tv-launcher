@@ -136,6 +136,27 @@ jobs:
           grep -q 'The Traitors S4E1' bbc.xml
           grep -q 'https://www.bbc.co.uk/iplayer/episode/m002nzps' bbc.xml
           grep -q 'From BBC iPlayer' bbc.xml
+          check_cover() {
+            python - "$1" <<'PYTHON'
+          import sys, re, subprocess as sp, xml.etree.ElementTree as ET
+          file=sys.argv[1]
+          for attempt in range(4):
+              root=ET.parse(file)
+              boxes=[n for n in root.iter('node') if 'Find artwork' in n.get('text','')]
+              print(file,attempt,[(n.get('text'),n.get('checked')) for n in root.iter('node') if n.get('checkable')=='true'])
+              if boxes:
+                  assert len(boxes)==1 and boxes[0].get('checked')=='true'
+                  break
+              view=next(n for n in root.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true')
+              x,y,x2,y2=map(int,re.findall(r'\d+',view.get('bounds')))
+              mid=str((x+x2)//2)
+              sp.check_call(['adb','shell','input','swipe',mid,str(y2-40),mid,str((y+y2)//2),'450'])
+              sp.check_call(['adb','shell','uiautomator','dump','/sdcard/cover.xml'])
+              with open(file,'wb') as out: sp.check_call(['adb','exec-out','cat','/sdcard/cover.xml'],stdout=out)
+          else: raise AssertionError('Artwork control not reachable')
+          PYTHON
+          }
+          check_cover bbc.xml
           verify_share() {
             adb shell input keyevent KEYCODE_BACK
             sleep 2
@@ -154,6 +175,7 @@ jobs:
           verify_share 'Hey I’m watching Star Lake – Season 1. Check it out now on Prime Video! https://watch.amazon.co.uk/detail?gti=amzn1.dv.gti.01234567-1234-1234-1234-123456789abc&ref_=atv_dp_share_seas' '' 'Star Lake – Season 1' 'https://app.primevideo.com/detail?gti=amzn1.dv.gti.01234567-1234-1234-1234-123456789abc&amp;territory=GB'
           verify_share 'Watch River on Disney+! www.disneyplus.com/browse/entity-123?ref=1' '' 'River' 'https://www.disneyplus.com/browse/entity-123'
           verify_share 'https://www.netflix.com/title/12345678' 'Second Test' 'Second Test' 'https://www.netflix.com/title/12345678'
+          check_cover share.xml
           python - <<'PYTHON'
           import xml.etree.ElementTree as ET
           for file in ['bbc.xml','share.xml']:
