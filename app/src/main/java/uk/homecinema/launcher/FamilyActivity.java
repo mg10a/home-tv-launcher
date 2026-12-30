@@ -373,9 +373,13 @@ public final class FamilyActivity extends Activity {
     JSONObject item=index<0?new JSONObject():lib.shows.optJSONObject(index);
     LinearLayout form=form();
     MainActivity.Programme source=ShowLinks.parse(share,"");
-    EditText title=field(form,"Programme name",item.optString("title",ShowLinks.suggestedTitle(share,source)),100);
+    String suggested=ShowLinks.suggestedTitle(share,source);
+    String subject=getIntent().getStringExtra("shareSubject");
+    if(source!=null && suggested.isEmpty() && subject!=null)
+      suggested=ShowLinks.suggestedTitle(subject+" "+source.url,source);
+    EditText title=field(form,"Programme name",item.optString("title",suggested),100);
     EditText link=field(form,"Paste a link or share message · Netflix, BBC iPlayer, Disney+ or Prime Video",
-      item.optString("url",source!=null && ShowLinks.SERVICES[3].equals(source.service)?source.url:share),8192);
+      item.optString("url",source==null?share:source.url),8192);
     link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
     link.addTextChangedListener(new android.text.TextWatcher() {
       boolean replaced;
@@ -387,7 +391,7 @@ public final class FamilyActivity extends Activity {
         if(!replaced) return;
         String message=value.toString();
         MainActivity.Programme parsed=ShowLinks.parse(message,"");
-        if(parsed==null || !ShowLinks.SERVICES[3].equals(parsed.service)) return;
+        if(parsed==null) return;
         if(title.getText().toString().trim().isEmpty()) {
           String suggestion=ShowLinks.suggestedTitle(message,parsed);
           if(!suggestion.isEmpty()) title.setText(suggestion);
@@ -423,7 +427,7 @@ public final class FamilyActivity extends Activity {
       if(n.isEmpty()) { title.setError("Enter the programme name"); return; }
       MainActivity.Programme show=ShowLinks.parse(link.getText().toString(),n);
       if(show==null) {
-        link.setError("Paste the full iPlayer share message or a programme link. For Prime, use Share from the app.");
+        link.setError("Paste the full share message or a programme link. For Prime, use Share from the app.");
         link.requestFocus(); return;
       }
       JSONArray owners=new JSONArray();

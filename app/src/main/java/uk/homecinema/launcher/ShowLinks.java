@@ -11,29 +11,44 @@ final class ShowLinks {
   }
   static final String GTI="amzn1.dv.gti.e1255a8e-97c3-421d-b4ef-189178a4fc3b";
   static final String PRIME="https://app.primevideo.com/detail?gti=";
-  // BBC shares omit the scheme. Only allow the bare host at a token boundary.
+  // Bare addresses need a token boundary. Validate individual hosts and paths below.
   private static final Pattern URL=Pattern.compile(
-    "(?:https://|(?<!\\S)(?:www\\.)?bbc\\.(?:co\\.uk|com)/iplayer/)[^\\s<>]+");
+    "(?:https://|(?<!\\S)(?:(?:www\\.)?(?:bbc\\.(?:co\\.uk|com)/iplayer|netflix\\.com|disneyplus\\.com)"
+    +"|(?:(?:www|app)\\.)?primevideo\\.com|watch\\.amazon\\.(?:co\\.uk|com))/)[^\\s<>]+");
   private static final Pattern EPISODE=Pattern.compile(
     "(?i)^(.+),\\s*Series\\s+(\\d{1,3}):\\s*Episode\\s+(\\d{1,4})$");
 
   static String suggestedTitle(String text,MainActivity.Programme programme) {
-    if(programme==null || !SERVICES[3].equals(programme.service)) return "";
+    if(programme==null || text==null || text.length()>8192) return "";
     Matcher link=URL.matcher(text);
-    if(!link.find() || link.start()==0) return "";
+    if(!link.find()) return "";
     String name=text.substring(0,link.start()).trim();
-    if(!name.endsWith(":") || link.find()) return "";
-    name=name.substring(0,name.length()-1).trim().replaceAll("\\s+"," ");
-    Matcher episode=EPISODE.matcher(name);
-    if(episode.matches()) name=episode.group(1)+" S"+episode.group(2)+"E"+episode.group(3);
-    return name.length()<=100 ? name : "";
+    if(link.find()) return "";
+    name=name.replaceAll("[\\s\\p{Z}]+"," ").trim().replaceFirst(":$","").trim();
+    if(SERVICES[3].equals(programme.service)) {
+      Matcher episode=EPISODE.matcher(name);
+      if(episode.matches()) name=episode.group(1)+" S"+episode.group(2)+"E"+episode.group(3);
+    } else {
+      String provider=SERVICES[0].equals(programme.service)?"Netflix":
+        SERVICES[1].equals(programme.service)?"(?:Amazon )?Prime Video":"Disney(?:\\+| Plus)";
+      // Strip share boilerplate without splitting titles on punctuation or season numbers.
+      name=name.replaceFirst("(?i)[.?!]?\\s*(?:check it out|watch it)(?: now)? on "+provider+"[.!?]*$","")
+        .replaceFirst("(?i)\\s+(?:now |only )?on "+provider+"[.!?]*$","")
+        .replaceFirst("(?i)\\s+[|–-]\\s+"+provider+"$","")
+        .replaceFirst("(?i)^"+provider+"\\s*[:|–-]\\s*","")
+        .replaceFirst("(?i)^(?:hey[,!]?\\s+)?(?:i(?:['’]m| am) watching|i (?:think|thought) you(?:['’]d| might| would) (?:like|enjoy)|check out|watch)\\s+","")
+        .trim();
+      if(name.matches("(?i)(?:watch|check (?:it )?out|watch (?:this|it)|share|"+provider+")")) return "";
+      if(name.matches("(?s)(?:\".*\"|“.*”|‘.*’|'.*')")) name=name.substring(1,name.length()-1).trim();
+    }
+    return name.length()<=100 && !name.contains("://") ? name : "";
   }
 
   static MainActivity.Programme parse(String text,String title) {
     if(text==null || text.length()>8192) return null;
     Matcher m=URL.matcher(text);
     while(m.find()) {
-      String raw=m.group();
+      String raw=m.group().replaceFirst("[.,!;)]+$","");
       if(!raw.startsWith("https://")) raw="https://"+raw;
       Uri uri=Uri.parse(raw);
       String h=uri.getEncodedAuthority(), p=uri.getEncodedPath();

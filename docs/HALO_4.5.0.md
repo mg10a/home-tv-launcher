@@ -1,5 +1,9 @@
 # Halo 4.5.0 · 30 December 2026
 
+## 4.5.2 · Shows share text
+
+Halo v4.5.2 · Web v4.1.1. Paste the complete English Netflix, Prime Video, Disney+ or iPlayer message in the link field, or share plain text directly. Review the suggested name and clean link before saving. Keep a custom name. Android share subject or title can supply a missing name. With an ID-only link and no title, enter the name manually. Parsing stays on device. No redirect lookup, provider metadata service or account access. Prime still needs a supported GTI link. Test app handoff separately on hardware.
+
 ## 4.5.1 · iPlayer share update
 
 Expected footer **Halo v4.5.1 · Web v4.1.1**. Android code 451 updates 450 using the same signed identity. Paste the complete BBC share message into the link field in + Show, or share plain text directly to Halo. A recognised BBC episode address gets HTTPS and the editor suggests an editable title from the BBC prefix when blank. Check the programme and press Save. Keep an existing title, artwork and viewer selections. Test a bare BBC episode link, a complete message, cancellation and opening the saved show on a device. No web or provider changes.

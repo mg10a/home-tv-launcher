@@ -58,8 +58,13 @@ public final class PrimeShareActivity extends Activity {
     if(FamilyActivity.enabled(this)) {
       if(Intent.ACTION_SEND.equals(input.getAction()) && "text/plain".equals(input.getType())) {
         CharSequence value=input.getCharSequenceExtra(Intent.EXTRA_TEXT);
-        if(value!=null && value.length()<=8192)
-          startActivity(new Intent(this,FamilyActivity.class).putExtra("share",value.toString()));
+        if(value!=null && value.length()<=8192) {
+          Intent editor=new Intent(this,FamilyActivity.class).putExtra("share",value.toString());
+          CharSequence subject=input.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+          if(subject==null) subject=input.getCharSequenceExtra(Intent.EXTRA_TITLE);
+          if(subject!=null && subject.length()<=256) editor.putExtra("shareSubject",subject.toString());
+          startActivity(editor);
+        }
       }
       finish();
       return;

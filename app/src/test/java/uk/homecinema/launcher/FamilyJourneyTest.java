@@ -43,6 +43,37 @@ public class FamilyJourneyTest {
     }
   }
 
+  @Test public void providerSharesWorkInBothEditorRoutes() throws Exception {
+    String[][] examples={
+      {"I think you’d like “Night Train” on Netflix!\nhttps://www.netflix.com/gb/title/12345678?s=1",
+        "Night Train","https://www.netflix.com/gb/title/12345678"},
+      {"Hey I’m watching Clarkson's Farm – Season 1. Check it out now on Prime Video!\nhttps://watch.amazon.co.uk/detail?gti="+ShowLinks.GTI+"&ref_=atv_dp_share_seas&r=web",
+        "Clarkson's Farm – Season 1",ShowLinks.PRIME+ShowLinks.GTI+"&territory=GB"},
+      {"Watch River: Part II on Disney+! www.disneyplus.com/browse/entity-123?ref=1",
+        "River: Part II","https://www.disneyplus.com/browse/entity-123"}
+    };
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
+      FamilyActivity a=controller.get();
+      for(String[] example:examples) for(boolean share:new boolean[]{true,false}) {
+        a.edit(-1,share?example[0]:"");
+        var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        var fields=new java.util.ArrayList<android.widget.EditText>();
+        collectFields(dialog.getWindow().getDecorView(),fields);
+        if(!share) fields.get(1).getText().append(example[0]);
+        assertEquals(example[1],fields.get(0).getText().toString());
+        assertEquals(example[2],fields.get(1).getText().toString());
+        if(share) {dialog.cancel();continue;}
+        fields.get(0).setText("Custom");
+        fields.get(1).setText(example[0]);
+        dialog.getButton(-1).performClick();
+        var shows=FamilyLibrary.read(a).shows;
+        var last=shows.getJSONObject(shows.length()-1);
+        assertEquals("Custom",last.getString("title"));
+        assertEquals(example[2],last.getString("url"));
+      }
+    }
+  }
+
   @Test public void footerUsesInstalledVersion() throws Exception {
     android.content.Context app=RuntimeEnvironment.getApplication();
     String version=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName;
