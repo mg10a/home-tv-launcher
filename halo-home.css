@@ -1,0 +1,86 @@
+/* The original launcher remains intact underneath the opt-out. */
+#haloWelcome,#haloSummary,#haloBrowserNote,.haloSplit #haloClassicSettings{display:none!important}
+body[data-palette],body[data-palette] #homeScreenNav,
+body[data-palette] #dashboardPage,body[data-palette] main.shell{background:var(--hh-base)!important}
+body[data-palette] #homeScreenNav button{background:var(--hh-panel);color:#f0f5ff}
+body[data-palette] #homeScreenNav button[aria-pressed=true],
+body[data-palette] .room.active,#haloAppearance button[aria-pressed=true],#haloAppearance .hhFoot button:last-child{
+ background:var(--hh-accent);color:#101827;border-color:var(--hh-accent)}
+body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.home-room,.family-section,.salus-strip,.compact-pets,.compact-eufy,.coffee-card,.kia-card){
+ background:var(--hh-panel)!important}
+body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.panel-kicker,.eyebrow,.family-title){color:var(--hh-accent)!important}
+body.haloSplit{--home-nav-height:calc(58px + env(safe-area-inset-top,0px))}
+body.haloSplit #homeScreenNav{gap:5px}
+body.haloSplit #homeScreenNav button{min-width:0;min-height:42px;padding:3px;font-size:clamp(12px,1.35vw,22px)}
+body.haloSplit #homeScreenNav button:nth-child(2){flex:.58}
+body.haloSplit #homeScreenNav button:last-child{flex:1.35}
+body.haloSplit[data-home-screen] main.shell:not(.hidden){
+ display:flex!important;flex-direction:column;justify-content:flex-start;gap:clamp(6px,1.3vh,20px)!important;
+ width:100%;max-width:none;box-sizing:border-box;padding-block:clamp(6px,1.2vh,20px)!important;
+ overflow:auto!important}
+.haloSplit main.shell>:is(header,.hero),.haloSplit[data-home-screen=launcher] main.shell>.rooms,
+.haloSplit[data-home-screen=launcher] .launcher-entertainment,.haloSplit[data-home-screen=tv] .launcher-photos,
+.haloSplit main.shell>.footer span:nth-child(2){display:none!important}
+.haloSplit main.shell>.footer{margin:0!important;flex:none;display:flex!important;font-size:clamp(11px,1.4vh,18px)}
+.haloSplit main.shell>.launcher-split{display:grid!important;grid-template-columns:1fr!important;
+ grid-template-rows:minmax(0,1fr) auto!important;flex:1 0 auto;min-height:0;gap:12px}
+.haloSplit[data-home-screen=launcher] main.shell>.launcher-split{flex:1 1 0;min-height:410px}
+.haloSplit .launcher-split>.launcher-photos{grid-area:1/1!important;gap:5px;min-height:145px}
+.haloSplit .launcher-photos>.section-head{order:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0}
+.haloSplit .launcher-photos>.section-head h2{display:none}
+.haloSplit #photoStatus{font-size:clamp(11px,1.3vh,17px);overflow-wrap:anywhere}
+.haloSplit #photoStage:not(.photo-fullscreen):not(:fullscreen){min-height:110px}
+.haloSplit #photoStage .photo-open{min-height:0!important}
+.haloSplit[data-home-screen=launcher] #haloWelcome,.haloSplit #haloSummary>div:first-child{
+ display:flex!important;align-items:center;justify-content:space-between;gap:6px;flex:none}
+#haloWelcome strong{font-size:clamp(16px,2.4vw,36px);line-height:1.1;margin-right:auto}
+#haloSummary strong{font-size:clamp(16px,1.8vw,32px)}
+#haloWelcome button,#haloSummary button,.haloSplit .launcher-photos .launcher-link,#haloAppearance button{
+ background:var(--hh-panel);color:var(--hh-accent);border:1px solid #ffffff26;border-radius:12px;
+ font-size:clamp(13px,1.25vw,22px);font-weight:600;min-height:40px;padding:7px 11px}
+.haloSplit[data-home-screen=launcher] #haloSummary{display:flex!important;flex-direction:column;gap:8px;min-width:0}
+#haloCards{display:grid;gap:8px}
+#haloCards button{display:flex;flex-direction:column;justify-content:center;text-align:left;gap:3px;
+ position:relative;min-height:55px;padding:9px 28px 9px 16px;color:#f5f8ff;overflow-wrap:anywhere}
+#haloCards button:after{content:'›';position:absolute;right:13px;font-size:24px;color:var(--hh-accent)}
+#haloCards small{color:#c3d5e5;font-size:clamp(13px,1.3vw,20px);font-weight:400}
+#haloCards button:is([data-id=alert],[data-id=offline]),.haloSplit #halo-tv{
+ background:#402c25!important;color:#ffd08a!important;border-color:#945e33}
+.haloSplit[data-home-screen=tv] main.shell>.rooms{margin:0;display:flex;flex-wrap:wrap}
+.haloSplit[data-home-screen=tv] main.shell>.launcher-split{display:block!important;flex:auto}
+.haloSplit[data-home-screen=tv] .launcher-entertainment>.section-head{display:flex;flex-wrap:wrap;gap:7px}
+.haloSplit[data-home-screen=tv] #apps{grid-template-columns:repeat(auto-fit,minmax(min(150px,43%),1fr))!important;grid-auto-rows:minmax(76px,15vh)!important}
+.haloSplit[data-home-screen=tv] #haloBrowserNote{display:block!important;color:#ccd8eb}
+.haloSplit:has(#halo-shows) #haloBrowserNote{display:none!important}
+#haloAppearance{padding:18px;width:min(520px,94vw);max-height:90dvh;overflow:auto;background:var(--hh-base);color:white;
+ border:1px solid #ffffff44;border-radius:18px;box-sizing:border-box}
+#haloAppearance::backdrop{background:#020817cc}
+#haloAppearance h2{margin:0 0 15px}
+#haloAppearance p{color:#d4dfef;font-size:15px;line-height:1.4}
+#haloAppearance :is(.hhRow,.hhGrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#haloAppearance .hhRow{grid-template-columns:1.3fr .7fr 1.15fr}
+#haloAppearance .hhFoot{grid-template-columns:1fr 1fr;position:sticky;bottom:0;background:var(--hh-base);padding:9px 0 0;margin-top:12px}
+#haloAppearance button{min-height:46px;padding:6px;font-size:clamp(12px,3vw,16px);overflow-wrap:anywhere}
+#haloAppearance button[aria-pressed=true]{border:2px solid var(--hh-accent)}
+#haloAppearance button[style][aria-pressed=true]:before{content:'✓ '}
+#haloAppearance button:disabled{opacity:.55}
+#haloAppearance .hhLayout{width:100%;margin-top:16px}
+body.haloSplit :is(#homeScreenNav,main.shell,#haloAppearance) button:focus-visible,
+#haloAppearance button:focus-visible{outline:3px solid #69a9f7!important;outline-offset:1px}
+@media(orientation:portrait){
+ body.haloSplit[data-home-screen]{padding-top:env(safe-area-inset-top,0px)!important;padding-bottom:var(--home-nav-height)}
+ body.haloSplit #homeScreenNav{inset:auto 0 0;padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom,0px))}
+ body.haloSplit{--home-nav-height:calc(58px + env(safe-area-inset-bottom,0px) + env(safe-area-inset-top,0px))}
+}
+@media(orientation:landscape) and (min-width:700px){
+ .haloSplit[data-home-screen=launcher] main.shell>.launcher-split{
+ grid-template-columns:minmax(0,1.68fr) minmax(295px,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
+ min-height:245px;gap:clamp(12px,2vw,40px)}
+ .haloSplit #haloSummary{justify-content:center}
+ #haloCards button{min-height:clamp(54px,12vh,155px)}
+}
+@media(max-height:500px){
+ body.haloSplit{--home-nav-height:48px}
+ #haloCards button{padding-block:5px;min-height:46px}
+ #haloWelcome button,.haloSplit .launcher-photos .launcher-link,#haloSummary>div:first-child button{min-height:34px}
+}

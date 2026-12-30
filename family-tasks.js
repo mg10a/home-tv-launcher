@@ -117,7 +117,13 @@ async function complete(item){const m=meta(item);m.lastCompleted=new Date().toIS
 const listDialog=el('dialog');listDialog.className='family-task-dialog family-task-list-dialog';listDialog.setAttribute('aria-label','Family tasks');const listHead=el('header'),listBody=el('section');listHead.append(el('h2','Family tasks'),button('Close',()=>listDialog.close()));listDialog.append(listHead,listBody);document.body.append(listDialog);
 function openList(){all=true;renderPanel(listBody,true);if(!listDialog.open)listDialog.showModal();listHead.querySelector('button').focus()}
 window.openFamilyTasks=openList;
-function render(){renderPanel(root);if(listDialog.open)renderPanel(listBody,true)}
+window.haloTaskSummary=()=>{
+ if(!ready()||taskSocket!==haSocket||needsRefresh||error||!last||Date.now()-last>150000)return null;
+ const day=today();
+ return items.filter(i=>i.status!=='completed'&&i.due&&i.due.slice(0,10)<=day).length;
+};
+window.haloOpenDue=()=>{person='Everyone';openList();all=false;render()};
+function render(){window.haloQueue?.();renderPanel(root);if(listDialog.open)renderPanel(listBody,true)}
 function renderPanel(host,expanded=false){
  const active=document.activeElement;
  const buttons=[...host.querySelectorAll('button')];

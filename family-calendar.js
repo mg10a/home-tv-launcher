@@ -105,7 +105,19 @@ function drawSettings(){
  const result=make('p','family-calendar-status');const save=button('Save calendars',async()=>{save.disabled=true;result.textContent='Saving…';const next=normalize({calendars:[...rows.filter(r=>r.select.value||r.birthdays.checked||r.meals.checked).map(r=>({id:r.id,role:r.select.value||'excluded',birthdayCard:r.birthdays.checked,mealCard:r.meals.checked,calendarVisible:r.calendarVisible.checked,label:r.label.value,color:r.color.value})),...missing],placeholders:placeholder.value.split(','),people:peopleInput.value.split(',')});const active=socket;try{await requests({type:'frontend/set_user_data',key,value:next});if(socket!==active)return;config=next;;settings.open=false;settings.querySelector('summary').focus();loadedRange='';refresh(true)}catch(e){result.textContent='Could not save. Your previous choices are unchanged.'}finally{save.disabled=false}});form.append(save,result);
 }
 settings.addEventListener('toggle',()=>{if(settings.open)drawSettings()});
+// Derived only from the displayed account's successful calendar snapshot.
+window.haloCalendarSummary=()=>{
+ if(!ready()||socket!==haSocket||busy||!config||errors.size||Date.now()-lastFetch>600000)return null;
+ const eligible=c=>c.calendarVisible!==false&&['agenda','person'].includes(c.role);
+ if(!config.calendars.some(eligible))return null;
+ const now=Date.now(),day=dayKey(now);
+ const events=allEvents().filter(e=>eligible(e.calendar)&&onDay(e,day));
+ const upcoming=events.filter(e=>Date.parse(e.start)>now).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+ return {count:events.length,next:upcoming.length?eventTime(upcoming[0],day):'',
+   open:()=>showDay(day,events)};
+};
 function draw(){
+ window.haloQueue?.();
  const today=dayKey(Date.now()),week=monday(today),connected=ready();const msg=!connected?'Connect Home Assistant':loadingSettings?'Loading calendars…':settingsError||(!config?.calendars.length?'Choose calendars in the expanded view':busy?'Loading…':errors.size?'Could not load: '+config.calendars.filter(c=>errors.has(c.id)).map(c=>c.label).join(', '):'');status.textContent=msg;foot.textContent=errors.size?msg+' · '+[...new Set(errors.values())].join(' '):msg||'UK time · Tap a date or cell for all events';
  const badge=document.querySelector('.family-panel .offline-pill');if(badge)badge.textContent=!connected?'Not connected':errors.size?'Calendar issue':config?.calendars.length?'Calendars connected':'Choose calendars';
  const label=dateLabel(cursor,{month:'long',year:'numeric'});miniPeriod.textContent=dateLabel(miniCursor,{day:'numeric',month:'short'})+' – '+dateLabel(addDays(miniCursor,13),{day:'numeric',month:'short'});miniPeriod.title='14 days · expand for full month';document.getElementById('calendarPeriodLabel').textContent=label;monthButton.setAttribute('aria-pressed',String(mode==='month'));familyButton.setAttribute('aria-pressed',String(mode==='family'));viewSelect.value=mode;

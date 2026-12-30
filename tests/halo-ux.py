@@ -14,6 +14,8 @@ def serve(route):
         route.abort()
 
 def launcher(p):
+    # Exercise all historical checks in the preserved Classic layout.
+    p.add_init_script("""localStorage.setItem('halo-appearance-v1','{"classic":true}')""")
     p.goto('https://halo.test/index.html')
     p.evaluate("""()=>{
       const settings=document.querySelector('#apps').previousElementSibling.querySelector('.launcher-link');
@@ -140,6 +142,66 @@ def tasks(p):
     p.keyboard.press('Escape')
     print('Repeated task completion, failed save and refresh passed',flush=True)
 
+def split_layout(browser):
+    p=browser.new_page(viewport=dict(width=360,height=800),service_workers='block',has_touch=True)
+    p.route('**/*',serve)
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(e.name))
+    p.set_default_timeout(4000)
+    p.goto('https://halo.test/index.html')
+    assert p.locator('#homeScreenNav button').all_text_contents()==['Home','TV','Smart Home','Family Organiser']
+    assert p.locator('#haloCards [data-id=offline]').is_visible()
+    p.get_by_role('button',name='Edit pins').click()
+    p.locator('[data-choice=room]').click()
+    p.locator('[data-choice=event]').click()
+    assert p.locator('[data-choice=shopping]').is_disabled()
+    p.locator('#haloAppearance').get_by_text('Save',exact=True).click()
+    assert p.locator('#haloCards button').count()==3
+    for w,h in [(360,800),(800,1280),(1280,800),(960,540),(1920,1080),(800,400)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        p.evaluate("navigateHome('launcher')")
+        boxes=p.evaluate("""()=>['#photoStage','#haloCards','main.shell>.footer','#homeScreenNav'].map(sel=>{
+          const r=document.querySelector(sel).getBoundingClientRect();
+          return [r.x,r.y,r.width,r.height].map(Math.round)
+        })""")
+        print('Home',w,h,boxes,flush=True)
+        for x,y,width,height in boxes:
+            assert width>0 and height>0 and x>=0 and x+width<=w+1
+        assert boxes[2][1]+boxes[2][3]<=h+1
+        if w<h: assert boxes[2][1]+boxes[2][3]<=boxes[3][1]+1
+        assert p.locator('#photoStage').is_visible()
+        p.evaluate("navigateHome('tv')")
+        assert p.locator('#apps').is_visible() and not p.locator('#photoStage').is_visible()
+        p.evaluate("navigateHome('launcher')")
+    p.set_viewport_size(dict(width=360,height=800))
+    def click(text):
+        p.locator('#haloAppearance').get_by_text(text,exact=True).click()
+    p.locator('#haloWelcome').get_by_text('Appearance').click()
+    click('Golden Hour')
+    click('Cancel')
+    assert p.locator('body').get_attribute('data-palette')=='0'
+    p.locator('#haloWelcome').get_by_text('Appearance').click()
+    click('Atlantic Blue')
+    click('Save')
+    p.reload()
+    assert p.locator('body').get_attribute('data-palette')=='1'
+    assert p.locator('#haloCards button').count()==3
+    p.evaluate("""()=>{
+      window.AndroidLauncher={tvPage:(launch,recent)=>window.launched=launch};
+      haloNativeReady(true);navigateHome('tv');
+    }""")
+    assert p.evaluate("window.launched===true")
+    p.locator('#haloWelcome').get_by_text('Appearance').click()
+    click('Layout · Home and TV')
+    click('Save')
+    assert p.locator('#homeScreenNav button').count()==3
+    p.locator('#haloClassicSettings').click()
+    click('Layout · Classic launcher')
+    click('Save')
+    assert p.locator('#homeScreenNav button').count()==4
+    assert not errors,errors
+    p.close()
+
 def snapshots(browser):
     global root
     for label,folder in [('before','original'),('after','.')]:
@@ -168,6 +230,7 @@ def snapshots(browser):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+    split_layout(browser)
     snapshots(browser)
     for w,h in [(360,800),(800,1280),(1280,800),(960,540),(1920,1080),(800,400)]:
         p=browser.new_page(viewport=dict(width=w,height=h),service_workers='block',has_touch=w<900,reduced_motion='reduce')

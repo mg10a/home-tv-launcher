@@ -53,6 +53,11 @@ function getData() {
   const state = typeof haStates !== 'undefined' ? haStates[entity] : null;
   return {connected, state, data: shoppingSnapshot(state)};
 }
+window.haloShoppingSummary=()=>{
+  const {connected,data}=getData();
+  return connected&&!data.stale?data.items.filter(item=>!item.completed).length:null;
+};
+window.haloShoppingOpen=openList;
 function openList() {
   render();
   if (!dialog.open) dialog.showModal();

@@ -1,0 +1,233 @@
+/* Presentation preferences only. No account data, provider URLs or readings are persisted. */
+(function(){
+'use strict';
+const themes=[
+ ['Halo Mint','#101b2d','#213851','#66d5be'],
+ ['Atlantic Blue','#0a1930','#173961','#88caff'],
+ ['Golden Hour','#211d18','#473b27','#ffd66b'],
+ ['Forest Walk','#0e221e','#204437','#96e49f'],
+ ['Ember Red','#26161f','#502936','#ff9a99'],
+ ['Northern Lights','#1a1832','#36315b','#c7afff']
+];
+const pins={room:'Living room temperature',event:'Next event',tasks:'Tasks due',shopping:'Shopping count',
+ heat:'Heating',range:'Vehicle range',pets:'Pet care battery',recent:'Recently opened shows'};
+const defaults=['Netflix','NOW','BBC iPlayer','Prime Video'];
+function list(value,allowed,max){
+ return [...new Set(Array.isArray(value)?value:[])].filter(x=>allowed.includes(x)).slice(0,max);
+}
+function options(value={}){
+ return {classic:value?.classic===true,theme:Number.isInteger(value?.theme)&&themes[value.theme]?value.theme:0,
+   pins:list(value?.pins,Object.keys(pins),2),
+   favourites:list([...(Array.isArray(value?.favourites)?value.favourites:[]),...defaults],apps,4)};
+}
+function choose(cards,selected){
+ const priority=['offline','alert',...selected,'event','tasks','shopping','room','quiet'];
+ return [...new Set(priority)].filter(k=>cards[k]&&(selected.includes(k)||!cards[k].optional)).slice(0,3);
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={choose,list,themes};return}
+const key='halo-appearance-v1', body=document.body, shell=document.querySelector('main.shell');
+if(!shell||!window.haloLayout)return;
+let settings=options(),native=false,shared=true,queued=false,lastFocus=null;
+try{settings=options(JSON.parse(localStorage.getItem(key)))}catch{}
+const make=(tag,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;return n};
+function button(label,fn){const b=make('button',label);b.type='button';b.onclick=fn;return b}
+const top=make('section'),summary=make('section'),cards=make('div'),dialog=make('dialog');
+top.id='haloWelcome'; summary.id='haloSummary'; cards.id='haloCards';dialog.id='haloAppearance';
+dialog.setAttribute('aria-labelledby','haloTitle');
+const greeting=make('strong'),weather=button('Weather',()=>window.openHomeWeather?.());
+top.append(greeting,weather,button('Appearance',()=>edit('look')));
+const head=make('div');
+head.append(make('strong','Highlights'),button('Edit pins',()=>edit('pins')));
+summary.append(head,cards);
+shell.prepend(top);shell.querySelector('.launcher-split').append(summary);body.append(dialog);
+const classic=button('Appearance',()=>edit('look'));
+classic.className='launcher-link';classic.id='haloClassicSettings';
+shell.querySelector('.footer').append(classic);
+const browserNote=make('small','Open apps here. Saved Shows are available in Halo for Android.');
+browserNote.id='haloBrowserNote';shell.querySelector('.launcher-entertainment').append(browserNote);
+
+function palette(i){
+ const [,base,panel,accent]=themes[i];
+ for(const [name,value] of Object.entries({base,panel,accent}))body.style.setProperty('--hh-'+name,value);
+ body.dataset.palette=String(i);
+}
+function permitted(k){return !(shared&&['recent','range'].includes(k))&&(k!=='recent'||native)}
+function edit(page){
+ let draft=options(settings);
+ const close=()=>dialog.close();
+ function draw(){
+  const title=make('h2','Personalise Halo');title.id='haloTitle';
+  const actions=make('div');actions.className='hhRow';
+  for(const [id,label] of [['look','Appearance'],['pins','Pins'],['apps','Favourites']]){
+   const tab=button(label,()=>{page=id;draw();dialog.querySelector('[aria-pressed=true]')?.focus()});
+   tab.setAttribute('aria-pressed',String(page===id));actions.append(tab);
+  }
+  dialog.replaceChildren(title,actions);
+  const grid=make('div');grid.className='hhGrid';
+  if(page==='look'){
+   dialog.append(make('p','Choose a colour scheme for this device.'));
+   themes.forEach(([name,base,panel,accent],i)=>{
+    const b=button(name,()=>{draft.theme=i;palette(i);[...grid.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))});
+    b.style.setProperty('--sample',accent);b.style.background=panel;b.style.color=accent;
+    b.setAttribute('aria-pressed',String(i===draft.theme));grid.append(b);
+   });
+   dialog.append(grid);
+   const layout=button('',()=>{draft.classic=!draft.classic;refresh()});
+   const refresh=()=>{layout.textContent=draft.classic?'Layout · Classic launcher':'Layout · Home and TV'};
+   refresh();layout.className='hhLayout';
+   dialog.append(layout,make('p','Switch layouts without losing albums, pins, favourites or Shows.'));
+  }else{
+   const isPin=page==='pins',max=isPin?2:4,selected=isPin?draft.pins:draft.favourites;
+   const note=make('p');
+   dialog.append(note,grid);
+   const update=()=>{
+    note.textContent=isPin?selected.length+' pinned · '+(3-selected.length)+' automatic. Alerts come first.':
+      selected.length+' of 4 selected. Remove a favourite to replace it.';
+    for(const b of grid.children){
+     const n=selected.indexOf(b.dataset.choice);
+     b.setAttribute('aria-pressed',String(n>=0));b.disabled=n<0&&selected.length>=max;
+     b.textContent=(n>=0?(isPin?'✓ ':String(n+1)+' · '):'')+(isPin?pins[b.dataset.choice]:b.dataset.choice);
+    }
+    save.disabled=!isPin&&selected.length!==4;
+   };
+   for(const id of isPin?Object.keys(pins).filter(permitted):apps){
+    const b=button('',()=>{const n=selected.indexOf(id);if(n>=0)selected.splice(n,1);else if(selected.length<max)selected.push(id);update()});
+    b.dataset.choice=id;grid.append(b);
+   }
+   update();
+  }
+  const foot=make('div');foot.className='hhRow hhFoot';
+  foot.append(button('Cancel',close),save);
+  dialog.append(foot);
+  save.disabled=draft.favourites.length!==4;
+ }
+ const save=button('Save',()=>{
+   try{localStorage.setItem(key,JSON.stringify(draft))}catch{dialog.prepend(make('p','Could not save on this device.'));return}
+   settings=options(draft);close();apply(true);
+ });
+ draw();dialog.showModal();
+}
+dialog.addEventListener('close',()=>palette(settings.theme));
+function apply(reset){
+ palette(settings.theme);
+ body.classList.toggle('haloSplit',!settings.classic);
+ window.haloLayout(!settings.classic);
+ const screen=body.dataset.homeScreen;
+ const restoring=document.querySelector('.view-resume-boot,dialog[open]')||document.documentElement.classList.contains('view-resume-boot');
+ if(!restoring)navigateHome(reset||(!settings.classic&&!sessionStorageSafe())?'launcher':screen,false,true);
+ if(native)AndroidLauncher.tvPage(false,false);
+ window.haloPaint();
+}
+function sessionStorageSafe(){
+ try{
+  const v=JSON.parse(localStorage.getItem('home-view-resume-v1'));
+  return !!(v?.panel&&Date.now()-v.at<120000);
+ }catch{return false}
+}
+window.haloTvOptions=()=>settings.classic?null:{theme:settings.theme,favourites:settings.favourites,
+ web:apps.filter(name=>launchPreferences()[name]==='web')};
+window.haloNativeReady=tv=>{
+ shared=!!tv;
+ native=typeof window.AndroidLauncher?.tvPage==='function';
+ if(native)AndroidLauncher.tvPage(false,false);
+ window.haloPaint();
+};
+window.haloLaunchTv=(recent=false)=>{
+ if(!native||settings.classic)return false;
+ AndroidLauncher.tvPage(true,recent);return true;
+};
+window.haloReturn=(screen,app)=>{
+ if(app&&apps.includes(app)){openEntertainment(app);return}
+ if(screen==='apps'){
+  navigateHome('tv',true,true);openLaunchSettings();return;
+ }
+ if(['launcher','home','family'].includes(screen))navigateHome(screen,true,true);
+ if(screen==='launcher'&&lastFocus)cards.querySelector('[data-id="'+lastFocus+'"]')?.focus();
+};
+window.haloRemoteReturn=()=>{
+ if(settings.classic||!native)return;
+ const remote=document.getElementById('halo-tv-menu');
+ remote?.addEventListener('close',()=>setTimeout(()=>{
+   if(!window.HaloTVRemoteModalOpen?.()&&!document.querySelector('dialog[open],#haSetup:not(.hidden)'))window.haloLaunchTv();
+ },0),{once:true});
+};
+window.haloBack=()=>{
+ if(settings.classic||window.HaloTVRemoteModalOpen?.())return false;
+ if(document.querySelector('#roomsPage:not(.hidden),#historyPage:not(.hidden),#cameraPage:not(.hidden)')){
+  navigateHome('home',true);return true;
+ }
+ if(body.dataset.homeScreen==='launcher')return false;
+ window.haloReturn('launcher');return true;
+};
+document.getElementById('launchSettings')?.addEventListener('close',()=>{
+ if(native&&!settings.classic&&body.dataset.homeScreen==='tv')window.haloLaunchTv();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&body.dataset.homeScreen==='tv'&&!document.querySelector('dialog[open]')&&window.haloBack())e.preventDefault();
+});
+function model(){
+ const connected=haVerified&&haStatesReady&&haSocket?.readyState===1;
+ const result={};
+ const add=(id,title,sub,open,optional=false)=>{result[id]={title,sub,open,optional}};
+ const detail=(screen,fn)=>()=>{navigateHome(screen,true);fn?.()};
+ const room=detail('home',()=>window.openRoomDetails?.('Living Room'));
+ const vehicle=detail('home',()=>window.openKiaDetails?.());
+ const family=detail('family',()=>window.openCalendar?.());
+ const tasks=detail('family',()=>{showFamilyList('todo');window.haloOpenDue?.()});
+ const shopping=detail('family',()=>{showFamilyList('shopping');window.haloShoppingOpen?.()});
+ const actions={room,range:vehicle,event:family,tasks,shopping,
+  heat:detail('home',()=>openSalusModal()),pets:detail('home',()=>showPetDetails()),recent:()=>window.haloLaunchTv(true)};
+ for(const id of settings.pins)if(permitted(id))add(id,pins[id],'Unavailable',actions[id],true);
+ if(native&&!shared)add('recent','Recent shows','Open TV on this device',actions.recent,true);
+ if(!connected){
+  add('offline','Home Assistant offline','Check connection',()=>openHaSetup());return result;
+ }
+ const car=window.haloVehicleSummary?.(),cal=window.haloCalendarSummary?.();
+ const due=window.haloTaskSummary?.(),count=window.haloShoppingSummary?.();
+ if(car){
+  const age=car.age==null?'Report time unknown':(car.age>30?'Last report · ':'Updated ')+car.age+' min ago';
+  if(car.count)add('alert',shared?'Home alert':car.unlocked?'Car unlocked':'Vehicle alert',age,vehicle);
+  if(car.range&&!shared)add('range','Range · '+car.range,age,vehicle,true);
+ }
+ if(cal){
+  const label=cal.next&&!shared?'Next event at '+cal.next:cal.count+' event'+(cal.count===1?'':'s')+' today';
+  add('event',label,'Family Organiser',cal.count?detail('family',cal.open):family,!cal.count);
+ }
+ if(due!=null)add('tasks',due+' task'+(due===1?'':'s')+' due','Today and overdue',tasks,!due);
+ if(count!=null)add('shopping',count+' shopping item'+(count===1?'':'s'),'Shopping list',shopping,!count);
+ const temp=roomClimateText('Living Room').match(/-?\d+(?:\.\d+)?°C/)?.[0];
+ if(temp)add('room','Living room · '+temp,'Room details',room,true);
+ const heat=document.getElementById('salusCurrent')?.textContent?.trim();
+ if(heat&&/\d/.test(heat))add('heat','Heating · '+heat,'Heating details',actions.heat,true);
+ const battery=document.getElementById('petBattery')?.textContent?.match(/\d+\s*%/)?.[0];
+ if(battery)add('pets','Pet care · '+battery,'Flap battery',actions.pets,true);
+ if(!car?.count&&!cal?.count&&!due&&!count){
+  const ready=car?.age!=null&&car.age<=30&&cal&&due!=null&&count!=null;
+  add('quiet',ready?'All caught up':'Some updates unavailable',ready?'No reported alerts or tasks due':'Review Smart Home',detail('home'));
+ }
+ return result;
+}
+window.haloPaint=()=>{
+ if(settings.classic||body.dataset.homeScreen!=='launcher')return;
+ greeting.textContent=document.getElementById('greeting').textContent;
+ weather.textContent=document.getElementById('clock').firstChild.textContent+(window.haloWeather?' · '+window.haloWeather:'');
+ const values=model(),selected=settings.pins.filter(permitted),ids=choose(values,selected);
+ const active=document.activeElement?.dataset?.id;
+ const fingerprint=JSON.stringify([ids.map(id=>values[id]),selected]);
+ if(cards.dataset.summary===fingerprint)return;
+ cards.dataset.summary=fingerprint;
+ cards.replaceChildren(...ids.map(id=>{
+  const item=values[id],b=button('',()=>{lastFocus=id;model()[id]?.open()});
+  b.dataset.id=id;b.append(make('strong',item.title),make('small',(selected.includes(id)?'Pinned · ':'')+item.sub));return b;
+ }));
+ if(active)(cards.querySelector('[data-id="'+active+'"]')||cards.firstElementChild)?.focus({preventScroll:true});
+};
+window.haloQueue=()=>{
+ if(queued||document.hidden)return;
+ queued=true;requestAnimationFrame(()=>{queued=false;window.haloPaint()});
+};
+window.addEventListener('home-states-updated',window.haloQueue);
+document.addEventListener('visibilitychange',window.haloQueue);
+window.addEventListener('halo-session-replaced',()=>{cards.replaceChildren();delete cards.dataset.summary;lastFocus=null;window.haloQueue()});
+apply(false);
+})();

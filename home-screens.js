@@ -1,25 +1,34 @@
-/* Three-screen navigation. Existing HA controls and modal IDs stay intact. */
+/* Adaptive navigation. Existing HA controls and modal IDs stay intact. */
 (function(){
 'use strict';
-const names=['Launcher','Smart Home','Family Organiser'],keys=['launcher','home','family'];
+let names=['Launcher','Smart Home','Family Organiser'],keys=['launcher','home','family'];
 const launcher=document.querySelector('main.shell'),dashboard=document.getElementById('dashboardPage');
 if(!launcher||!dashboard)return;
 const nav=document.createElement('nav');nav.id='homeScreenNav';nav.setAttribute('aria-label','Home screens');
-nav.innerHTML=names.map((n,i)=>'<button type="button" data-home-screen="'+keys[i]+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('');
+function tabs(){nav.innerHTML=names.map((n,i)=>'<button type="button" data-home-screen="'+keys[i]+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('')}
+tabs();
 document.body.prepend(nav);
 let active=0;
 function modalOpen(){return [...document.querySelectorAll('dialog[open],[role="dialog"]')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')}
-window.navigateHome=function(screen,focus=false){
+window.haloLayout=function(modern){
+ names=modern?['Home','TV','Smart Home','Family Organiser']:['Launcher','Smart Home','Family Organiser'];
+ keys=modern?['launcher','tv','home','family']:['launcher','home','family'];
+ tabs();
+};
+window.navigateHome=function(screen,focus=false,webOnly=false){
+if(screen==='tv'&&!webOnly&&window.haloLaunchTv?.())return;
+const detail=screen==='home'||screen==='family';
 const index=keys.indexOf(screen);if(index<0)return;
 if(typeof hideDetailPages==='function')hideDetailPages();
 active=index;document.body.dataset.homeScreen=screen;try{localStorage.setItem('home-active-screen',screen)}catch{}
-launcher.classList.toggle('hidden',index!==0);dashboard.classList.toggle('hidden',index===0);
-document.body.classList.toggle('dashboard-open',index!==0);
+launcher.classList.toggle('hidden',detail);dashboard.classList.toggle('hidden',!detail);
+document.body.classList.toggle('dashboard-open',detail);
 dashboard.setAttribute('aria-label',names[index]||'Smart Home');
 nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-document.querySelector('.home-panel').setAttribute('aria-hidden',String(index!==1));
-document.querySelector('.family-panel').setAttribute('aria-hidden',String(index!==2));
+document.querySelector('.home-panel').setAttribute('aria-hidden',String(screen!=='home'));
+document.querySelector('.family-panel').setAttribute('aria-hidden',String(screen!=='family'));
 if(focus)nav.children[index].focus();
+window.haloPaint?.();
 };
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-home-screen]');if(b)window.navigateHome(b.dataset.homeScreen,true)});
 let start=null,ignoreClickUntil=0;
@@ -30,7 +39,7 @@ for(let el=target;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>
 return !launcher.getClientRects().length&&!dashboard.getClientRects().length;
 }
 document.addEventListener('touchstart',e=>{if(e.touches.length!==1||ownsGesture(e.target)){start=null;return}const p=e.touches[0];start={x:p.clientX,y:p.clientY,time:Date.now()}},{passive:true});
-document.addEventListener('touchend',e=>{if(!start)return;const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y,elapsed=Date.now()-start.time;start=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5||elapsed>1200||modalOpen())return;const next=Math.max(0,Math.min(2,active+(dx<0?1:-1)));if(next!==active){ignoreClickUntil=Date.now()+400;window.navigateHome(keys[next])}},{passive:true});
+document.addEventListener('touchend',e=>{if(!start)return;const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y,elapsed=Date.now()-start.time;start=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5||elapsed>1200||modalOpen())return;const next=Math.max(0,Math.min(keys.length-1,active+(dx<0?1:-1)));if(next!==active){ignoreClickUntil=Date.now()+400;window.navigateHome(keys[next])}},{passive:true});
 document.addEventListener('touchcancel',()=>{start=null},{passive:true});
 window.addEventListener('resize',()=>{start=null});window.addEventListener('orientationchange',()=>{start=null});
 document.addEventListener('click',e=>{if(Date.now()<ignoreClickUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
