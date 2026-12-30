@@ -54,7 +54,7 @@ function palette(i){
 function permitted(k){return !(shared&&['recent','range'].includes(k))&&(k!=='recent'||native)}
 function edit(page){
  let draft=options(settings);
- const close=()=>dialog.close();
+ const close=()=>{palette(settings.theme);dialog.close()};
  function draw(){
   const title=make('h2','Personalise Halo');title.id='haloTitle';
   const actions=make('div');actions.className='hhRow';
@@ -107,7 +107,7 @@ function edit(page){
  });
  draw();dialog.showModal();
 }
-dialog.addEventListener('close',()=>palette(settings.theme));
+dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme)});
 function apply(reset){
  palette(settings.theme);
  body.classList.toggle('haloSplit',!settings.classic);
