@@ -3,7 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start with the [Halo 4.5.5 handover, proposed Home and TV screens, January device checks and NOW Ireland plan](docs/HALO_HANDOVER_4.5.5.md). The signed Android source is on release/halo-family. Compare both heads before editing. The hosted dashboard remains on main.
+Start with the [Halo 4.6.0 review, appearance and rollback guide](docs/HALO_HANDOVER_4.6.0.md). This branch is for review.
+
+See the [Halo 4.5.5 handover, proposed Home and TV screens, January device checks and NOW Ireland plan](docs/HALO_HANDOVER_4.5.5.md). The signed Android source is on release/halo-family. Compare both heads before editing. The hosted dashboard remains on main.
 
 See the [Halo 4.5.0 consolidation and upgrade checklist](docs/HALO_4.5.0.md). For earlier evidence see the [previous handover and device checklist — 30 December 2026](docs/HALO_HANDOVER_2026-12-30.md) for Web 4.1.1, Family 4.4.4 and both completed reviews. See the [29 December architecture and Family history](docs/HALO_HANDOVER_2026-12-29.md) and [28 December notes](docs/HALO_HANDOVER_2026-12-28.md) for the tested Halo Shows APK, [PR #19](https://github.com/mg10a/home-tv-launcher/pull/19), device results and next-chat prompt. See the [2 December architecture update](docs/HALO_HANDOVER_2026-12-02.md) for the single dashboard.
 
