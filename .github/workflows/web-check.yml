@@ -1,0 +1,35 @@
+name: Verify published Web v4.1.1 files
+on:
+  push:
+    branches: ['review/web-4.1.1-live-check']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare public static files with release
+        run: |
+          python - <<'PY'
+          import urllib.request, pathlib, time, re
+          base = 'https://mg10a.github.io/home-tv-launcher/'
+          html = pathlib.Path('index.html').read_text()
+          paths = {'': 'index.html', '?v=4.4.4':'index.html'}
+          for file in 'ha-auth.js ha-connection.js family-tasks.js room-controls.js coffee-controls.js tv-remote.css home-screens.css'.split():
+              paths[re.search(re.escape(file)+r'\?v=[\w.-]+',html)[0]]=file
+          for i in range(6):
+              for url,file in list(paths.items()):
+                  try:
+                      with urllib.request.urlopen(base+url,timeout=10) as r:
+                          if r.read()==pathlib.Path(file).read_bytes():
+                              print('Matching',url or 'root',flush=True)
+                              del paths[url]
+                  except OSError as e: print(type(e).__name__)
+              if not paths: break
+              if i<5: time.sleep(25)
+          assert not paths, list(paths)
+          PY
