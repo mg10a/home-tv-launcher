@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e6a37f59d2d842690aeb9c314946025c922412a4
+          ref: d5585e7b9b62b4f9830fb15f5112dbd5d08aeef7
           persist-credentials: false
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
       - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/launcher-version.test.cjs tests/viewport-fit.test.cjs
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e6a37f59d2d842690aeb9c314946025c922412a4
+          ref: d5585e7b9b62b4f9830fb15f5112dbd5d08aeef7
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
