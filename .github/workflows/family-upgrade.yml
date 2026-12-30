@@ -1,4 +1,4 @@
-name: Validate signed Halo 4.6.0 to 4.6.0 on Android 15
+name: Validate signed Halo 4.5.5 to 4.6.0 on Android 15
 on:
   push:
     branches: ['review/halo-460-signed-upgrade']
@@ -184,3 +184,38 @@ jobs:
           print('Automatic artwork checked on offline shares')
           PYTHON
           echo 'Signed upgrade, rotation and four share formats passed'
+
+      - name: Check published Home and native TV in the clean emulator
+        run: |
+          set -eu
+          adb shell svc wifi enable
+          adb shell svc data enable
+          python - <<'PYTHON'
+          import re, subprocess as sp, time, xml.etree.ElementTree as ET
+          pkg='uk.homecinema.launcher.stable.family'
+          def adb(*args):
+              return sp.check_output(['adb','shell',*args],timeout=25)
+          def wait_for(labels, click=None):
+              for _ in range(10):
+                  time.sleep(2)
+                  adb('uiautomator','dump','/sdcard/view.xml')
+                  root=ET.fromstring(adb('cat','/sdcard/view.xml'))
+                  nodes=[n for n in root.iter('node') if n.get('package')==pkg]
+                  def match(n,label):
+                      return label in [n.get('text',''),n.get('content-desc','')]
+                  if not all(any(match(n,l) for n in nodes) for l in labels):continue
+                  if click:
+                      n=next(n for n in nodes if match(n,click))
+                      a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+                      adb('input','tap',str((a+c)//2),str((b+d)//2))
+                  print('Verified',labels,flush=True)
+                  return
+              raise AssertionError('Expected UI did not appear: '+str(labels))
+          for turn in range(2):
+              adb('am','force-stop',pkg)
+              adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
+              wait_for(['Appearance','TV','Halo v4.6.0 · Web v4.2.0'],'TV')
+              wait_for(['Manage','+ Show','Recent','All shows'])
+              adb('input','keyevent','KEYCODE_BACK')
+              wait_for(['Appearance','Edit pins'])
+          PYTHON
