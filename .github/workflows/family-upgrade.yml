@@ -90,6 +90,7 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm size 720x1560
           adb shell wm density 320
+          sleep 12
           adb shell svc wifi enable
           adb shell svc data enable
           python - <<'PYTHON'
@@ -110,7 +111,7 @@ jobs:
                   print(root.get('rotation'),[n.get('package') for n in list(root)][:2],list(root)[0].get('bounds') if len(root) else '-',flush=True)
                   if not nodes and any(n.get('package')=='android' for n in list(root)):
                       print('Android dialog',[(n.get('resource-id'),n.get('text','')[:50]) for n in root.iter('node') if n.get('package')=='android'],flush=True)
-                      done=next((n for n in root.iter('node') if n.get('package')=='android' and (n.get('text','').lower()=='got it' or n.get('resource-id')=='android:id/ok')),None)
+                      done=next((n for n in root.iter('node') if n.get('package')=='android' and (n.get('text','').lower()=='got it' or n.get('resource-id')=='android:id/ok' or (n.get('resource-id')=='android:id/aerr_close' and any('Pixel Launcher' in d.get('text','') for d in root.iter('node')) ))),None)
                       if done is not None:
                           a,b,c,d=map(int,re.findall(r'\d+',done.get('bounds')))
                           adb('input','tap',str((a+c)//2),str((b+d)//2))
