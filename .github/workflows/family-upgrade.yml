@@ -1,0 +1,118 @@
+name: Offline signed Family to Halo upgrade
+on:
+  push:
+    branches: ['review/halo-450-validation']
+    paths: ['.github/workflows/family-upgrade.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch signed baseline from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52691468350
+          name: Halo-Family-4.4.4-signed
+      - name: Fetch signed preview from the trusted signing run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52703132781
+          name: Halo-4.5.0-signed
+      - name: Verify the two packages before installing
+        run: |
+          set -eu
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          echo '38afea25a7bfc424e6cf16c8fd37024f615410b81214a9f75fa03a8d5863f036  Halo-Family-4.4.4.apk' | sha256sum -c -
+          echo '1f7fa4a77e32c97ce17c11fa7fd66d829dc85267909eee2a2607b1aa8e16a7ff  Halo-4.5.0.apk' | sha256sum -c -
+          for v in 444 450; do
+            if [ "$v" = 444 ]; then file="Halo-Family-4.4.4.apk"; version=4.4.4; else file="Halo-4.5.0.apk"; version=4.5.0; fi
+            sha256sum "$file"
+            "$tools/apksigner" verify --verbose --print-certs "$file" > verify
+            grep -Fx 'Number of signers: 1' verify
+            grep -Fx 'Signer #1 certificate SHA-256 digest: dbf5df24546d400e2612755cc07925e83eaa2e73421e125fcac2468508003e9b' verify
+            grep -E 'Verified using v2 scheme.*true' verify
+            grep -E 'Verified using v3 scheme.*true' verify
+            "$tools/aapt" dump badging "$file" > badge
+            grep -F "package: name='uk.homecinema.launcher.stable.family' versionCode='$v' versionName='$version'" badge
+            "$tools/aapt" dump permissions "$file" > "permissions$v"
+          done
+          diff -u permissions444 permissions450
+      - name: Boot a disposable Android 15 emulator
+        run: |
+          set -eu
+          if ! test -w /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          image="system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$image" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb version
+          adb start-server
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n halotest -k "$image" --device pixel_6 --force --path "$ANDROID_AVD_HOME/halotest.avd"
+          if ! test -s "$ANDROID_AVD_HOME/halotest.ini"; then
+            test -s "$ANDROID_AVD_HOME/halotest.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/halotest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/halotest.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx halotest
+          "$ANDROID_HOME/emulator/emulator" -avd halotest -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none > emulator.log 2>&1 &
+          pid=$!
+          for attempt in {1..40}; do
+            kill -0 "$pid" || { tail -35 emulator.log; exit 1; }
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 emulator.log; exit 1; }
+          sleep 4
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Replace in place and exercise native Share without a provider
+        run: |
+          set -eu
+          package=uk.homecinema.launcher.stable.family
+          share() {
+            adb shell am start -W -n "$package/uk.homecinema.launcher.PrimeShareActivity" -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://www.netflix.com/title/12345678
+            sleep 2
+            adb shell uiautomator dump /sdcard/fixture.xml
+            adb exec-out cat /sdcard/fixture.xml > screen.xml
+            grep -qi 'Add show' screen.xml
+            grep -q '12345678' screen.xml
+          }
+          adb install Halo-Family-4.4.4.apk
+          share
+          adb shell input keyevent KEYCODE_BACK
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > before
+          adb install -r Halo-4.5.0.apk
+          adb shell dumpsys package "$package" | grep -E 'firstInstallTime=|appId=' > after
+          grep -q firstInstallTime before
+          diff -u before after
+          adb shell dumpsys package "$package" | grep versionCode=450
+          share
+          adb shell settings put system user_rotation 1
+          sleep 2
+          adb shell uiautomator dump /sdcard/rotated.xml
+          adb exec-out cat /sdcard/rotated.xml > rotated.xml
+          grep -qi 'Add show' rotated.xml
+          python - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          a,b=[ET.parse(f).getroot().get('rotation') for f in ['screen.xml','rotated.xml']]
+          print('Android display rotations',a,b)
+          assert a!=b
+          PYTHON
+          adb shell input keyevent KEYCODE_DPAD_DOWN
+          adb shell input keyevent KEYCODE_BACK
+          echo 'Signed upgrade, package continuity and native Share passed'
