@@ -273,11 +273,12 @@ public final class FamilyActivity extends Activity {
     TextView service=label(card,show.service+(manage?"":" · This device")+suffix,13,ICE);
     MainActivity.Programme[] target={show};
     if(!item.optBoolean("exactLink") && Series.candidate(show)) {
+      target[0]=null;
       service.setText(show.service+" · Checking series…"+suffix);
       Series.resolve(this,show,false,artworkFetcher,url->{
         MainActivity.Programme parent=Series.validate(show,url);
+        target[0]=parent==null?show:parent;
         if(parent!=null) {
-          target[0]=parent;
           if(!item.optBoolean("customTitle")) heading.setText(Series.seriesName(show.title));
         }
         service.setText(show.service+(parent==null?" · Original link":" · Series")+suffix);
@@ -295,15 +296,21 @@ public final class FamilyActivity extends Activity {
     }
     label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
     if(!manage && lib.active()!=null) label(card,reminder(show.service),14,Color.WHITE);
+    java.util.function.Consumer<MainActivity.Programme> open=destination->{
+      if(MainActivity.tryProgramme(this,destination) || (destination!=show && MainActivity.tryProgramme(this,show)))
+        lib.remember(this,show.url);
+      else {
+        note("Search for "+show.title+" in "+show.service+".");
+        MainActivity.launchService(this,show.service);
+      }
+    };
     card.setOnClickListener(v->{
       if(manage) options(index);
-      else {
-        if(MainActivity.tryProgramme(this,target[0]) || (target[0]!=show && MainActivity.tryProgramme(this,show))) lib.remember(this,show.url);
-        else {
-          note("Search for "+show.title+" in "+show.service+".");
-          MainActivity.launchService(this,show.service);
-        }
-      }
+      else if(target[0]!=null) open.accept(target[0]);
+      else new AlertDialog.Builder(this).setTitle("Checking for the series")
+          .setMessage("Try the tile again shortly or open the original link now.")
+          .setNegativeButton("Cancel",null)
+          .setPositiveButton("Open original",(dialog,which)->open.accept(show)).show();
     });
     card.setOnLongClickListener(v->{ options(index); return true; });
   }

@@ -119,6 +119,7 @@ final class Series {
   private static final LruCache<String,byte[]> pages=new LruCache<String,byte[]>(2*1024*1024) {
     protected int sizeOf(String key,byte[] bytes) { return Math.max(1024,bytes.length); }
   };
+  private static final LruCache<String,Long> freshUntil=new LruCache<>(128);
   private static final Object[] locks={new Object(),new Object(),new Object(),new Object()};
   static byte[] page(URI uri,int provider,ProviderArtwork.Fetch fetch) throws IOException {
     if(!ProviderArtwork.allowed(uri,provider,false)) throw new IOException("Unknown host");
@@ -126,13 +127,20 @@ final class Series {
     String key=uri.toString();
     synchronized(locks[key.hashCode()&3]) {
       byte[] bytes=pages.get(key);
-      if(bytes==null) { bytes=fetch.get(uri,provider,false); pages.put(key,bytes); }
+      Long expires=freshUntil.get(key);
+      if(bytes==null || expires==null || expires<=SystemClock.elapsedRealtime()) {
+        bytes=fetch.get(uri,provider,false);
+        pages.put(key,bytes);
+        freshUntil.put(key,SystemClock.elapsedRealtime()+300000L);
+      }
       return bytes;
     }
   }
   static final ProviderArtwork.Fetch NETWORK=ProviderArtwork::fetch;
   private static final ThreadPoolExecutor pool=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
-  static { pool.allowCoreThreadTimeOut(true); }
+  // A new paste must not queue behind a whole shelf of slow episode pages.
+  private static final ThreadPoolExecutor names=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,new ArrayBlockingQueue<>(4));
+  static { pool.allowCoreThreadTimeOut(true); names.allowCoreThreadTimeOut(true); }
   private static final Handler ui=new Handler(Looper.getMainLooper());
   private static final LruCache<String,Long> failures=new LruCache<>(128);
   static void resolve(Context context,MainActivity.Programme p,boolean forName,ProviderArtwork.Fetch fetch,Consumer<String> done) {
@@ -141,14 +149,15 @@ final class Series {
     Context app=context.getApplicationContext();
     String key=(forName?"name:":"series:")+p.url+(forName?"":"\n"+p.title);
     try {
-      pool.execute(()->{
+      (forName?names:pool).execute(()->{
         String answer="";
         try {
           SharedPreferences cache=app.getSharedPreferences("seriesLinks",0);
           String id=UUID.nameUUIDFromBytes(key.getBytes(UTF_8)).toString();
           String cached=forName?"":cache.getString(id,"");
           Long retry=failures.get(key);
-          if(!forName && validate(p,cached)!=null) answer=validate(p,cached).url;
+          MainActivity.Programme saved=validate(p,cached);
+          if(saved!=null) answer=saved.url;
           else if(retry==null || retry<=SystemClock.elapsedRealtime()) {
             failures.remove(key);
             int provider=Arrays.asList(ShowLinks.SERVICES).indexOf(p.service);
