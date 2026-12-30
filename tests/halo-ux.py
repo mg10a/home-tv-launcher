@@ -178,6 +178,7 @@ def split_layout(browser):
         p.locator('#haloAppearance').get_by_text(text,exact=True).click()
     p.locator('#haloWelcome').get_by_text('Appearance').click()
     click('Golden Hour')
+    assert p.locator('body').get_attribute('data-palette')=='2'
     click('Cancel')
     assert p.locator('body').get_attribute('data-palette')=='0'
     p.locator('#haloWelcome').get_by_text('Appearance').click()
