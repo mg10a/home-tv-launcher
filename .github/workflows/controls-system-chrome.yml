@@ -1,0 +1,37 @@
+name: Check production controls using the runner browser
+on:
+  push:
+    branches: ['review/halo-460-signed-upgrade']
+    paths: ['.github/workflows/controls-system-chrome.yml']
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts happy-dom@21.0.4 playwright@1.62.1
+      - name: Run existing control and layout suites using preinstalled Chrome
+        run: |
+          export HALO_CHROMIUM=$(which google-chrome)
+          cat > system-chrome.cjs <<'NODE'
+          const {chromium}=require('playwright');
+          const launch=chromium.launch.bind(chromium);
+          module.exports={chromium:{launch:opts=>launch({...opts,executablePath:process.env.HALO_CHROMIUM})}};
+          NODE
+          export PLAYWRIGHT_MODULE="$PWD/system-chrome.cjs"
+          node tests/kia-refresh.test.mjs
+          node tests/location-map.test.mjs
+          node tests/kia-controls.test.mjs
+          node tests/coffee-controls.test.mjs
+          node tests/coffee-confirmation.test.mjs
+          node tests/coffee-layout.test.cjs
+          node --test tests/pet-timeline.test.cjs
+          node tests/viewport-fit.test.cjs
+          node tests/room-controls.test.mjs
