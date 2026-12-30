@@ -1,0 +1,21 @@
+name: Review original launcher icons
+on:
+  push:
+    branches: ['review/halo-462-verified']
+    paths: ['.github/workflows/family-upgrade.yml']
+permissions:
+  contents: read
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir icons
+          for site in netflix.com nowtv.com bbc.co.uk primevideo.com disneyplus.com youtube.com itv.com tv.apple.com justwatch.com spotify.com sonos.com yotoplay.com; do
+            curl -fsSL --retry 1 --max-time 10 "https://www.google.com/s2/favicons?domain=$site&sz=128" -o "icons/$site.png" || echo "Unavailable $site"
+          done
+          file icons/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-icons
+          path: icons
