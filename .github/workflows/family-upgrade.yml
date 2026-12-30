@@ -111,10 +111,13 @@ jobs:
           diff -u before after
           adb shell dumpsys package "$package" | grep versionCode=454
           share
-          adb shell settings put system user_rotation 1
-          sleep 2
-          adb shell uiautomator dump /sdcard/rotated.xml
-          adb exec-out cat /sdcard/rotated.xml > rotated.xml
+          adb shell wm user-rotation lock 1
+          for attempt in 1 2 3 4; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/rotated.xml
+            adb exec-out cat /sdcard/rotated.xml > rotated.xml
+            if grep -q 'rotation="1"' rotated.xml; then break; fi
+          done
           grep -qi 'Add show' rotated.xml
           python - <<'PYTHON'
           import xml.etree.ElementTree as ET
@@ -124,7 +127,7 @@ jobs:
           PYTHON
           adb shell input keyevent KEYCODE_DPAD_DOWN
           adb shell input keyevent KEYCODE_BACK
-          adb shell settings put system user_rotation 0
+          adb shell wm user-rotation lock 0
           sleep 2
           adb shell "am start -W -n $package/uk.homecinema.launcher.PrimeShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'The Traitors, Series 4: Episode 1: www.bbc.co.uk/iplayer/episode/m002nzps via @bbciplayer'"
           sleep 2
