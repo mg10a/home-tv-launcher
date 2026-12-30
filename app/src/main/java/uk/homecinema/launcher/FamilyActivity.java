@@ -35,29 +35,71 @@ public final class FamilyActivity extends Activity {
   }
 
   FamilyLibrary lib;
+  TvPage tvPage;
+  boolean recentChanged;
+  String lastTapped;
+  private float downX,downY;
+  private boolean pageSwipe;
+
+  private boolean insideShelf(View v,float x,float y) {
+    if(!v.isShown())return false;
+    android.graphics.Rect bounds=new android.graphics.Rect();
+    if(!v.getGlobalVisibleRect(bounds)||!bounds.contains((int)x,(int)y))return false;
+    if(v instanceof HorizontalScrollView)return true;
+    if(v instanceof ViewGroup){
+      ViewGroup g=(ViewGroup)v;
+      for(int i=0;i<g.getChildCount();i++)if(insideShelf(g.getChildAt(i),x,y))return true;
+    }
+    return false;
+  }
+  @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if(tvPage!=null && !manage) {
+      if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+        downX=e.getRawX();downY=e.getRawY();
+        pageSwipe=!insideShelf(getWindow().getDecorView(),downX,downY);
+      } else if(e.getPointerCount()>1 || e.getActionMasked()==MotionEvent.ACTION_CANCEL)pageSwipe=false;
+      else if(pageSwipe && e.getActionMasked()==MotionEvent.ACTION_UP) {
+        float dx=e.getRawX()-downX;
+        if(Math.abs(dx)>dp(65)&&Math.abs(dx)>1.5*Math.abs(e.getRawY()-downY)&&e.getEventTime()-e.getDownTime()<1200){
+          MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+          super.dispatchTouchEvent(cancel);cancel.recycle();
+          tvPage.go(dx>0?"launcher":"home");return true;
+        }
+      }
+    }
+    return super.dispatchTouchEvent(e);
+  }
   LinearLayout body;
   boolean manage;
   String focusedShow;
   View restoredCard;
   @Override public void onBackPressed() {
     if(manage) { manage=false; render(); }
+    else if(tvPage!=null)tvPage.go("launcher");
     else super.onBackPressed();
   }
   int filter;
   final String[] sections={"All","Mine","Family","Kids","Recent"};
   @Override public void onConfigurationChanged(android.content.res.Configuration config) {
     super.onConfigurationChanged(config);
+    if(tvPage!=null)tvPage=new TvPage(this);
     if(artwork==null) render();
   }
   String art;
   Button artwork;
+  CheckBox automatic;
+  ProviderArtwork.Fetch artworkFetcher=Series.NETWORK;
   private static final int[] PROVIDER_ORDER={0,1,3,2};
   static final int PICK=1, EXPORT=2, IMPORT=3;
   static final int INK=0xff0c192d, BLUE=0xff243b59, ICE=0xffa6dfff;
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
-    getWindow().setStatusBarColor(INK);
+    if(getIntent().hasExtra(TvPage.CONFIG)){
+      tvPage=new TvPage(this);
+      if(getIntent().getBooleanExtra("recent",false))filter=4;
+    }
+    getWindow().setStatusBarColor(tvPage==null?INK:tvPage.bg);
     getWindow().setNavigationBarColor(INK);
     lib=FamilyLibrary.read(this);
     render();
@@ -69,7 +111,8 @@ public final class FamilyActivity extends Activity {
   @Override protected void onResume() {
     super.onResume();
     // A share can add a show while the original library is behind a provider.
-    if(artwork==null && (lib.changed(this) || (filter==4 && !manage))) {
+    if(artwork==null && (lib.changed(this) || recentChanged || (filter==4 && !manage))) {
+      recentChanged=false;
       lib=FamilyLibrary.read(this);
       render();
     }
@@ -95,10 +138,11 @@ public final class FamilyActivity extends Activity {
   GradientDrawable shape(int color,boolean focus) {
     GradientDrawable d=new GradientDrawable();
     d.setCornerRadius(dp(13)); d.setColor(color);
-    d.setStroke(dp(focus?3:1),focus?ICE:0xff415c7d);
+    d.setStroke(dp(focus?3:1),focus?0xff69a9f7:0xff415c7d);
     return d;
   }
   void style(View v,int color) {
+    if(tvPage!=null && (color==BLUE || color==0xff172c46))color=tvPage.panel;
     StateListDrawable bg=new StateListDrawable();
     bg.addState(new int[]{android.R.attr.state_pressed},shape(0xff336790,true));
     bg.addState(new int[]{android.R.attr.state_focused},shape(0xff244d78,true));
@@ -137,7 +181,8 @@ public final class FamilyActivity extends Activity {
       LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
       tab.setMinWidth(dp(82)); params.width=ViewGroup.LayoutParams.WRAP_CONTENT; params.weight=0; tab.setLayoutParams(params);
       if(i==filter) {
-        style(tab,0xff166b78);
+        style(tab,tvPage==null?0xff166b78:tvPage.accent);
+        if(tvPage!=null)tab.setTextColor(Color.BLACK);
         tab.setSelected(true);
         tab.post(()->{ if(tab.isAttachedToWindow()) {
           scroll.scrollTo(Math.max(0,tab.getLeft()-dp(84)),0);
@@ -150,8 +195,14 @@ public final class FamilyActivity extends Activity {
   void render() {
     View old=getCurrentFocus();
     focusedShow=old!=null && old.getTag() instanceof String ? (String)old.getTag() : null;
+    if(lastTapped!=null){focusedShow=lastTapped;lastTapped=null;}
     restoredCard=null;
     body=layout(true); body.setBackgroundColor(INK);
+    if(tvPage!=null && !manage) {
+      if(filter==1 && lib.active()==null)filter=0;
+      body.setBackgroundColor(tvPage.bg);
+      tvPage.render();return;
+    }
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
     ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(INK); setContentView(s);
     // The title, viewer picker and shelf must use the same validated snapshot.
@@ -213,7 +264,7 @@ public final class FamilyActivity extends Activity {
         action(row,service+(hint.isEmpty()?"":"\n"+hint),()->MainActivity.launchService(this,service));
       }
     }
-    action(body,"Halo dashboard",this::finish);
+    action(body,"Halo dashboard",()->{if(tvPage!=null)tvPage.go("launcher");else finish();});
     View target=restoredCard;
     if(target!=null) target.post(()->{
       if(target.isAttachedToWindow() && !target.isInTouchMode()) target.requestFocus();
@@ -250,8 +301,38 @@ public final class FamilyActivity extends Activity {
       cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
-    label(card,show.title,17,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-    label(card,show.service+(manage?"":" · This device")+(FamilyLibrary.kids(item)?"  ·  Kids":""),13,ICE);
+    if(FamilyLibrary.automaticArtwork(item,builtIn)) {
+      // The image overlays the old fallback without moving the card or focus.
+      View fallback=card.getChildAt(0);
+      int height=fallback.getLayoutParams().height;
+      card.removeViewAt(0);
+      FrameLayout stack=new FrameLayout(this);
+      stack.addView(fallback,-1,-1);
+      ImageView image=new ImageView(this);
+      image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      image.setBackground(shape(INK,false)); image.setClipToOutline(true);
+      image.setVisibility(View.GONE);
+      stack.addView(image,-1,-1);
+      card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:dp(94)));
+      ArtworkCache.load(this,show.url,image,artworkFetcher);
+    }
+    TextView heading=label(card,show.title,17,Color.WHITE);
+    heading.setTypeface(Typeface.DEFAULT_BOLD);
+    String suffix=FamilyLibrary.kids(item)?"  ·  Kids":"";
+    TextView service=label(card,show.service+(manage?"":" · This device")+suffix,13,ICE);
+    MainActivity.Programme[] target={show};
+    if(!item.optBoolean("exactLink") && Series.candidate(show)) {
+      target[0]=null;
+      service.setText(show.service+" · Checking series…"+suffix);
+      Series.resolve(this,show,false,artworkFetcher,url->{
+        MainActivity.Programme parent=Series.validate(show,url);
+        target[0]=parent==null?show:parent;
+        if(parent!=null) {
+          if(!item.optBoolean("customTitle")) heading.setText(Series.seriesName(show.title));
+        }
+        service.setText(show.service+(parent==null?" · Original link":" · Series")+suffix);
+      });
+    }
     JSONArray owners=item.optJSONArray("owners");
     String info=owners.length()==0?"★ Family":"Personal";
     if(manage && owners.length()>0) {
@@ -264,15 +345,21 @@ public final class FamilyActivity extends Activity {
     }
     label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
     if(!manage && lib.active()!=null) label(card,reminder(show.service),14,Color.WHITE);
+    java.util.function.Consumer<MainActivity.Programme> open=destination->{
+      if(MainActivity.tryProgramme(this,destination) || (destination!=show && MainActivity.tryProgramme(this,show)))
+        {lib.remember(this,show.url);if(tvPage!=null){lastTapped=show.url;recentChanged=true;}}
+      else {
+        note("Search for "+show.title+" in "+show.service+".");
+        MainActivity.launchService(this,show.service);
+      }
+    };
     card.setOnClickListener(v->{
       if(manage) options(index);
-      else {
-        if(MainActivity.tryProgramme(this,show)) lib.remember(this,show.url);
-        else {
-          note("Search for "+show.title+" in "+show.service+".");
-          MainActivity.launchService(this,show.service);
-        }
-      }
+      else if(target[0]!=null) open.accept(target[0]);
+      else new AlertDialog.Builder(this).setTitle("Checking for the series")
+          .setMessage("Try the tile again shortly or open the original link now.")
+          .setNegativeButton("Cancel",null)
+          .setPositiveButton("Open original",(dialog,which)->open.accept(show)).show();
     });
     card.setOnLongClickListener(v->{ options(index); return true; });
   }
@@ -372,15 +459,86 @@ public final class FamilyActivity extends Activity {
     String openedVersion=lib.previous;
     JSONObject item=index<0?new JSONObject():lib.shows.optJSONObject(index);
     LinearLayout form=form();
-    EditText title=field(form,"Programme name",item.optString("title"),100);
-    EditText link=field(form,"Netflix, BBC iPlayer, Disney+ or Prime Video link",
-      item.optString("url",share),8192);
-    link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
     MainActivity.Programme source=ShowLinks.parse(share,"");
+    String suggested=ShowLinks.suggestedTitle(share,source);
+    String subject=getIntent().getStringExtra("shareSubject");
+    if(source!=null && suggested.isEmpty() && subject!=null)
+      suggested=ShowLinks.suggestedTitle(subject+" "+source.url,source);
+    EditText title=field(form,"Programme name",item.optString("title",suggested),100);
+    EditText link=field(form,"Paste a link or share message · Netflix, BBC iPlayer, Disney+ or Prime Video",
+      item.optString("url",source==null?share:source.url),8192);
+    link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+    TextView hint=label(form,"",14,ICE);
+    hint.setVisibility(View.GONE);
+    hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    CheckBox exact=new CheckBox(this);
+    exact.setText("Open the original link instead of finding the series");
+    exact.setTextColor(Color.WHITE);
+    exact.setChecked(item.optBoolean("exactLink"));
+    exact.setMinHeight(dp(48));
+    form.addView(exact);
+    class Suggestion {
+      int revision;
+      String generated=index<0?title.getText().toString():"";
+      void update(MainActivity.Programme parsed,String suggestion) {
+        int request=++revision;
+        hint.setVisibility(View.GONE);
+        String current=title.getText().toString();
+        if(!current.isEmpty() && !current.equals(generated)) return;
+        generated=suggestion;
+        title.setText(suggestion);
+        if(parsed==null || !suggestion.isEmpty()) return;
+        hint.setText("Looking up programme name…");
+        hint.setVisibility(View.VISIBLE);
+        Series.resolve(FamilyActivity.this,parsed,true,artworkFetcher,name->{
+          if(revision!=request || isDestroyed() || isFinishing()) return;
+          hint.setVisibility(View.GONE);
+          if(!title.getText().toString().isEmpty()) return;
+          if(name.isEmpty()) {
+            hint.setText("No name found. Enter the programme name above.");
+            hint.setVisibility(View.VISIBLE);
+          } else {
+            generated=name;
+            title.setText(name);
+            title.setError(null);
+          }
+        });
+      }
+    }
+    Suggestion names=new Suggestion();
+    if(index<0 && source!=null) names.update(source,suggested);
+    link.addTextChangedListener(new android.text.TextWatcher() {
+      boolean replaced,normalising;
+      public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+      public void onTextChanged(CharSequence s,int start,int before,int count) {
+        replaced=start==0 && count>1 && count==s.length();
+      }
+      public void afterTextChanged(android.text.Editable value) {
+        if(normalising) return;
+        names.revision++;
+        hint.setVisibility(View.GONE);
+        if(!replaced) return;
+        String message=value.toString();
+        MainActivity.Programme parsed=ShowLinks.parse(message,"");
+        if(parsed==null) return;
+        if(!message.equals(parsed.url)) {
+          normalising=true;
+          value.replace(0,value.length(),parsed.url);
+          normalising=false;
+        }
+        names.update(parsed,ShowLinks.suggestedTitle(message,parsed));
+      }
+    });
     if(source!=null) label(form,"From "+source.service,14,ICE);
     art=item.optString("art",null);
+    automatic=new CheckBox(this);
+    automatic.setText("Find artwork from the programme link after saving");
+    automatic.setTextColor(Color.WHITE); automatic.setMinHeight(dp(48));
+    automatic.setChecked(index<0 || FamilyLibrary.automaticArtwork(item,FamilyLibrary.builtIn(item.optString("url"))));
+    automatic.setEnabled(art==null);
+    form.addView(automatic);
     artwork=action(form,art==null?"Choose artwork":"Change artwork",()->document(PICK));
-    action(form,"Restore default cover",()->{ art=null; artwork.setText("Choose artwork"); });
+    action(form,"Restore default cover",()->{ art=null; automatic.setEnabled(true); automatic.setChecked(false); artwork.setText("Choose artwork"); });
     CheckBox kids=new CheckBox(this); kids.setText("Kids · include in the children’s section");
     kids.setChecked(FamilyLibrary.kids(item)); form.addView(kids);
     label(form,"Leave everyone unticked for a shared family favourite.",14,ICE);
@@ -395,7 +553,7 @@ public final class FamilyActivity extends Activity {
     }
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(index<0?"Add show":"Edit show")
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
-      .setOnDismissListener(d->{ artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
+      .setOnDismissListener(d->{ names.revision++; artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
       if(lib.changed(this) || !Objects.equals(openedVersion,lib.previous)) {
         note("The library changed. Reopen this editor before saving.");
@@ -405,17 +563,22 @@ public final class FamilyActivity extends Activity {
       if(n.isEmpty()) { title.setError("Enter the programme name"); return; }
       MainActivity.Programme show=ShowLinks.parse(link.getText().toString(),n);
       if(show==null) {
-        link.setError("Use a full programme link. For Prime, use Share with a gti from the app.");
+        link.setError("Paste the full share message or a programme link. For Prime, use Share from the app.");
         link.requestFocus(); return;
       }
       JSONArray owners=new JSONArray();
       boxes.forEach((id,box)->{ if(box.isChecked()) owners.put(id); });
       JSONObject draft=index<0?new JSONObject():lib.shows.optJSONObject(index);
+      put(draft,"exactLink",exact.isChecked());
+      if(index<0 || !n.equals(item.optString("title"))) put(draft,"customTitle",!n.equals(names.generated));
       put(draft,"kids",kids.isChecked());
       put(draft,"title",n); put(draft,"url",show.url); put(draft,"owners",owners); put(draft,"art",art);
+      boolean fetch=art==null && automatic.isChecked();
+      put(draft,"autoCover",fetch);
       if(index<0) lib.shows.put(draft);
-      if(save()) note("Saved to "+show.service+" favourites in Halo");
-      else return;
+      if(!save()) return;
+      if(fetch) ArtworkCache.load(this,show.url,null,artworkFetcher);
+      note("Saved to "+show.service+" favourites in Halo");
       dialog.dismiss();
     });
   }
@@ -433,6 +596,7 @@ public final class FamilyActivity extends Activity {
     if(result!=RESULT_OK || data==null || data.getData()==null) return;
     Uri uri=data.getData();
     if(!"content".equals(uri.getScheme())) return;
+    Button editor=artwork;
     String snapshot=lib.root.toString();
     new Thread(()->{
       try {
@@ -451,7 +615,7 @@ public final class FamilyActivity extends Activity {
           ByteArrayOutputStream out=new ByteArrayOutputStream();
           if(bitmap==null || !bitmap.compress(Bitmap.CompressFormat.JPEG,82,out)) throw new IOException();
           String image=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-          runOnUiThread(()->{ if(artwork!=null) { art=image; artwork.setText("Artwork ready · change"); } });
+          runOnUiThread(()->{ if(editor!=null && editor==artwork) { art=image; automatic.setChecked(false); automatic.setEnabled(false); artwork.setText("Artwork ready · change"); } });
         } else if(request==IMPORT) {
           ByteArrayOutputStream out=new ByteArrayOutputStream();
           try(InputStream in=getContentResolver().openInputStream(uri)) {

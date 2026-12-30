@@ -67,6 +67,8 @@ public final class MainActivity extends Activity {
           })()
           """,null);
         refreshFamily();
+        boolean shared=(getResources().getConfiguration().uiMode & 15)==4;
+        view.evaluateJavascript("window.haloNativeReady?.("+shared+")",null);
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
@@ -89,12 +91,18 @@ public final class MainActivity extends Activity {
     // Versioned CSS/JS can still use the normal resource cache.
     web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
     if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
-      startActivityForResult(new Intent(this,FamilyActivity.class), FAMILY_REQUEST);
+      startTv(getSharedPreferences("family",0).getString("tvPage",null),false);
   }
 
   @Override protected void onResume() {
     super.onResume();
     refreshFamily();
+  }
+
+  private void startTv(String options,boolean recent) {
+    Intent intent=new Intent(this,FamilyActivity.class);
+    if(options!=null)intent.putExtra(TvPage.CONFIG,options).putExtra("recent",recent);
+    startActivityForResult(intent,FAMILY_REQUEST);
   }
 
   private static final int FAMILY_REQUEST=440;
@@ -103,8 +111,12 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
-    if(request==FAMILY_REQUEST && result==RESULT_OK && data!=null && data.getBooleanExtra("netflixTv",false))
-      pendingTv=true;
+    if(request!=FAMILY_REQUEST || result!=RESULT_OK || data==null)return;
+    if(data.getBooleanExtra("netflixTv",false))pendingTv=true;
+    else if(web!=null && web.getUrl()!=null && isLauncher(android.net.Uri.parse(web.getUrl()))) {
+      String dest=data.getStringExtra("destination"), app=data.getStringExtra("webApp");
+      web.evaluateJavascript("window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+")",null);
+    }
   }
 
   private void refreshFamily() {
@@ -132,7 +144,7 @@ public final class MainActivity extends Activity {
     }
     web.evaluateJavascript(tvMenu,null);
     if(pendingTv) web.evaluateJavascript("""
-        (()=>{const b=document.getElementById('halo-tv'); if(!b)return false; b.click();return true})()
+        (()=>{const b=document.getElementById('halo-tv'); if(!b)return false; window.haloRemoteReturn?.(); b.click();return true})()
         """,ok->{if("true".equals(ok)) pendingTv=false;});
   }
 
@@ -219,6 +231,22 @@ public final class MainActivity extends Activity {
       } catch(PackageManager.NameNotFoundException|SecurityException e) { return ""; }
     }
 
+    // Read a bounded presentation configuration only from the trusted top-level page.
+    @JavascriptInterface public void tvPage(boolean launch,boolean recent) {
+      runOnUiThread(()->{
+        if(!trustedPage())return;
+        web.evaluateJavascript("window.haloTvOptions?.() || null",options->{
+          if(!trustedPage() || options==null || options.length()>2048)return;
+          String value=options.startsWith("{")?options:null;
+          getSharedPreferences("family",0).edit().putString("tvPage",value).apply();
+          if(launch)startTv(value,recent);
+        });
+      });
+    }
+    private boolean trustedPage() {
+      return !isFinishing() && !isDestroyed() && web!=null && web.getUrl()!=null
+        && isLauncher(android.net.Uri.parse(web.getUrl())) && FamilyActivity.enabled(MainActivity.this);
+    }
     @JavascriptInterface public void chooseViewer() {
       runOnUiThread(()->{
         if(FamilyActivity.enabled(MainActivity.this) && web.getUrl()!=null &&
@@ -404,7 +432,7 @@ public final class MainActivity extends Activity {
               else tv.close();
               return true;
             }
-            if (!window.HaloTVRemoteModalOpen?.()) return false;
+            if (!window.HaloTVRemoteModalOpen?.()) return !!window.haloBack?.();
             const back = new KeyboardEvent('keydown', {
               key:'BrowserBack', bubbles:true, cancelable:true
             });

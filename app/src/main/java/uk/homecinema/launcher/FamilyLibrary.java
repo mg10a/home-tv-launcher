@@ -99,6 +99,11 @@ final class FamilyLibrary {
     return -1;
   }
 
+  // Before 4.5.3 only a manual image or a bundled cover distinguished a finished tile.
+  static boolean automaticArtwork(JSONObject item,int builtIn) {
+    return !item.has("art") && item.optBoolean("autoCover",builtIn<0);
+  }
+
   static boolean kids(JSONObject item) {
     return item.optBoolean("kids",builtIn(item.optString("url"))==2);
   }
