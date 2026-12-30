@@ -1,4 +1,4 @@
-name: Review original launcher icons
+name: Check layout measurements
 on:
   push:
     branches: ['review/halo-462-verified']
@@ -6,16 +6,49 @@ on:
 permissions:
   contents: read
 jobs:
-  icons:
+  footer:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          mkdir icons
-          for site in netflix.com nowtv.com bbc.co.uk primevideo.com disneyplus.com youtube.com itv.com tv.apple.com justwatch.com spotify.com sonos.com yotoplay.com; do
-            curl -fsSL --retry 1 --max-time 10 "https://www.google.com/s2/favicons?domain=$site&sz=128" -o "icons/$site.png" || echo "Unavailable $site"
-          done
-          file icons/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: launcher-icons
-          path: icons
+          ref: 24bc03f5971b62902be5d3f1c30558f3696ac0c8
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: HALO_CHROMIUM=$(which google-chrome) node --test tests/launcher-version.test.cjs tests/viewport-fit.test.cjs
+  measurements:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 24bc03f5971b62902be5d3f1c30558f3696ac0c8
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=next(Path('app/src/test').rglob('TvPageTest.java'))
+          s=p.read_text()
+          i=s.index('      assertEquals(12,logos(root));')
+          p.write_text(s[:i]+'''
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+                root.draw(new android.graphics.Canvas(image));
+                try(var out=new java.io.FileOutputStream("tv"+width+".png")){
+                  image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+                }catch(Exception e){throw new AssertionError(e);}
+          '''+s[i:])
+          PY
+          gradle -Pandroid.useAndroidX=true :app:testReleaseUnitTest --tests '*TvPageTest' --no-daemon
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout
+          path: |
+            app/tv*.png
+            app/build/test-results/testReleaseUnitTest/*.xml
+          retention-days: 1
