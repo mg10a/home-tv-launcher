@@ -157,7 +157,7 @@ def split_layout(browser):
     assert p.locator('[data-choice=shopping]').is_disabled()
     p.locator('#haloAppearance').get_by_text('Save',exact=True).click()
     assert p.locator('#haloCards button').count()==3
-    for w,h in [(360,800),(800,1280),(1280,800),(960,540),(1920,1080),(800,400)]:
+    for w,h in [(360,800),(393,852),(695,324),(732,360),(780,354),(800,1280),(1280,800),(960,540),(540,960),(1920,1080),(1080,1920),(800,400)]:
         p.set_viewport_size(dict(width=w,height=h))
         p.evaluate("navigateHome('launcher')")
         boxes=p.evaluate("""()=>['#photoStage','#haloCards','main.shell>.footer','#homeScreenNav'].map(sel=>{
@@ -170,6 +170,28 @@ def split_layout(browser):
         assert boxes[2][1]+boxes[2][3]<=h+1
         if w<h: assert boxes[2][1]+boxes[2][3]<=boxes[3][1]+1
         assert p.locator('#photoStage').is_visible()
+        assert boxes[0][3]>=110 and boxes[1][1]+boxes[1][3]<=boxes[2][1]+1
+        p.locator('#haloWelcome').get_by_text('Appearance').click()
+        for tab in ['Appearance','Pins','Favourites']:
+            p.locator('#haloAppearance>.hhRow').get_by_text(tab,exact=True).click()
+            def check_dialog():
+                return p.evaluate("""()=>{
+                  const d=document.querySelector('#haloAppearance');
+                  const pane=d.querySelector('.hhPane'),footer=d.querySelector('.hhFoot');
+                  const r=d.getBoundingClientRect(),f=footer.getBoundingClientRect();
+                  const c=pane.getBoundingClientRect();
+                  const grid=pane.querySelector('.hhGrid').getBoundingClientRect();
+                  const last=pane.querySelector('.hhLayout')||pane.querySelector('.hhGrid button:last-child');
+                  last.scrollIntoView({block:'nearest'});
+                  const b=last.getBoundingClientRect();
+                  return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1
+                    && pane.scrollWidth<=pane.clientWidth+1 && c.bottom<=f.top+1 && c.height>=40
+                    && b.bottom<=f.top+1 && b.top>=c.top-1 && f.bottom<=r.bottom+1
+                    && (d.dataset.page!=='look'||grid.height<=c.height);
+                }""")
+            assert check_dialog(),(w,h,tab)
+        p.keyboard.press('Escape')
+        assert not p.locator('#haloAppearance').is_visible()
         p.evaluate("navigateHome('tv')")
         assert p.locator('#apps').is_visible() and not p.locator('#photoStage').is_visible()
         p.evaluate("navigateHome('launcher')")

@@ -52,14 +52,19 @@ body.haloSplit[data-home-screen] main.shell:not(.hidden){
 .haloSplit[data-home-screen=tv] #apps{grid-template-columns:repeat(auto-fit,minmax(min(150px,43%),1fr))!important;grid-auto-rows:minmax(76px,15vh)!important}
 .haloSplit[data-home-screen=tv] #haloBrowserNote{display:block!important;color:#ccd8eb}
 .haloSplit:has(#halo-shows) #haloBrowserNote{display:none!important}
-#haloAppearance{padding:18px;width:min(520px,94vw);max-height:90dvh;overflow:auto;background:var(--hh-base);color:white;
+#haloAppearance{padding:14px;width:min(560px,94vw);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;background:var(--hh-base);color:white;
  border:1px solid #ffffff44;border-radius:18px;box-sizing:border-box}
+#haloAppearance[open]{display:flex;flex-direction:column;gap:10px}
+#haloAppearance>.hhRow,#haloAppearance h2{flex:none}
+#haloAppearance .hhPane{overflow:auto;min-height:0;overscroll-behavior:contain;padding:5px;scroll-padding:5px}
+#haloAppearance .hhPane p{margin:0 0 10px}
+#haloAppearance .hhPane p:last-child{margin:9px 0 0}
 #haloAppearance::backdrop{background:#020817cc}
-#haloAppearance h2{margin:0 0 15px}
+#haloAppearance h2{margin:0;font-size:21px}
 #haloAppearance p{color:#d4dfef;font-size:15px;line-height:1.4}
 #haloAppearance :is(.hhRow,.hhGrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #haloAppearance .hhRow{grid-template-columns:1.3fr .7fr 1.15fr}
-#haloAppearance .hhFoot{grid-template-columns:1fr 1fr;position:sticky;bottom:0;background:var(--hh-base);padding:9px 0 0;margin-top:12px}
+#haloAppearance .hhFoot{grid-template-columns:1fr 1fr;background:var(--hh-base);padding:0}
 #haloAppearance button{min-height:46px;padding:6px;font-size:clamp(12px,3vw,16px);overflow-wrap:anywhere}
 #haloAppearance button[aria-pressed=true]{border:2px solid var(--hh-accent)}
 #haloAppearance button[style][aria-pressed=true]:before{content:'✓ '}
@@ -72,10 +77,10 @@ body.haloSplit :is(#homeScreenNav,main.shell,#haloAppearance) button:focus-visib
  body.haloSplit #homeScreenNav{inset:auto 0 0;padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom,0px))}
  body.haloSplit{--home-nav-height:calc(58px + env(safe-area-inset-bottom,0px) + env(safe-area-inset-top,0px))}
 }
-@media(orientation:landscape) and (min-width:700px){
+@media(orientation:landscape) and (min-width:540px){
  .haloSplit[data-home-screen=launcher] main.shell>.launcher-split{
- grid-template-columns:minmax(0,1.68fr) minmax(295px,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
- min-height:245px;gap:clamp(12px,2vw,40px)}
+ grid-template-columns:minmax(0,1.68fr) minmax(min(46%,295px),1fr)!important;grid-template-rows:minmax(0,1fr)!important;
+ min-height:210px;gap:clamp(12px,2vw,40px)}
  .haloSplit #haloSummary{justify-content:center}
  #haloCards button{min-height:clamp(54px,12vh,155px)}
 }
@@ -83,4 +88,42 @@ body.haloSplit :is(#homeScreenNav,main.shell,#haloAppearance) button:focus-visib
  body.haloSplit{--home-nav-height:48px}
  #haloCards button{padding-block:5px;min-height:46px}
  #haloWelcome button,.haloSplit .launcher-photos .launcher-link,#haloSummary>div:first-child button{min-height:34px}
+}
+
+/* Short landscape windows get a fixed tab row and action row, with only
+   the choices scrolling. Never float Save over a focusable option. */
+@media(max-height:560px){
+ #haloAppearance[open]{width:min(740px,96vw);padding:9px 12px;gap:5px;max-height:calc(100dvh - 12px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+ #haloAppearance h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #haloAppearance button{min-height:40px;padding:4px;font-size:14px}
+ #haloAppearance p{font-size:13px;line-height:1.2}
+ #haloAppearance .hhLayout{margin-top:7px}
+ #haloAppearance[data-page=look] .hhPane p{display:none}
+ #haloAppearance :is(.hhGrid,.hhRow){gap:5px}
+}
+@media(min-width:540px) and (max-height:560px){
+ #haloAppearance .hhGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #haloAppearance[data-page=apps] .hhGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:500px){
+ body.haloSplit[data-home-screen=launcher] main.shell:not(.hidden){gap:4px!important;padding-block:4px!important}
+ .haloSplit[data-home-screen=launcher] #haloSummary,#haloCards{gap:4px}
+ #haloSummary strong{font-size:15px}
+ #haloCards small{font-size:12px}
+ #haloCards button{padding:4px 21px 4px 10px;min-height:43px;gap:1px}
+ #haloCards button:after{right:7px}
+ .haloSplit .launcher-split>.launcher-photos{gap:3px}
+ .haloSplit .launcher-photos>.section-head{gap:4px}
+ .haloSplit .launcher-photos .launcher-link{padding:4px 7px}
+ #haloWelcome button,#haloSummary>div:first-child button{padding:4px 10px}
+ .haloSplit #photoStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(orientation:landscape) and (min-width:540px) and (max-height:380px){
+ .haloSplit[data-home-screen=launcher] main.shell>.launcher-split{min-height:181px}
+}
+@media(orientation:portrait) and (max-width:480px){
+ #haloWelcome{flex-wrap:wrap}
+ #haloWelcome button{padding:6px 7px}
+ #haloWelcome strong{font-size:clamp(14px,4vw,18px)}
+ .haloSplit[data-home-screen=launcher] main.shell>.launcher-split{min-height:423px}
 }

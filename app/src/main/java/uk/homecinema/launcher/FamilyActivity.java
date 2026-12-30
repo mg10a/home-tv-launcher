@@ -192,9 +192,10 @@ public final class FamilyActivity extends Activity {
       Button tab=action(tabs,sections[i],()->{ filter=choice; render(); });
       LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)tab.getLayoutParams();
       tab.setMinWidth(dp(82)); params.width=ViewGroup.LayoutParams.WRAP_CONTENT; params.weight=0; tab.setLayoutParams(params);
+      if(tvPage!=null && !manage) {tvPage.fitButton(tab);tab.setMinWidth(dp(tvPage.compact?64:72));}
       if(i==filter) {
         style(tab,tvPage==null?0xff166b78:tvPage.accent);
-        if(tvPage!=null)tab.setTextColor(Color.BLACK);
+        if(tvPage!=null){tab.setTextColor(Color.BLACK);tvPage.fitButton(tab);}
         tab.setSelected(true);
         tab.post(()->{ if(tab.isAttachedToWindow()) {
           scroll.scrollTo(Math.max(0,tab.getLeft()-dp(84)),0);
@@ -295,6 +296,9 @@ public final class FamilyActivity extends Activity {
     MainActivity.Programme show=ShowLinks.parse(item.optString("url"),item.optString("title"));
     LinearLayout card=layout(true);
     style(card,0xff172c46); add(row,card);
+    boolean shortPane=tvPage!=null && !manage && tvPage.compact;
+    int coverHeight=shortPane?dp(70):dp(105);
+    if(shortPane)card.setPadding(dp(6),dp(5),dp(6),dp(5));
     card.setTag(show.url);
     if(show.url.equals(focusedShow) && restoredCard==null) restoredCard=card;
     int builtIn=FamilyLibrary.builtIn(show.url);
@@ -306,11 +310,11 @@ public final class FamilyActivity extends Activity {
       } else image.setImageBitmap(Covers.get(this,builtIn));
       image.setClipToOutline(true); image.setBackground(shape(INK,false));
       image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-      card.addView(image,-1,dp(105));
+      card.addView(image,-1,coverHeight);
     } else {
       int[] colors={0xff92223f,0xff086596,0xff314caa,0xff922862};
       TextView cover=label(card,show.title.substring(0,show.title.offsetByCodePoints(0,1)),34,Color.WHITE);
-      cover.setGravity(Gravity.CENTER); cover.setHeight(dp(94));
+      cover.setGravity(Gravity.CENTER); cover.setHeight(shortPane?coverHeight:dp(94));
       cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
         new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
     }
@@ -326,13 +330,24 @@ public final class FamilyActivity extends Activity {
       image.setBackground(shape(INK,false)); image.setClipToOutline(true);
       image.setVisibility(View.GONE);
       stack.addView(image,-1,-1);
-      card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:dp(94)));
+      card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:(shortPane?coverHeight:dp(94))));
       ArtworkCache.load(this,show.url,image,artworkFetcher);
     }
     TextView heading=label(card,show.title,17,Color.WHITE);
     heading.setTypeface(Typeface.DEFAULT_BOLD);
     String suffix=FamilyLibrary.kids(item)?"  ·  Kids":"";
     TextView service=label(card,show.service+(manage?"":" · This device")+suffix,13,ICE);
+    if(tvPage!=null && !manage){
+      heading.setPadding(dp(4),dp(4),dp(4),0);
+      service.setPadding(dp(4),dp(1),dp(4),dp(3));
+      heading.setMaxLines(shortPane?1:2);
+      heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      if(shortPane){
+        heading.setTextSize(14);
+        service.setTextSize(12);
+        service.setText(show.service+suffix);
+      }
+    }
     MainActivity.Programme[] target={show};
     if(!item.optBoolean("exactLink") && Series.candidate(show)) {
       target[0]=null;
@@ -357,7 +372,10 @@ public final class FamilyActivity extends Activity {
       info=names.toString();
     }
     if(tvPage==null || manage)label(card,(item.optBoolean("hidden")?"Hidden · ":"")+info,13,ICE);
-    if(!manage && lib.active()!=null) label(card,reminder(show.service),14,Color.WHITE);
+    if(!manage && lib.active()!=null) {
+      TextView hint=label(card,reminder(show.service),shortPane?12:14,Color.WHITE);
+      if(shortPane)hint.setPadding(dp(4),0,dp(4),dp(1));
+    }
     java.util.function.Consumer<MainActivity.Programme> open=destination->{
       if(MainActivity.tryProgramme(this,destination) || (destination!=show && MainActivity.tryProgramme(this,show)))
         {lib.remember(this,show.url);if(tvPage!=null){lastTapped=show.url;targetShelf=shelfNames.get(card);recentChanged=true;}}

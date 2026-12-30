@@ -11,7 +11,7 @@ import org.json.*;
 /** Native TV destination. Only appearance choices and app identifiers cross the boundary. */
 final class TvPage {
   private final FamilyActivity a;
-  private final boolean wide, television;
+  final boolean wide, television, phone, compact;
   private final int width;
   private final JSONObject prefs;
   private static final String[] APPS={"Netflix","NOW","BBC iPlayer","Prime Video","Disney+","YouTube","ITVX","Apple TV","JustWatch","Spotify","Sonos","Yoto"};
@@ -30,7 +30,11 @@ final class TvPage {
     var c=a.getResources().getConfiguration();
     width=c.screenWidthDp;
     television=(c.uiMode & 15)==4;
-    wide=width>=760 && width>c.screenHeightDp;
+    // Width alone identifies a rotated handset as a tablet. Keep the device
+    // label stable, and independently adapt to short windows and split view.
+    phone=!television && (c.smallestScreenWidthDp>0?c.smallestScreenWidthDp:Math.min(width,c.screenHeightDp))<600;
+    wide=width>=540 && width>c.screenHeightDp;
+    compact=wide && c.screenHeightDp<500;
     JSONObject settings;
     try { settings=new JSONObject(a.getIntent().getStringExtra(CONFIG)); }
     catch(Exception ignored) { settings=new JSONObject(); }
@@ -46,17 +50,27 @@ final class TvPage {
   }
   Button button(LinearLayout parent,String name,Runnable tap) {
     Button b=a.action(parent,name,tap);
-    b.setTextSize(width<500?13:16);
+    b.setTextSize(compact||width<500?13:16);
     b.setMinimumWidth(0); b.setMinWidth(0);
     b.setPadding(a.dp(3),0,a.dp(3),0);
+    fitButton(b);
     return b;
+  }
+  void fitButton(Button b) {
+    if(!compact)return;
+    b.setTextSize(13);
+    b.setMinHeight(a.dp(40)); b.setMinimumHeight(a.dp(40));
+    b.setPadding(a.dp(3),a.dp(2),a.dp(3),a.dp(2));
+    var lp=(LinearLayout.LayoutParams)b.getLayoutParams();
+    lp.setMargins(a.dp(2),a.dp(2),a.dp(2),a.dp(2));
+    b.setLayoutParams(lp);
   }
   void rail(LinearLayout root) {
     LinearLayout nav=a.layout(false);
     root.addView(nav);
     button(nav,"Home",()->go("launcher"));
     Button tv=button(nav,"TV",()->{a.filter=0; a.render();});
-    a.style(tv,accent); tv.setTextColor(Color.BLACK); tv.setSelected(true);
+    a.style(tv,accent); fitButton(tv); tv.setTextColor(Color.BLACK); tv.setSelected(true);
     button(nav,"Smart Home",()->go("home"));
     button(nav,width<600?"Organiser":"Family Organiser",()->go("family"));
   }
@@ -68,7 +82,8 @@ final class TvPage {
     } else FamilyActivity.guide(a,name,()->MainActivity.launchService(a,name));
   }
   void shortcuts(LinearLayout host) {
-    a.label(host,television?"On this Chromecast":width<600?"On this phone":"On this tablet",15,accent);
+    TextView title=a.label(host,television?"On this Chromecast":phone?"On this phone":"On this tablet",compact?13:15,accent);
+    if(compact)title.setPadding(a.dp(5),a.dp(3),0,a.dp(3));
     LinearLayout row=wide?host:a.layout(false);
     if(!wide)host.addView(row);
     Set<String> favourites=new LinkedHashSet<>();
@@ -78,48 +93,70 @@ final class TvPage {
       if(Arrays.asList(APPS).contains(name))favourites.add(name);
     }
     for(String name:APPS)if(favourites.size()<4)favourites.add(name);
+    int position=0;
     for(String name:favourites) {
-      String shortName=!wide && width<600?name.replace("BBC ","").replace("Prime Video","Prime").replace("Apple TV","Apple"):name;
+      if(compact && position++%2==0){row=a.layout(false);host.addView(row);}
+      String shortName=(compact||(!wide && width<600))?name.replace("BBC ","").replace("Prime Video","Prime").replace("Apple TV","Apple"):name;
       button(row,shortName,()->openApp(name)).setContentDescription("Open "+name+" on this device");
     }
-    if(!wide){row=a.layout(false);host.addView(row);}
+    if(!wide||compact){row=a.layout(false);host.addView(row);}
     button(row,"More apps",()->new AlertDialog.Builder(a).setTitle("Open on this device")
       .setItems(APPS,(dialog,i)->openApp(APPS[i])).setNegativeButton("Cancel",null).show());
-    button(row,"App settings",()->go("apps"));
+    button(row,compact?"Settings":"App settings",()->go("apps")).setContentDescription("App settings");
+    if(compact)row=host;
     Button remote=button(row,wide?"Living room remote\nNetflix TV":"Netflix TV\nLiving room",a::openTv);
-    a.style(remote,0xff503329); remote.setTextColor(0xffffd08a);
+    a.style(remote,0xff503329); fitButton(remote); remote.setTextColor(0xffffd08a);
     remote.setContentDescription("Remote control · Living room Chromecast · Netflix TV");
+  }
+  static int columnsFor(int available,int target) {
+    return Math.max(1,Math.min(5,available/target));
   }
   void shelf(String title,List<Integer> items) {
     if(items.isEmpty())return;
-    a.label(a.body,title,20,Color.WHITE);
-    HorizontalScrollView strip=new HorizontalScrollView(a);
+    TextView heading=a.label(a.body,title,compact?16:20,Color.WHITE);
+    if(compact)heading.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
+    LinearLayout row=a.layout(false);
+    // Size integral columns from the actual pane after bars, cutouts, rail and
+    // padding. Measuring again also handles inset changes without rotation.
+    HorizontalScrollView strip=new HorizontalScrollView(a) {
+      @Override protected void onMeasure(int w,int h) {
+        int area=MeasureSpec.getSize(w)-getPaddingLeft()-getPaddingRight();
+        if(area>0) {
+          int columns=columnsFor(area,a.dp(compact?146:television?205:170));
+          for(int i=0;i<row.getChildCount();i++){
+            View child=row.getChildAt(i);
+            var lp=(LinearLayout.LayoutParams)child.getLayoutParams();
+            int size=Math.max(1,area/columns-lp.leftMargin-lp.rightMargin);
+            if(lp.width!=size){lp.width=size;child.forceLayout();row.forceLayout();}
+          }
+        }
+        super.onMeasure(w,h);
+      }
+    };
     strip.setClipToPadding(false);
     strip.setContentDescription(title);
-    LinearLayout row=a.layout(false);
     strip.addView(row); a.body.addView(strip);
-    int available=width-(wide?236:0)-32;
-    int size=Math.max(151,available/Math.max(2,Math.min(5,available/180))-9);
+
     for(int id:items) {
       a.tile(row,a.lib.shows.optJSONObject(id),id);
       View card=row.getChildAt(row.getChildCount()-1);
       a.shelfNames.put(card,title);
       if(title.equals(a.targetShelf) && card.getTag().equals(a.focusedShow))a.restoredCard=card;
       LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)card.getLayoutParams();
-      lp.weight=0; lp.width=a.dp(size); card.setLayoutParams(lp);
+      lp.weight=0; lp.width=a.dp(160); card.setLayoutParams(lp);
     }
   }
   void render() {
     LinearLayout root=a.layout(true),center=a.layout(false);
     root.setBackgroundColor(bg);
-    int pad=a.dp(television?18:6);
+    int pad=a.dp(compact?3:television?18:6);
     root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
     root.addView(center,new LinearLayout.LayoutParams(-1,0,1));
     if(wide){
       LinearLayout side=a.layout(true);
       shortcuts(side);
-      center.addView(a.scroll(side),new LinearLayout.LayoutParams(a.dp(214),-1));
+      center.addView(a.scroll(side),new LinearLayout.LayoutParams(a.dp(compact?172:214),-1));
     }
     ScrollView vertical=a.scroll(a.body);
     center.addView(vertical,new LinearLayout.LayoutParams(0,-1,1));
@@ -127,7 +164,8 @@ final class TvPage {
     a.setContentView(root);
     a.body.setPadding(a.dp(4),0,a.dp(4),a.dp(12));
     LinearLayout top=a.layout(false); a.body.addView(top);
-    button(top,FamilyActivity.viewer(a),()->a.people(false));
+    Button viewer=button(top,FamilyActivity.viewer(a),()->a.people(false));
+    viewer.setSingleLine();viewer.setEllipsize(android.text.TextUtils.TruncateAt.END);
     button(top,"+ Show",()->a.edit(-1,""));
     button(top,"Manage",()->{a.manage=true;a.render();});
     if(!wide && width<600)shortcuts(a.body);

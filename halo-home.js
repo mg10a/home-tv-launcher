@@ -62,24 +62,26 @@ function edit(page){
    const tab=button(label,()=>{page=id;draw();dialog.querySelector('[aria-pressed=true]')?.focus()});
    tab.setAttribute('aria-pressed',String(page===id));actions.append(tab);
   }
-  dialog.replaceChildren(title,actions);
+  const pane=make('div');pane.className='hhPane';
+  dialog.dataset.page=page;
+  dialog.replaceChildren(title,actions,pane);
   const grid=make('div');grid.className='hhGrid';
   if(page==='look'){
-   dialog.append(make('p','Choose a colour scheme for this device.'));
+   pane.append(make('p','Choose a colour scheme for this device.'));
    themes.forEach(([name,base,panel,accent],i)=>{
     const b=button(name,()=>{draft.theme=i;palette(i);[...grid.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))});
     b.style.setProperty('--sample',accent);b.style.background=panel;b.style.color=accent;
     b.setAttribute('aria-pressed',String(i===draft.theme));grid.append(b);
    });
-   dialog.append(grid);
+   pane.append(grid);
    const layout=button('',()=>{draft.classic=!draft.classic;refresh()});
    const refresh=()=>{layout.textContent=draft.classic?'Layout · Classic launcher':'Layout · Home and TV'};
    refresh();layout.className='hhLayout';
-   dialog.append(layout,make('p','Switch layouts without losing albums, pins, favourites or Shows.'));
+   pane.append(layout,make('p','Switch layouts without losing albums, pins, favourites or Shows.'));
   }else{
    const isPin=page==='pins',max=isPin?2:4,selected=isPin?draft.pins:draft.favourites;
    const note=make('p');
-   dialog.append(note,grid);
+   pane.append(note,grid);
    const update=()=>{
     note.textContent=isPin?selected.length+' pinned · '+(3-selected.length)+' automatic. Alerts come first.':
       selected.length+' of 4 selected. Remove a favourite to replace it.';
@@ -106,6 +108,7 @@ function edit(page){
    settings=options(draft);close();apply(true);
  });
  draw();dialog.showModal();
+ dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
 }
 dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme)});
 function apply(reset){

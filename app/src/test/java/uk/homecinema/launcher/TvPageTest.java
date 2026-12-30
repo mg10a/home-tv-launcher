@@ -39,4 +39,50 @@ public class TvPageTest {
       assertEquals(4,a.filter);
     }
   }
+
+  private void checkWindow(boolean phone,boolean wide,boolean compact,int width,int height) {
+    Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
+    intent.putExtra(TvPage.CONFIG,"{}");
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+      FamilyActivity a=controller.get();
+      assertEquals(phone,a.tvPage.phone);
+      assertEquals(wide,a.tvPage.wide);
+      assertEquals(compact,a.tvPage.compact);
+      android.view.View root=((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+      int exact=android.view.View.MeasureSpec.EXACTLY;
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(a.dp(width),exact),
+        android.view.View.MeasureSpec.makeMeasureSpec(a.dp(height),exact));
+      root.layout(0,0,a.dp(width),a.dp(height));
+      android.widget.HorizontalScrollView strip=null;
+      for(int i=0;i<a.body.getChildCount();i++){
+        android.view.View v=a.body.getChildAt(i);
+        if("All shows".contentEquals(String.valueOf(v.getContentDescription())))strip=(android.widget.HorizontalScrollView)v;
+      }
+      assertNotNull(strip);
+      android.view.ViewGroup row=(android.view.ViewGroup)strip.getChildAt(0);
+      int slots=TvPage.columnsFor(strip.getWidth(),a.dp(compact?146:a.tvPage.television?205:170));
+      assertTrue(slots>=2);
+      assertTrue(row.getChildAt(0).getWidth()>a.dp(120));
+      for(int i=0;i<Math.min(slots,row.getChildCount());i++)
+        assertTrue(row.getChildAt(i).getRight()<=strip.getWidth());
+      if(compact){
+        android.widget.ScrollView rail=(android.widget.ScrollView)((android.view.ViewGroup)
+          ((android.view.ViewGroup)root).getChildAt(1)).getChildAt(0);
+        assertTrue(rail.getChildAt(0).getHeight()<=rail.getHeight());
+        assertTrue("First shelf must fit above system bars",strip.getBottom()<=rail.getHeight());
+      }
+    }
+  }
+  @Test @Config(qualifiers="sw360dp-w780dp-h360dp-land-mdpi")
+  public void phoneWithCutoutAndButtons(){checkWindow(true,true,true,695,324);}
+  @Test @Config(qualifiers="sw360dp-w360dp-h780dp-port-mdpi")
+  public void phonePortrait(){checkWindow(true,false,false,360,740);}
+  @Test @Config(qualifiers="sw800dp-w1280dp-h800dp-land-mdpi")
+  public void tabletLandscape(){checkWindow(false,true,false,1200,752);}
+  @Test @Config(qualifiers="sw800dp-w800dp-h1280dp-port-mdpi")
+  public void tabletPortrait(){checkWindow(false,false,false,800,1232);}
+  @Test @Config(qualifiers="sw540dp-w960dp-h540dp-land-television-mdpi")
+  public void tvLandscape(){checkWindow(false,true,false,960,540);}
+  @Test @Config(qualifiers="sw540dp-w540dp-h960dp-port-television-mdpi")
+  public void tvPortraitFallback(){checkWindow(false,false,false,540,960);}
 }
