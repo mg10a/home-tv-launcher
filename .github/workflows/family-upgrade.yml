@@ -135,10 +135,12 @@ jobs:
           grep -q 'From BBC iPlayer' bbc.xml
           verify_share() {
             adb shell input keyevent KEYCODE_BACK
+            sleep 2
             adb shell "am start -W -n $package/uk.homecinema.launcher.PrimeShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1' --es android.intent.extra.SUBJECT '$2'"
             sleep 2
             adb shell uiautomator dump /sdcard/share.xml
             adb exec-out cat /sdcard/share.xml > share.xml
+            python -c "import xml.etree.ElementTree as ET; print([e.get('text') for e in ET.parse('share.xml').iter('node') if e.get('class')=='android.widget.EditText'])"
             grep -Fq "text=\"$3\"" share.xml
             grep -Fq "$4" share.xml
             echo "Verified $3"
