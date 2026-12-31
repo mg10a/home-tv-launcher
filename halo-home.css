@@ -152,3 +152,9 @@ body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-ac
  body.haloSplit #homeScreenNav{padding-block:3px max(3px,env(safe-area-inset-bottom,0px))}
  body.haloSplit #haloCards button{min-height:46px;padding-block:5px}
 }
+
+#haloAppearance .hhIssue{flex:none;margin:0;color:#ffdfab}
+#haloAppearance .hhIssue:empty,#haloSaved:empty{display:none}
+#haloSaved{position:fixed;z-index:10000;bottom:calc(68px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);pointer-events:none;background:#163747;color:#fff;border:1px solid #66d5be;border-radius:14px;padding:8px 14px;white-space:nowrap}
+#haloAppearance button:active:enabled{box-shadow:inset 0 0 0 2px currentColor}
+#haloAppearance .hhFoot button:last-child:enabled{background:var(--hh-accent);color:var(--hh-base)}

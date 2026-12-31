@@ -52,7 +52,24 @@ function palette(i){
  body.dataset.palette=String(i);
 }
 function permitted(k){return !(shared&&['recent','range'].includes(k))&&(k!=='recent'||native)}
+const confirmation=make('span');
+confirmation.id='haloSaved';
+confirmation.setAttribute('role','status');
+body.append(confirmation);
+let confirmationTimer;
 function edit(page){
+ clearTimeout(confirmationTimer);
+ confirmation.textContent='';
+ const trigger=document.activeElement;
+ const issue=make('p');
+ issue.className='hhIssue';
+ issue.setAttribute('role','alert');
+ function updateSave(){
+  const missing=4-draft.favourites.length;
+  save.disabled=missing>0&&page==='apps';
+  save.textContent=missing?'Choose '+missing+' more favourite'+(missing===1?'':'s'):'Save';
+ }
+
  let draft=options(settings);
  const close=()=>{palette(settings.theme);dialog.close()};
  function draw(){
@@ -80,17 +97,17 @@ function edit(page){
    pane.append(layout,make('p','Switch layouts without losing albums, pins, favourites or Shows.'));
   }else{
    const isPin=page==='pins',max=isPin?2:4,selected=isPin?draft.pins:draft.favourites;
-   const note=make('p');
+   const note=make('p');note.setAttribute('role','status');
    pane.append(note,grid);
    const update=()=>{
     note.textContent=isPin?selected.length+' pinned · '+(3-selected.length)+' automatic. Alerts come first.':
-      selected.length+' of 4 selected. Remove a favourite to replace it.';
+      selected.length+' of 4 selected. '+(selected.length===4?'Remove a favourite to replace it.':'Choose apps in your preferred order.');
     for(const b of grid.children){
      const n=selected.indexOf(b.dataset.choice);
      b.setAttribute('aria-pressed',String(n>=0));b.disabled=n<0&&selected.length>=max;
      b.textContent=(n>=0?(isPin?'✓ ':String(n+1)+' · '):'')+(isPin?pins[b.dataset.choice]:b.dataset.choice);
     }
-    save.disabled=!isPin&&selected.length!==4;
+    updateSave();
    };
    for(const id of isPin?Object.keys(pins).filter(permitted):apps){
     const b=button('',()=>{const n=selected.indexOf(id);if(n>=0)selected.splice(n,1);else if(selected.length<max)selected.push(id);update()});
@@ -100,12 +117,21 @@ function edit(page){
   }
   const foot=make('div');foot.className='hhRow hhFoot';
   foot.append(button('Cancel',close),save);
-  dialog.append(foot);
-  save.disabled=draft.favourites.length!==4;
+  dialog.append(issue,foot);
+  updateSave();
  }
  const save=button('Save',()=>{
-   try{localStorage.setItem(key,JSON.stringify(draft))}catch{dialog.prepend(make('p','Could not save on this device.'));return}
+   if(draft.favourites.length!==4){
+    page='apps';draw();
+    dialog.querySelector('[data-choice][aria-pressed=false]:enabled')?.focus();
+    return;
+   }
+   try{localStorage.setItem(key,JSON.stringify(draft))}catch{issue.textContent='Could not save on this device. Try again or cancel.';return}
    settings=options(draft);close();apply(true);
+   const target=settings.classic?classic:trigger?.getClientRects().length?trigger:top.lastElementChild;
+   target.focus({preventScroll:true});
+   confirmation.textContent='✓ Preferences saved';
+   confirmationTimer=setTimeout(()=>{confirmation.textContent=''},2200);
  });
  draw();dialog.showModal();
  dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});

@@ -16,6 +16,7 @@ function resetTasks(){
  session++; revision++;
  clearTimeout(feedbackTimer);
  const uncertain=busy;
+ if(dialog.open)setPending(dialog.querySelector('form'),false);
  loading=busy=false;
  items=[];last=0;error='';
  needsRefresh=true;
@@ -58,6 +59,12 @@ async function load(force=false){
   if(token===revision){loading=false;render()}
  }
 }
+function setPending(form,pending){
+ if(!form)return;
+ form.setAttribute('aria-busy',String(pending));
+ for(const field of form.elements)field.disabled=pending;
+ form.querySelector('button[type=submit]').textContent=pending?'Saving task…':'Save task';
+}
 async function save(fn){
  if(busy)return;
  if(!ready() || taskSocket!==haSocket){
@@ -75,7 +82,12 @@ async function save(fn){
  busy=true;
  const editing=dialog.open;
  feedback='Saving task…';
- if(editing)status.textContent=feedback;
+ const form=editing?dialog.querySelector('form'):null;
+ if(editing){
+  status.textContent=feedback;
+  setPending(form,true);
+  status.scrollIntoView({block:'nearest'});
+ }
  render();
  try{
   await fn();
@@ -94,7 +106,13 @@ async function save(fn){
    needsRefresh=true;
    last=0;
    await load();
-   if(owner===session && editing && dialog.open && needsRefresh)addRetry();
+   if(owner===session && editing && dialog.open && form.isConnected){
+    setPending(form,false);
+    if(needsRefresh)addRetry();
+    status.scrollIntoView({block:'nearest'});
+    if(document.activeElement===document.body || document.activeElement===dialog)
+      (status.querySelector('button')||form.querySelector('button[type=submit]')).focus({preventScroll:true});
+   }
    render();
   }
  }
@@ -112,7 +130,22 @@ function addRetry(){
  status.append(retry);
 }
 const dialog=el('dialog');dialog.className='family-task-dialog';const status=el('p');status.setAttribute('role','status');document.body.append(dialog);
-function edit(item){const m=item?meta(item):{created:today(),owners:[],repeat:0,status:'pending',notes:''};dialog.replaceChildren();const head=el('header');head.append(el('h2',item?'Edit task':'Add task'),button('Close',()=>dialog.close()));const form=el('form');const field=(label,type,value)=>{const wrap=el('label',label),input=el('input');input.type=type;input.value=value||'';wrap.append(input);form.append(wrap);return input};const title=field('Title','text',item?.summary);title.required=true;title.maxLength=200;const due=field('Deadline / show from','date',item?.due?.slice(0,10)||today());due.required=true;form.append(el('small','Created: '+m.created));const owners=el('fieldset');owners.append(el('legend','Assigned to'));for(const person of ['Martin','Gill','Cameron','Molly']){const label=el('label',person),check=el('input');check.type='checkbox';check.value=person;check.checked=m.owners.includes(person);label.prepend(check);owners.append(label)}form.append(owners);const repeatLabel=el('label','Repeat'),repeat=el('select');for(const [v,t] of [[0,'One-off'],[1,'Daily'],[7,'Weekly'],[14,'Fortnightly'],[28,'Every 4 weeks']]){const o=el('option',t);o.value=v;repeat.append(o)}repeat.value=m.repeat||0;repeatLabel.append(repeat);form.append(repeatLabel,el('small','Weekly and fortnightly tasks keep the weekday of their deadline.'));const stateLabel=el('label','Status'),state=el('select');for(const [v,t] of [['pending','Pending'],['in progress','In progress'],['completed','Completed'],['cancelled','Cancelled']]){if(!item&&['completed','cancelled'].includes(v))continue;const o=el('option',t);o.value=v;state.append(o)}state.value=item?.status==='completed'&&m.status!=='cancelled'?'completed':m.status;stateLabel.append(state);form.append(stateLabel);const notesLabel=el('label','Notes'),notes=el('textarea');notes.value=m.notes||'';notesLabel.append(notes);form.append(notesLabel);const submit=el('button','Save task');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity()||busy)return;submit.disabled=true;const data={...m,owners:[...owners.querySelectorAll('input:checked')].map(n=>n.value),repeat:Number(repeat.value),status:state.value,notes:notes.value};let date=due.value;if(data.status==='completed'&&data.repeat){data.lastCompleted=new Date().toISOString();data.status='pending';date=nextDate(date,data.repeat)}const payload={description:description(data),due_date:date};save(()=>item?service('update_item',{item:item.uid,rename:title.value.trim(),status:['completed','cancelled'].includes(data.status)?'completed':'needs_action',...payload}):service('add_item',{item:title.value.trim(),...payload})).finally(()=>submit.disabled=false)};status.textContent='';dialog.append(head,form,status);dialog.showModal();head.querySelector('button').focus()}
+function edit(item){const m=item?meta(item):{created:today(),owners:[],repeat:0,status:'pending',notes:''};dialog.replaceChildren();const head=el('header');head.append(el('h2',item?'Edit task':'Add task'),button('Close',()=>dialog.close()));const form=el('form');const field=(label,type,value)=>{const wrap=el('label',label),input=el('input');input.type=type;input.value=value||'';wrap.append(input);form.append(wrap);return input};const title=field('Title','text',item?.summary);title.required=true;title.maxLength=200;const due=field('Deadline / show from','date',item?.due?.slice(0,10)||today());due.required=true;form.append(el('small','Created: '+m.created));const owners=el('fieldset');owners.append(el('legend','Assigned to'));for(const person of ['Martin','Gill','Cameron','Molly']){const label=el('label',person),check=el('input');check.type='checkbox';check.value=person;check.checked=m.owners.includes(person);label.prepend(check);owners.append(label)}form.append(owners);const repeatLabel=el('label','Repeat'),repeat=el('select');for(const [v,t] of [[0,'One-off'],[1,'Daily'],[7,'Weekly'],[14,'Fortnightly'],[28,'Every 4 weeks']]){const o=el('option',t);o.value=v;repeat.append(o)}repeat.value=m.repeat||0;repeatLabel.append(repeat);form.append(repeatLabel,el('small','Weekly and fortnightly tasks keep the weekday of their deadline.'));const stateLabel=el('label','Status'),state=el('select');for(const [v,t] of [['pending','Pending'],['in progress','In progress'],['completed','Completed'],['cancelled','Cancelled']]){if(!item&&['completed','cancelled'].includes(v))continue;const o=el('option',t);o.value=v;state.append(o)}state.value=item?.status==='completed'&&m.status!=='cancelled'?'completed':m.status;stateLabel.append(state);form.append(stateLabel);const notesLabel=el('label','Notes'),notes=el('textarea');notes.value=m.notes||'';notesLabel.append(notes);form.append(notesLabel);const submit=el('button','Save task');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity()||busy)return;if(!title.value.trim()){
+ title.setCustomValidity('Enter a task title.');
+ title.reportValidity();
+ return;
+}
+const data={...m,owners:[...owners.querySelectorAll('input:checked')].map(n=>n.value),repeat:Number(repeat.value),status:state.value,notes:notes.value};let date=due.value;if(data.status==='completed'&&data.repeat){data.lastCompleted=new Date().toISOString();data.status='pending';date=nextDate(date,data.repeat)}const payload={description:description(data),due_date:date};save(()=>item?service('update_item',{item:item.uid,rename:title.value.trim(),status:['completed','cancelled'].includes(data.status)?'completed':'needs_action',...payload}):service('add_item',{item:title.value.trim(),...payload}))};
+ title.oninput=()=>title.setCustomValidity('');
+ title.autofocus=!item;
+ status.textContent='';
+ dialog.setAttribute('aria-labelledby','taskEditorHeading');
+ head.firstElementChild.id='taskEditorHeading';
+ dialog.append(head,form,status);
+ dialog.showModal();
+ if(item)head.querySelector('button').focus();
+ else title.focus();
+}
 async function complete(item){const m=meta(item);m.lastCompleted=new Date().toISOString();m.status=m.repeat?'pending':'completed';await save(()=>service('update_item',{item:item.uid,status:m.repeat?'needs_action':'completed',description:description(m),...(m.repeat?{due_date:nextDate(item.due?.slice(0,10),m.repeat)}:{})}))}
 const listDialog=el('dialog');listDialog.className='family-task-dialog family-task-list-dialog';listDialog.setAttribute('aria-label','Family tasks');const listHead=el('header'),listBody=el('section');listHead.append(el('h2','Family tasks'),button('Close',()=>listDialog.close()));listDialog.append(listHead,listBody);document.body.append(listDialog);
 function openList(){all=true;renderPanel(listBody,true);if(!listDialog.open)listDialog.showModal();listHead.querySelector('button').focus()}
@@ -128,6 +161,7 @@ function renderPanel(host,expanded=false){
  const active=document.activeElement;
  const buttons=[...host.querySelectorAll('button')];
  const index=buttons.indexOf(active);
+ const rowId=active?.closest('.family-task-row')?.dataset.taskId;
  const top=host.querySelector('.family-task-items')?.scrollTop || 0;
  renderList(host,expanded);
  const list=host.querySelector('.family-task-items');
@@ -146,13 +180,14 @@ function renderPanel(host,expanded=false){
    if(error || loading)list?.querySelector('p')?.remove();
  }
  if(index>=0){
-   const target=controls[index];
-   const same=target && !target.disabled && target.textContent===active.textContent &&
+   const target=rowId?controls.find(b=>b.closest('.family-task-row')?.dataset.taskId===rowId &&
+      b.classList.contains('family-task-open')===active.classList.contains('family-task-open')):controls[index];
+   const same=target && !target.disabled && (rowId || target.textContent===active.textContent) &&
      target.getAttribute('aria-label')===active.getAttribute('aria-label');
    (same?target:controls.find(b=>!b.disabled))?.focus({preventScroll:true});
  }
 }
-function renderList(host,expanded=false){host.replaceChildren();const tools=el('div');tools.className='family-task-tools';const add=button('+ Add',()=>edit()),toggle=button(expanded?(all?'Due now':'All tasks'):'Open list ↗',()=>{if(expanded){all=!all;render()}else openList()}),refresh=button('↻',()=>load(true));add.disabled=!ready()||busy;refresh.disabled=loading||busy;refresh.setAttribute('aria-label','Refresh tasks');tools.append(add,toggle,refresh);host.append(tools);if(expanded){const filters=el('div');filters.className='family-task-filters';for(const name of ['Everyone','Martin','Gill','Cameron','Molly']){const b=button(name,()=>{person=name;render()});b.setAttribute('aria-pressed',String(person===name));filters.append(b)}host.append(filters)}if(!ready()){host.append(el('p','Connect Home Assistant to load tasks.'));return}if(error)host.append(el('p',error));const shown=items.filter(i=>(!expanded||person==='Everyone'||meta(i).owners.includes(person))).filter(i=>(expanded&&all)||(i.status!=='completed'&&(!i.due||i.due.slice(0,10)<=today()))).sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.due||'').localeCompare(b.due||''));const list=el('div');list.className='family-task-items';for(const item of shown){const m=meta(item),due=item.due?.slice(0,10),row=el('div');row.className='family-task-row';const open=button(item.summary,()=>edit(item));open.className='family-task-open';const detail=el('small',(m.owners.join(' & ')||'Anyone')+' · '+(item.status==='completed'?m.status:due?(due<today()?'Overdue · ':'Due · ')+due:'No deadline')+(m.repeat?' · repeats':''));if(item.status!=='completed'&&due<today())detail.className='task-overdue';open.append(detail);row.append(open);if(item.status!=='completed'){const done=button('✓',()=>complete(item));done.setAttribute('aria-label','Complete '+item.summary);done.disabled=busy;row.append(done)}list.append(row)}if(!shown.length)list.append(el('p',loading?'Loading tasks…':expanded&&all?'No matching tasks.':'Nothing due today. Open the list for upcoming tasks.'));host.append(list)}
+function renderList(host,expanded=false){host.replaceChildren();const tools=el('div');tools.className='family-task-tools';const add=button('+ Add',()=>edit()),toggle=button(expanded?(all?'Due now':'All tasks'):'Open list ↗',()=>{if(expanded){all=!all;render()}else openList()}),refresh=button('↻',()=>load(true));add.disabled=!ready()||busy;refresh.disabled=loading||busy;refresh.setAttribute('aria-label','Refresh tasks');tools.append(add,toggle,refresh);host.append(tools);if(expanded){const filters=el('div');filters.className='family-task-filters';for(const name of ['Everyone','Martin','Gill','Cameron','Molly']){const b=button(name,()=>{person=name;render()});b.setAttribute('aria-pressed',String(person===name));filters.append(b)}host.append(filters)}if(!ready()){host.append(el('p','Connect Home Assistant to load tasks.'));return}if(error)host.append(el('p',error));const shown=items.filter(i=>(!expanded||person==='Everyone'||meta(i).owners.includes(person))).filter(i=>(expanded&&all)||(i.status!=='completed'&&(!i.due||i.due.slice(0,10)<=today()))).sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.due||'').localeCompare(b.due||''));const list=el('div');list.className='family-task-items';for(const item of shown){const m=meta(item),due=item.due?.slice(0,10),row=el('div');row.className='family-task-row';if(item.uid)row.dataset.taskId=item.uid;const open=button(item.summary,()=>edit(item));open.className='family-task-open';const detail=el('small',(m.owners.join(' & ')||'Anyone')+' · '+(item.status==='completed'?m.status:due?(due<today()?'Overdue · ':'Due · ')+due:'No deadline')+(m.repeat?' · repeats':''));if(item.status!=='completed'&&due<today())detail.className='task-overdue';open.append(detail);row.append(open);if(item.status!=='completed'){const done=button('✓',()=>complete(item));done.setAttribute('aria-label','Complete '+item.summary);done.disabled=busy;row.append(done)}list.append(row)}if(!shown.length)list.append(el('p',loading?'Loading tasks…':expanded&&all?'No matching tasks.':'Nothing due today. Open the list for upcoming tasks.'));host.append(list)}
 const css=el('style');css.textContent='.family-task-tools{display:flex;gap:5px;margin:5px 0}.family-task-items{overflow:auto;min-height:0}.family-task-row{display:flex;gap:5px;border-bottom:1px solid #3c526a;padding:5px 0}.family-task-open{flex:1;text-align:left;min-width:0}.family-task-open small{display:block;font-size:11px;color:#bed0e4;margin-top:3px}.family-task-open .task-overdue{color:#ffd18b}.family-task-dialog{width:min(620px,92vw);max-height:90dvh;overflow:auto;background:#192d43;color:#edf5ff;border:1px solid #6e879f;border-radius:16px;padding:16px}.family-task-dialog::backdrop{background:#050b17cc}.family-task-dialog header{display:flex;justify-content:space-between;align-items:center}.family-task-dialog h2{margin:0;font-size:22px}.family-task-dialog form{display:grid;gap:10px}.family-task-dialog label{display:flex;flex-direction:column;gap:4px}.family-task-dialog input:not([type=checkbox]),.family-task-dialog select,.family-task-dialog textarea{background:#233b55;color:#edf5ff;border:1px solid #637e99;border-radius:8px;padding:9px;font:inherit}.family-task-dialog fieldset{display:flex;flex-wrap:wrap;gap:14px;border:1px solid #637e99;border-radius:8px}.family-task-dialog fieldset label{flex-direction:row}.family-task-dialog button,.family-task-tools button,.family-task-row button{background:#233b55;color:#edf5ff;border:1px solid #637e99;border-radius:8px;padding:7px;font:inherit}.family-task-dialog small{color:#b7cbe0}';css.textContent+=`
 #familyTodoPanel{display:flex;flex-direction:column;gap:3px;overflow:hidden!important}
 #familyTodoPanel .family-task-tools{flex:none;margin:2px 0;gap:4px}
@@ -178,6 +213,10 @@ const css=el('style');css.textContent='.family-task-tools{display:flex;gap:5px;m
 #dashboardPage .find-panel .family-location-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px;min-height:0}
 #dashboardPage .find-panel .family-location-preview button{font-size:11px!important;line-height:1.2!important;padding:5px 7px!important;min-height:28px!important;flex:1 1 42%;margin:0!important}
 #dashboardPage .find-panel .family-location-summary{font-size:9px!important;line-height:1.2!important;margin:0!important}
+.family-task-dialog form button[type=submit]{min-height:46px}
+.family-task-dialog form[aria-busy=true] button[type=submit]{opacity:1;color:#fff;background:#294665}
+.family-task-dialog [role=status]{overflow-wrap:anywhere}
+.family-task-dialog [role=status]:empty{display:none}
 `;document.head.append(css);
 // A new sign-in must never reuse another account's draft. Ordinary socket
 // recovery retains the editor but requires a fresh list before another write.
