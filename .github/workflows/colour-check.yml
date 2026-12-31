@@ -1,0 +1,51 @@
+name: Isolated Appearance previews
+on:
+  push:
+    branches: [review/halo-468-colour-preview]
+    paths: [.github/workflows/colour-check.yml]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('fs');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+            try{
+              const p=await b.newPage({viewport:{width:744,height:360},deviceScaleFactor:2,serviceWorkers:'block',reducedMotion:'reduce'});
+              p.setDefaultTimeout(5000);
+              await p.route('**/*',r=>{
+                const u=new URL(r.request().url()),f=u.pathname.slice(1);
+                return u.host==='halo.test'&&/^[\w.-]+\.(js|css|html)$/.test(f)&&fs.existsSync(f)?r.fulfill({path:f}):r.abort();
+              });
+              await p.addInitScript(()=>localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:2})));
+              await p.goto('https://halo.test/index.html');
+              await p.addStyleTag({content:'body > :not(#haloAppearance){visibility:hidden!important} #haloAppearance::backdrop{background:var(--hh-base)}'});
+              await p.evaluate(()=>document.querySelector('#haloWelcome>button').click());
+              const d=p.locator('#haloAppearance');
+              for(const label of ['Original','Balanced']){
+                if(label==='Balanced')await d.locator('.hhMode').press('Space');
+                await p.evaluate(()=>document.activeElement.blur());
+                await d.screenshot({path:label+'.png'});
+              }
+              for(const [width,height] of [[695,324],[360,800],[1280,800],[960,540]]){
+                await p.setViewportSize({width,height});
+                console.log(width,height,await d.locator('.hhPane').evaluate(e=>[e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]));
+              }
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Appearance
+          path: |
+            Original.png
+            Balanced.png
