@@ -328,8 +328,9 @@ def editors(browser):
         const cmd=JSON.parse(text);
         if(cmd.domain!=='todo')return;
         const reply=success=>socket.dispatchEvent(new MessageEvent('message',{
-          data:JSON.stringify({id:cmd.id,type:'result',success,result:{response:{'todo.family_tasks':{items:[]}}}})}));
-        if(cmd.service==='get_items')reply(true);
+          data:JSON.stringify({id:cmd.id,type:'result',success,result:{response:{'todo.family_tasks':{items:window.rows||[]}}}})}));
+        if(cmd.service==='get_items' && window.holdRead)window.finishRead=()=>reply(true);
+        else if(cmd.service==='get_items')reply(true);
         else {writes++;window.reply=reply}
       };
       window.dispatchEvent(new Event('home-states-updated'));
@@ -344,14 +345,23 @@ def editors(browser):
     title.press('Enter')
     assert p.evaluate('writes===0')
     title.fill('Demo')
-    p.evaluate('()=>{\n      window.announcements=[];\n      new MutationObserver(records=>{\n        for(const r of records)for(const n of r.addedNodes)announcements.push(n.textContent)\n      }).observe(document.body,{childList:true,subtree:true})\n    }')
+    p.evaluate("""()=>{
+      window.announcements=[];
+      new MutationObserver(records=>{
+        for(const r of records)for(const n of r.addedNodes)announcements.push(n.textContent)
+      }).observe(document.body,{childList:true,subtree:true})
+    }""")
     submit=editor.locator('button[type=submit]')
     submit.click()
     print('Editor pending:',submit.inner_text(),title.is_disabled(),flush=True)
     assert title.is_disabled() and 'Saving task' in submit.inner_text()
     submit.evaluate('b=>{b.click();b.form.requestSubmit()}')
     assert p.evaluate('writes===1')
-    p.evaluate('reply(false)')
+    p.evaluate('window.holdRead=true;reply(false)')
+    assert submit.inner_text()=='Checking list…'
+    submit.evaluate('b=>b.form.requestSubmit()')
+    assert p.evaluate('writes===1')
+    p.evaluate('window.holdRead=false;finishRead()')
     assert 'Update not confirmed' in editor.inner_text()
     assert not p.evaluate("announcements.some(t=>t.includes('Task update accepted'))")
     assert title.is_enabled()
@@ -361,6 +371,18 @@ def editors(browser):
     p.evaluate('reply(true)')
     assert not editor.is_visible()
     assert 'Task update accepted' in p.locator('.family-task-list-dialog').inner_text()
+    # Reordering identical labels must not redirect the next remote action.
+    p.evaluate("""()=>{
+      window.rows=['a','b'].map(uid=>({uid,summary:'Demo',status:'needs_action'}));
+      document.querySelector('.family-task-list-dialog [aria-label="Refresh tasks"]').click();
+    }""")
+    row=p.locator('.family-task-list-dialog [data-task-id="b"] .family-task-open')
+    row.focus()
+    p.evaluate("""()=>{
+      rows.reverse();
+      document.querySelector('.family-task-list-dialog [aria-label="Refresh tasks"]').click();
+    }""")
+    assert row.evaluate('b=>document.activeElement===b')
     p.keyboard.press('Escape')
     p.close()
 
