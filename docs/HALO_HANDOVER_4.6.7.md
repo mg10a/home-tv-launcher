@@ -1,5 +1,7 @@
 # Halo 4.6.7 · Web 4.2.8 · 31 December 2026
 
+Review branch only · [Web 4.2.9 performance measurements and rollback](HALO_WEB_4.2.9_REVIEW.md). No deployment.
+
 **Released with owner approval.** The [approved application source](https://github.com/mg10a/home-tv-launcher/commit/e55a876bcec8a2b2528f18dd5cd864c2fb1632a9) was fast-forwarded to main and release/halo-family. Documentation follows on main. No review workflows were promoted. See [engineering notes](HALO_HANDOVER_4.6.7_PREVIEW.md), [previous release](HALO_HANDOVER_4.6.6.md), [release instructions](../AGENTS.md) and [Family signing](HALO_FAMILY_SIGNING.md).
 
 ## S26 update
