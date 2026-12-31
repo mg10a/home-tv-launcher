@@ -172,7 +172,10 @@ window.haloReturn=(screen,app)=>{
  if(screen==='apps'){
   navigateHome('tv',true,true);openLaunchSettings();return;
  }
- if(['launcher','home','family'].includes(screen))navigateHome(screen,true,true);
+ if(['launcher','home','family'].includes(screen)){
+  navigateHome(screen,true,true);
+  window.haloSlide?.(1,['launcher','tv','home','family'].indexOf(screen));
+ }
  if(screen==='launcher'&&lastFocus)cards.querySelector('[data-id="'+lastFocus+'"]')?.focus();
 };
 window.haloRemoteReturn=()=>{
@@ -196,18 +199,47 @@ document.getElementById('launchSettings')?.addEventListener('close',()=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&body.dataset.homeScreen==='tv'&&!document.querySelector('dialog[open]')&&window.haloBack())e.preventDefault();
 });
+function summaryDialog(title,description,open){
+ const modal=make('dialog');modal.className='hhDetail';
+ modal.setAttribute('aria-label',title);
+ modal.append(make('h2',title),make('p',description));
+ if(open)modal.append(button('Open Recent on TV',()=>{modal.close();open()}));
+ modal.append(button('Close',()=>modal.close()));
+ modal.addEventListener('close',()=>modal.remove(),{once:true});
+ body.append(modal);modal.showModal();
+}
+function openHighlight(id){
+ const current=model()[id];
+ if(!current)return;
+ lastFocus=id;
+ const trigger=cards.querySelector('[data-id="'+id+'"]');
+ trigger?.focus({preventScroll:true});
+ current.open();
+ // Native dialogs restore focus themselves. Legacy overlays normally return
+ // to hidden Smart Home controls, so restore the initiating highlight instead.
+ const overlays=[...document.querySelectorAll('#calendarOverlay,#petOverlay,#salusOverlay')].filter(el=>!el.classList.contains('hidden'));
+ for(const overlay of overlays){
+  const observer=new MutationObserver(()=>{
+   if(!overlay.classList.contains('hidden'))return;
+   observer.disconnect();
+   if(body.dataset.homeScreen==='launcher'&&!document.querySelector('dialog[open]'))
+    (cards.querySelector('[data-id="'+id+'"]')||cards.firstElementChild)?.focus({preventScroll:true});
+  });
+  observer.observe(overlay,{attributes:true,attributeFilter:['class']});
+ }
+}
 function model(){
  const connected=haVerified&&haStatesReady&&haSocket?.readyState===1;
  const result={};
  const add=(id,title,sub,open,optional=false)=>{result[id]={title,sub,open,optional}};
- const detail=(screen,fn)=>()=>{navigateHome(screen,true);fn?.()};
- const room=detail('home',()=>window.openRoomDetails?.('Living Room'));
- const vehicle=detail('home',()=>window.openKiaDetails?.());
- const family=detail('family',()=>window.openCalendar?.());
- const tasks=detail('family',()=>{showFamilyList('todo');window.haloOpenDue?.()});
- const shopping=detail('family',()=>{showFamilyList('shopping');window.haloShoppingOpen?.()});
+ const detail=fn=>()=>fn?.();
+ const room=detail(()=>window.openRoomDetails?.('Living Room'));
+ const vehicle=detail(()=>window.openKiaDetails?.());
+ const family=detail(()=>window.openCalendar?.());
+ const tasks=detail(()=>{window.haloOpenDue?.()});
+ const shopping=detail(()=>{window.haloShoppingOpen?.()});
  const actions={room,range:vehicle,event:family,tasks,shopping,
-  heat:detail('home',()=>openSalusModal()),pets:detail('home',()=>showPetDetails()),recent:()=>window.haloLaunchTv(true)};
+  heat:detail(()=>openSalusModal()),pets:detail(()=>showPetDetails()),recent:()=>summaryDialog('Recent shows','Continue watching in the TV tab.',()=>window.haloLaunchTv(true))};
  for(const id of settings.pins)if(permitted(id))add(id,pins[id],'Unavailable',actions[id],true);
  if(native&&!shared)add('recent','Recent shows','Open TV on this device',actions.recent,true);
  if(!connected){
@@ -223,7 +255,7 @@ function model(){
  }
  if(cal){
   const label=cal.next&&!shared?'Next event at '+cal.next:cal.count+' event'+(cal.count===1?'':'s')+' today';
-  add('event',label,'Family Organiser',cal.count?detail('family',cal.open):family,!cal.count);
+  add('event',label,'Family Organiser',cal.count?detail(cal.open):family,!cal.count);
  }
  if(due!=null)add('tasks',due+' task'+(due===1?'':'s')+' due','Today and overdue',tasks,!due);
  if(count!=null)add('shopping',count+' shopping item'+(count===1?'':'s'),'Shopping list',shopping,!count);
@@ -238,21 +270,26 @@ function model(){
  if(battery)add('pets','Pet care · '+battery,'Flap battery',actions.pets,true);
  if(!car?.count&&!cal?.count&&!due&&!count){
   const ready=car?.age!=null&&car.age<=30&&cal&&due!=null&&count!=null;
-  add('quiet',ready?'All caught up':'Some updates unavailable',ready?'No reported alerts or tasks due':'Review Smart Home',detail('home'));
+  add('quiet',ready?'All caught up':'Some updates unavailable',ready?'No reported alerts or tasks due':'Review Smart Home',()=>summaryDialog('Home status','No further details are available here. Open Smart Home to check individual devices.'));
  }
  return result;
 }
 window.haloPaint=()=>{
- if(settings.classic||body.dataset.homeScreen!=='launcher')return;
+ if(settings.classic||!['launcher','tv'].includes(body.dataset.homeScreen))return;
  greeting.textContent=document.getElementById('greeting').textContent;
- weather.textContent=document.getElementById('clock').firstChild.textContent+(window.haloWeather?' · '+window.haloWeather:'');
+ const now=new Date();
+ const date=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ const time=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ weather.textContent=time+' · '+date+' · '+(window.haloWeather||'—°');
+ weather.setAttribute('aria-label',time+', '+date+', '+(window.haloWeather||'weather unavailable')+'. Open forecast');
+ if(body.dataset.homeScreen==='tv')return;
  const values=model(),selected=settings.pins.filter(permitted),ids=choose(values,selected);
  const active=document.activeElement?.dataset?.id;
  const fingerprint=JSON.stringify([ids.map(id=>values[id]),selected]);
  if(cards.dataset.summary===fingerprint)return;
  cards.dataset.summary=fingerprint;
  cards.replaceChildren(...ids.map(id=>{
-  const item=values[id],b=button('',()=>{lastFocus=id;model()[id]?.open()});
+  const item=values[id],b=button('',()=>openHighlight(id));
   b.dataset.id=id;b.append(make('strong',item.title),make('small',(selected.includes(id)?'Pinned · ':'')+item.sub));return b;
  }));
  if(active)(cards.querySelector('[data-id="'+active+'"]')||cards.firstElementChild)?.focus({preventScroll:true});
@@ -264,5 +301,6 @@ window.haloQueue=()=>{
 window.addEventListener('home-states-updated',window.haloQueue);
 document.addEventListener('visibilitychange',window.haloQueue);
 window.addEventListener('halo-session-replaced',()=>{cards.replaceChildren();delete cards.dataset.summary;lastFocus=null;window.haloQueue()});
+new MutationObserver(window.haloQueue).observe(document.getElementById('dashTopTime'),{childList:true});
 apply(false);
 })();
