@@ -3,8 +3,8 @@
   display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
   min-width:0;min-height:0;gap:clamp(5px,1vw,11px);
   padding:clamp(5px,1vh,10px);
-  background:linear-gradient(110deg,#301d3d,#1d273f 72%);
-  border-color:#ad6aa2;cursor:pointer;
+  background:linear-gradient(110deg,var(--hh-selected,#301d3d),var(--hh-selected,#1d273f) 72%);
+  border-color:var(--hh-accent,#ad6aa2);cursor:pointer;
 }
 .vtech-app-logo{
   flex:none;display:grid;place-items:center;overflow:hidden;
@@ -18,10 +18,10 @@
   font-size:clamp(10px,1.55vh,15px);white-space:normal;line-height:1.15
 }
 #dashboardPage .vtech-app-copy small{
-  font-size:clamp(9px,1.25vh,12px);line-height:1.15;color:#e9cce1
+  font-size:clamp(9px,1.25vh,12px);line-height:1.15;color:var(--hh-accent,#e9cce1)
 }
-#dashboardPage .vtech-app-card:hover{border-color:#f2a6ca!important;background-color:#58334b}
-#dashboardPage .vtech-app-card:focus-visible{outline:3px solid #d8edff;outline-offset:2px}
+#dashboardPage .vtech-app-card:hover{border-color:var(--hh-accent,#f2a6ca)!important;background-color:var(--hh-selected,#58334b)}
+#dashboardPage .vtech-app-card:focus-visible{outline:3px solid var(--hh-accent,#d8edff);outline-offset:2px}
 @media(max-height:550px){
   #dashboardPage .baby-camera-card.vtech-app-card{gap:5px;padding:4px 6px}
   #dashboardPage .baby-camera-card.vtech-app-card .vtech-app-logo{width:clamp(22px,4.8vh,34px);height:clamp(22px,4.8vh,34px);border-radius:8px}

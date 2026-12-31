@@ -2,10 +2,10 @@
 #haloWelcome,#haloSummary,#haloBrowserNote,.haloSplit #haloClassicSettings{display:none!important}
 body[data-palette],body[data-palette] #homeScreenNav,
 body[data-palette] #dashboardPage,body[data-palette] main.shell{background:var(--hh-base)!important}
-body[data-palette] #homeScreenNav button{background:var(--hh-panel);color:#f0f5ff}
+body[data-palette] #homeScreenNav button{background:var(--hh-panel);color:var(--hh-text,#f0f5ff)}
 body[data-palette] #homeScreenNav button[aria-pressed=true],
 body[data-palette] .room.active,#haloAppearance button[aria-pressed=true],#haloAppearance .hhFoot button:last-child{
- background:var(--hh-accent);color:#101827;border-color:var(--hh-accent)}
+ background:var(--hh-accent);color:var(--hh-on-accent,#101827);border-color:var(--hh-accent)}
 body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.home-room,.family-section,.salus-strip,.compact-pets,.compact-eufy,.coffee-card,.kia-card){
  background:var(--hh-panel)!important}
 body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.panel-kicker,.eyebrow,.family-title){color:var(--hh-accent)!important}
@@ -39,16 +39,16 @@ body.haloSplit[data-home-screen] main.shell:not(.hidden){
 .haloSplit[data-home-screen=launcher] #haloSummary{display:flex!important;flex-direction:column;gap:8px;min-width:0}
 #haloCards{display:grid;gap:8px}
 #haloCards button{display:flex;flex-direction:column;justify-content:center;text-align:left;gap:3px;
- position:relative;min-height:55px;padding:9px 28px 9px 16px;color:#f5f8ff;overflow-wrap:anywhere}
+ position:relative;min-height:55px;padding:9px 28px 9px 16px;color:var(--hh-text,#f5f8ff);overflow-wrap:anywhere}
 #haloCards button:after{content:'›';position:absolute;right:13px;font-size:24px;color:var(--hh-accent)}
-#haloCards small{color:#c3d5e5;font-size:clamp(13px,1.3vw,20px);font-weight:400}
+#haloCards small{color:var(--hh-muted,#c3d5e5);font-size:clamp(13px,1.3vw,20px);font-weight:400}
 #haloCards button:is([data-id=alert],[data-id=offline]),.haloSplit #halo-tv{
  background:#402c25!important;color:#ffd08a!important;border-color:#945e33}
 .haloSplit[data-home-screen=tv] main.shell>.rooms{margin:0;display:flex;flex-wrap:wrap}
 .haloSplit[data-home-screen=tv] main.shell>.launcher-split{display:block!important;flex:auto}
 .haloSplit[data-home-screen=tv] .launcher-entertainment>.section-head{display:flex;flex-wrap:wrap;gap:7px}
 .haloSplit[data-home-screen=tv] #apps{grid-template-columns:repeat(auto-fit,minmax(min(150px,43%),1fr))!important;grid-auto-rows:minmax(76px,15vh)!important}
-.haloSplit[data-home-screen=tv] #haloBrowserNote{display:block!important;color:#ccd8eb}
+.haloSplit[data-home-screen=tv] #haloBrowserNote{display:block!important;color:var(--hh-muted,#ccd8eb)}
 .haloSplit:has(#halo-shows) #haloBrowserNote{display:none!important}
 #haloAppearance{padding:14px;width:min(560px,94vw);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;background:var(--hh-base);color:white;
  border:1px solid #ffffff44;border-radius:18px;box-sizing:border-box}
@@ -57,9 +57,9 @@ body.haloSplit[data-home-screen] main.shell:not(.hidden){
 #haloAppearance .hhPane{overflow:auto;min-height:0;overscroll-behavior:contain;padding:5px;scroll-padding:5px}
 #haloAppearance .hhPane p{margin:0 0 10px}
 #haloAppearance .hhPane p:last-child{margin:9px 0 0}
-#haloAppearance::backdrop{background:#020817cc}
+#haloAppearance::backdrop{background:var(--hh-scrim,#020817cc)}
 #haloAppearance h2{margin:0;font-size:21px}
-#haloAppearance p{color:#d4dfef;font-size:15px;line-height:1.4}
+#haloAppearance p{color:var(--hh-muted,#d4dfef);font-size:15px;line-height:1.4}
 #haloAppearance :is(.hhRow,.hhGrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #haloAppearance .hhRow{grid-template-columns:1.3fr .7fr 1.15fr}
 #haloAppearance .hhFoot{grid-template-columns:1fr 1fr;background:var(--hh-base);padding:0}
@@ -69,7 +69,7 @@ body.haloSplit[data-home-screen] main.shell:not(.hidden){
 #haloAppearance button:disabled{opacity:.55}
 #haloAppearance .hhLayout{width:100%;margin-top:16px}
 body.haloSplit :is(#homeScreenNav,main.shell,#haloAppearance) button:focus-visible,
-#haloAppearance button:focus-visible{outline:3px solid #69a9f7!important;outline-offset:1px}
+#haloAppearance button:focus-visible{outline:3px solid var(--hh-accent,#69a9f7)!important;outline-offset:1px}
 @media(orientation:portrait){
  body.haloSplit[data-home-screen]{padding-top:env(safe-area-inset-top,0px)!important;padding-bottom:var(--home-nav-height)}
  body.haloSplit #homeScreenNav{inset:auto 0 0;padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom,0px))}
@@ -155,20 +155,20 @@ body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-ac
 
 #haloAppearance .hhIssue{flex:none;margin:0;color:#ffdfab}
 #haloAppearance .hhIssue:empty,#haloSaved:empty{display:none}
-#haloSaved{position:fixed;z-index:10000;bottom:calc(68px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);pointer-events:none;background:#163747;color:#fff;border:1px solid #66d5be;border-radius:14px;padding:8px 14px;white-space:nowrap}
+#haloSaved{position:fixed;z-index:10000;bottom:calc(68px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);pointer-events:none;background:var(--hh-panel,#163747);color:#fff;border:1px solid var(--hh-accent,#66d5be);border-radius:14px;padding:8px 14px;white-space:nowrap}
 #haloAppearance button:active:enabled{box-shadow:inset 0 0 0 2px currentColor}
 #haloAppearance .hhFoot button:last-child:enabled{background:var(--hh-accent);color:var(--hh-base)}
 
 /* Extend the selected palette without overriding warning and pending states. */
 body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
- background:var(--hh-base)!important;color:#f5f7ff;border-color:var(--hh-accent)!important}
+ background:var(--hh-base)!important;color:var(--hh-text,#f5f7ff);border-color:var(--hh-accent)!important}
 body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.kia-placeholder,.home-history-link),
 body[data-palette]:not([data-palette="0"]) :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog) > header{
- background:var(--hh-panel)!important;color:#f5f7ff}
+ background:var(--hh-panel)!important;color:var(--hh-text,#f5f7ff)}
 body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
  color:var(--hh-accent)!important}
 .hhDetail{background:var(--hh-base);color:white;max-width:min(90vw,440px);border:1px solid var(--hh-accent);border-radius:16px}
-.hhDetail::backdrop{background:#020817cc}
+.hhDetail::backdrop{background:var(--hh-scrim,#020817cc)}
 .hhDetail button{min-height:44px;background:var(--hh-panel);color:var(--hh-accent);padding:8px 14px;margin:4px}
 .haloSplit[data-home-screen=tv] #haloWelcome{display:flex!important;align-items:center;gap:6px;flex:none}
 
@@ -178,10 +178,10 @@ body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialo
 }
 
 /* Align the clock, full date and two lines of weather with the dashboard. */
-#haloWelcome .hhInfo{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;color:#d7e2f2;font-size:clamp(10px,1.1vw,16px)}
+#haloWelcome .hhInfo{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;color:var(--hh-muted,#d7e2f2);font-size:clamp(10px,1.1vw,16px)}
 #haloWelcome .hhInfo b{color:white;font-size:clamp(15px,1.65vw,24px);font-variant-numeric:tabular-nums}
 #haloWelcome .hhInfo>span{white-space:nowrap}
-body.haloSplit #haloWelcome .hhInfo button.wx-summary{border:none;background:transparent;color:#c2d5ed;font:inherit;line-height:1.25;text-align:right;max-width:min(38vw,420px);padding:2px 4px;box-shadow:none}
+body.haloSplit #haloWelcome .hhInfo button.wx-summary{border:none;background:transparent;color:var(--hh-muted,#c2d5ed);font:inherit;line-height:1.25;text-align:right;max-width:min(38vw,420px);padding:2px 4px;box-shadow:none}
 @media(max-width:599px){
  #haloWelcome{flex-wrap:wrap}
  #haloWelcome .hhInfo{width:100%;display:grid;grid-template-columns:auto 1fr;gap:0 6px}
@@ -222,7 +222,7 @@ body.haloSplit :is(#haloSummary,#haloWelcome,.launcher-photos,#homeScreenNav,#ap
 body[data-palette][data-home-screen] :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#haloAppearance,.hhDetail){
  background-image:var(--hh-light)!important;background-color:color-mix(in srgb,var(--hh-base) 81%,transparent)!important;
  border:1px solid #ffffff44!important;box-shadow:var(--hh-rim),0 18px 48px #0007}
-body[data-palette] dialog::backdrop{background:#02081785}
+body[data-palette] dialog::backdrop{background:var(--hh-scrim,#02081785)}
 @media(min-width:380px) and (prefers-reduced-motion:no-preference){
  body[data-palette] dialog:is(#haloAppearance,.hhDetail)[open]{backdrop-filter:blur(9px)}
 }
@@ -244,7 +244,7 @@ body[data-palette] :is(#notice,#haloSaved){
  color:#fff;max-width:94vw;border-radius:24px;padding:8px 14px;white-space:normal;
  bottom:calc(10px + env(safe-area-inset-bottom,0px));width:max-content;box-sizing:border-box}
 body[data-palette] #haloSaved:not(:empty){display:flex;align-items:center;gap:10px;padding:3px 5px 3px 14px;pointer-events:auto}
-#haloSaved button{border:0;border-radius:22px;min-height:42px;padding:0 15px;background:var(--hh-accent);color:#101827;font-weight:700}
+#haloSaved button{border:0;border-radius:22px;min-height:42px;padding:0 15px;background:var(--hh-accent);color:var(--hh-on-accent,#101827);font-weight:700}
 body:has(#haloSaved:not(:empty)) #notice{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 @media(orientation:portrait){
  body.haloSplit :is(#notice,#haloSaved){bottom:calc(8px + var(--home-nav-height))}
@@ -268,3 +268,19 @@ body:has(#haloSaved:not(:empty)) #notice{bottom:calc(66px + env(safe-area-inset-
  #haloAppearance[data-page=apps] .hhPane p{grid-area:1/2;margin-bottom:4px}
  #haloAppearance[data-page=apps] .hhGrid{grid-area:2/2}
 }
+
+/* Palette roles also cover browser form chrome and injected remote menus. */
+body[data-palette]{accent-color:var(--hh-accent);--halo-mint:var(--hh-accent);--halo-blue:var(--hh-accent)}
+body[data-palette] :is(button,input,select,textarea,a):focus-visible{
+ outline-color:var(--hh-accent)!important}
+body[data-palette] :is(input,textarea,select){caret-color:var(--hh-accent)}
+body[data-palette] :is(.family-section,dialog,.calendar-dialog) :is(input,textarea,select):not([type=range],[type=checkbox],[type=radio],[type=color]){
+ background-color:var(--hh-well);color:var(--hh-text);border-color:var(--hh-line)}
+body[data-palette] #dashboardPage .family-section :is(.family-task-tabs,.family-view-switch) button[aria-selected=true],
+body[data-palette] #dashboardPage .family-view-switch button[aria-pressed=true]{
+ background:var(--hh-selected);border-color:var(--hh-accent);color:var(--hh-text);box-shadow:inset 0 -2px var(--hh-accent)}
+body[data-palette] #halo-tv-menu button:not(.dismiss){background:var(--hh-panel);border-color:var(--hh-line)}
+body[data-palette] #halo-tv-menu button:is(.primary,:active,[aria-pressed=true]){background:var(--hh-selected);border-color:var(--hh-accent)}
+body[data-palette] #halo-tv-menu :is(small,progress){color:var(--hh-accent);accent-color:var(--hh-accent)}
+body[data-palette] #halo-tv-menu :is(p,span){color:var(--hh-muted)}
+body[data-palette] #halo-shows{background:var(--hh-panel)!important;color:var(--hh-accent)}

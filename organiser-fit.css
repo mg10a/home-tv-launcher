@@ -7,13 +7,13 @@
 #dashboardPage .birthday-card .birthday-list{gap:1px!important;justify-content:flex-start!important}
 #dashboardPage .birthday-card .birthday-list>.birthday-item{flex:0 0 auto!important;min-height:0!important;margin:0!important;padding:0!important}
 #dashboardPage .birthday-card .birthday-open{height:auto!important;min-height:20px!important;padding:2px 5px!important;line-height:1.15!important;font-size:10px!important}
-#historyPage:not(.hidden){position:fixed;inset:4dvh 3vw;z-index:1000;margin:0!important;padding:14px!important;background:#192d43;border:1px solid #607b98;border-radius:16px;box-shadow:0 0 0 100vmax #050b17cc;display:flex!important;flex-direction:column;gap:10px;box-sizing:border-box;overflow:hidden;height:auto!important;width:auto!important;min-height:0!important}
+#historyPage:not(.hidden){position:fixed;inset:4dvh 3vw;z-index:1000;margin:0!important;padding:14px!important;background:var(--hh-inset,#192d43);border:1px solid var(--hh-line,#607b98);border-radius:16px;box-shadow:0 0 0 100vmax var(--hh-scrim,#050b17cc);display:flex!important;flex-direction:column;gap:10px;box-sizing:border-box;overflow:hidden;height:auto!important;width:auto!important;min-height:0!important}
 #historyPage header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}#historyPage h2{font-size:22px;margin:0}
-#historyPage button,#historyPage summary{background:#243b55;color:#eef5ff;border:1px solid #607b98;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;min-height:30px;box-sizing:border-box}
+#historyPage button,#historyPage summary{background:var(--hh-panel,#243b55);color:var(--hh-text,#eef5ff);border:1px solid var(--hh-line,#607b98);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;min-height:30px;box-sizing:border-box}
 #historyPage .comparison-rooms{display:flex;flex-wrap:wrap;gap:5px;flex:none}#historyPage .comparison-rooms button{border-left:4px solid var(--room-color)}
-#historyPage button[aria-pressed=true]{background:#2c6054;border-top-color:#85c5ac;border-bottom-color:#85c5ac}
-.comparison-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}.comparison-period{position:relative;margin-left:auto}.comparison-period summary{list-style:none}.comparison-period>div{position:absolute;right:0;top:100%;width:140px;background:#14263a;border:1px solid #607b98;padding:5px;border-radius:8px;z-index:2;display:grid;gap:4px}
-.comparison-chart{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#14263a;border-radius:10px;overflow:hidden}.comparison-chart svg{width:100%;height:100%;min-height:0}.comparison-chart p{font-size:13px;padding:15px}.comparison-status{font-size:10px;color:#bed0e4;flex:none;max-height:32px;overflow:auto}
+#historyPage button[aria-pressed=true]{background:var(--hh-selected,#2c6054);border-top-color:var(--hh-accent,#85c5ac);border-bottom-color:var(--hh-accent,#85c5ac)}
+.comparison-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}.comparison-period{position:relative;margin-left:auto}.comparison-period summary{list-style:none}.comparison-period>div{position:absolute;right:0;top:100%;width:140px;background:var(--hh-inset,#14263a);border:1px solid var(--hh-line,#607b98);padding:5px;border-radius:8px;z-index:2;display:grid;gap:4px}
+.comparison-chart{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--hh-inset,#14263a);border-radius:10px;overflow:hidden}.comparison-chart svg{width:100%;height:100%;min-height:0}.comparison-chart p{font-size:13px;padding:15px}.comparison-status{font-size:10px;color:var(--hh-muted,#bed0e4);flex:none;max-height:32px;overflow:auto}
 @media(orientation:portrait){#historyPage:not(.hidden){gap:8px;padding:10px!important}#historyPage .comparison-rooms{display:grid;grid-template-columns:1fr 1fr}#historyPage .comparison-rooms button{text-align:left}#historyPage h2{font-size:20px}}
 
 /* One full-height household section with three interchangeable views. */
@@ -24,7 +24,7 @@
 #dashboardPage .tasks-card .meal-days.family-meals{min-height:0;overflow:hidden}
 #dashboardPage .tasks-card .family-meal-day{min-height:0;line-height:1.15}
 #dashboardPage .family-task-tabs button{min-height:32px;font-size:clamp(10px,1.4vw,14px)}
-#dashboardPage .family-task-tabs button:focus-visible{outline:2px solid #d3e7ff;outline-offset:-3px}
+#dashboardPage .family-task-tabs button:focus-visible{outline:2px solid var(--hh-accent,#d3e7ff);outline-offset:-3px}
 @media(orientation:portrait){#dashboardPage .family-sections>.family-section.tasks-card{grid-row:2/5!important;grid-column:1!important}}
 
 /* Explicit placement avoids legacy nth-child rules after moving the meal card. */

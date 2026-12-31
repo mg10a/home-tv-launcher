@@ -289,6 +289,59 @@ def snapshots(browser):
         p.locator('dialog').screenshot(path='ux-images/'+label+'-tv.png')
         p.close()
 
+def palette_and_tv_return(browser):
+    p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True)
+    p.route('**/*',serve)
+    p.set_default_timeout(4000)
+    p.add_init_script("localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:2}))")
+    p.goto('https://halo.test/index.html')
+    p.evaluate("""()=>{
+      window.auditSurfaces=()=>[...new Set(Array.from(document.querySelectorAll('body *')).flatMap(el=>{
+        if(!el.getClientRects().length||el.closest('#apps,.hhGrid [style],svg,.brand-logo'))return [];
+        const s=getComputedStyle(el);
+        return (s.backgroundColor+' '+s.backgroundImage).match(/rgba?\\([^)]+\\)/g)?.flatMap(m=>{
+          const [r,g,b,a=1]=m.match(/[0-9.]+/g).map(Number);
+          return a>.3 && b>r+14 && b>g+6 && r<100 ? [el.tagName+'#'+el.id+'.'+el.className+' '+m]:[];
+        })||[];
+      }))];
+    }""")
+    errors={}
+    for dest in ['launcher','home','family']:
+        p.evaluate("s=>navigateHome(s)",dest)
+        errors[dest]=p.evaluate("auditSurfaces()")
+    for action in ['openCalendar','openBirthdayDetails','openFamilyTasks','openHomeWeather','openFamilyMap','openKiaDetails','openSalusModal','showPetDetails','openPhotoSettings','openLaunchSettings']:
+        p.evaluate('name=>window[name]()',action)
+        errors[action]=p.evaluate('auditSurfaces()')
+        p.keyboard.press('Escape')
+    assert not any(errors.values()), errors
+    for theme in range(6):
+        p.evaluate("i=>localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:i}))",theme)
+        p.reload()
+        p.evaluate("navigateHome('family')")
+        assert p.evaluate("""()=>{
+          const el=document.querySelector('.family-view-switch button[aria-pressed=true]');
+          const probe=document.createElement('span');probe.style.background='var(--hh-selected)';document.body.append(probe);
+          return el && getComputedStyle(el).backgroundColor===getComputedStyle(probe).backgroundColor;
+        }"""),theme
+    p.evaluate("navigateHome('launcher')")
+    for dest,sign in [('home',1),('launcher',-1)]:
+        assert p.evaluate("""([dest,sign])=>{
+          haloReturn(dest,'',37);
+          const slide=document.getAnimations().find(a=>a.effect.target.matches('.launcher-split,.overview-layout')&&a.playState==='paused');
+          if(!slide||slide.effect.getTiming().duration!==185||slide.effect.getKeyframes()[0].transform!=='translateX('+(sign*10)+'%)')return false;
+          haloReveal(36);
+          if(slide.playState!=='paused')return false;
+          haloReveal(37);
+          return slide.playState==='running'&&document.body.dataset.homeScreen===dest;
+        }""",[dest,sign]),dest
+    p.evaluate("haloReturn('home','',38);navigateHome('family',false,false,true);haloReveal(38)")
+    assert p.evaluate("document.body.dataset.homeScreen==='family' && !document.getAnimations().some(a=>a.playState==='paused')")
+    p.emulate_media(reduced_motion='reduce')
+    p.evaluate("haloReturn('launcher','',39)")
+    assert p.evaluate("!document.getAnimations().some(a=>a.playState==='paused')")
+    print('Palette surfaces, six themes and both staged TV returns passed',flush=True)
+    p.close()
+
 def highlight_return(browser):
     for pins in [['room','range'],['heat','pets'],['event']]:
         p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True)
@@ -525,6 +578,7 @@ def editors(browser):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+    palette_and_tv_return(browser)
     highlight_return(browser)
     startup_and_swipes(browser)
     continuity(browser)

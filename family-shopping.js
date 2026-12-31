@@ -123,28 +123,28 @@ style.textContent = `
 #familyShoppingPanel[hidden],#familyTodoPanel[hidden]{display:none!important}
 .samsung-shopping-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none}
 .samsung-shopping-tools a,.samsung-shopping-tools button,.samsung-shopping-dialog button{
-  background:#233b55;color:#edf5ff;border:1px solid #637e99;border-radius:8px;padding:6px 8px;
+  background:var(--hh-panel,#233b55);color:var(--hh-text,#edf5ff);border:1px solid var(--hh-line,#637e99);border-radius:8px;padding:6px 8px;
   font:inherit;text-decoration:none;cursor:pointer}
 #familyShoppingPanel .samsung-shopping-tools{font-size:11px}
 .samsung-shopping-summary{font-size:12px;flex:none}
-.samsung-shopping-status{font-size:11px;line-height:1.3;margin:0;color:#bed0e4;flex:none}
+.samsung-shopping-status{font-size:11px;line-height:1.3;margin:0;color:var(--hh-muted,#bed0e4);flex:none}
 .samsung-shopping-status.is-stale{color:#ffd18b}
 .samsung-shopping-items{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;flex:1}
 .samsung-shopping-items li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
-  padding:5px 2px;border-bottom:1px solid #3c526a;font-size:12px;line-height:1.35}
+  padding:5px 2px;border-bottom:1px solid var(--hh-line,#3c526a);font-size:12px;line-height:1.35}
 .samsung-shopping-items li span{overflow-wrap:anywhere}
-.samsung-shopping-items small{color:#bed0e4;text-align:right;flex:0 0 auto;max-width:45%;font-size:11px}
+.samsung-shopping-items small{color:var(--hh-muted,#bed0e4);text-align:right;flex:0 0 auto;max-width:45%;font-size:11px}
 .samsung-shopping-items .is-completed{opacity:.65;text-decoration:line-through}
 .samsung-shopping-dialog{box-sizing:border-box;width:min(760px,94vw);height:85dvh;max-height:900px;
-  background:#172b3e;color:#e9f1ff;border:1px solid #617a94;border-radius:18px;padding:18px}
+  background:var(--hh-inset,#172b3e);color:var(--hh-text,#e9f1ff);border:1px solid var(--hh-line,#617a94);border-radius:18px;padding:18px}
 .samsung-shopping-dialog[open]{display:flex;flex-direction:column;gap:12px}
-.samsung-shopping-dialog::backdrop{background:#050b17cc}
+.samsung-shopping-dialog::backdrop{background:var(--hh-scrim,#050b17cc)}
 .samsung-shopping-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .samsung-shopping-dialog h2{font-size:22px;margin:0}
 .samsung-shopping-dialog section{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
 .samsung-shopping-dialog .samsung-shopping-items li{font-size:15px;padding:8px 2px}
 .samsung-shopping-dialog .samsung-shopping-items small{font-size:13px}
-.samsung-shopping-help{font-size:12px;color:#bed0e4;line-height:1.4;margin:0}
+.samsung-shopping-help{font-size:12px;color:var(--hh-muted,#bed0e4);line-height:1.4;margin:0}
 `;
 document.head.append(style);
 window.addEventListener('home-states-updated', render);

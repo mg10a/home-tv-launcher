@@ -12,30 +12,30 @@
   const css = document.createElement('style');
   css.textContent = `
     #halo-tv-menu{box-sizing:border-box;width:min(94vw,640px);max-height:91vh;overflow:auto;
-      background:linear-gradient(145deg,#172e4d,#0c192d 64%);color:#f5f9ff;border:1px solid #536e92;
+      background:linear-gradient(145deg,var(--hh-inset,#172e4d),var(--hh-base,#0c192d) 64%);color:var(--hh-text,#f5f9ff);border:1px solid var(--hh-line,#536e92);
       padding:clamp(14px,3vw,26px);border-radius:20px;box-shadow:0 20px 70px #0008;text-align:left}
-    #halo-tv-menu::backdrop{background:#030b19ce}
+    #halo-tv-menu::backdrop{background:var(--hh-scrim,#030b19ce)}
     #halo-tv-menu h2{margin:8px 0;font-size:clamp(21px,4vw,30px)}
-    #halo-tv-menu p{font-size:15px;line-height:1.45;color:#c5d8ee;margin:8px 0 14px}
-    #halo-tv-menu small{color:#a6dfff;letter-spacing:1.6px;font-weight:700}
+    #halo-tv-menu p{font-size:15px;line-height:1.45;color:var(--hh-muted,#c5d8ee);margin:8px 0 14px}
+    #halo-tv-menu small{color:var(--hh-accent,#a6dfff);letter-spacing:1.6px;font-weight:700}
     #halo-tv-menu .tv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    #halo-tv-menu button{display:block;width:100%;border:1px solid #526c8d;background:#243b59;
+    #halo-tv-menu button{display:block;width:100%;border:1px solid var(--hh-line,#526c8d);background:var(--hh-panel,#243b59);
       color:white;font:inherit;font-weight:600;min-height:48px;padding:12px;border-radius:13px;
       text-align:left;overflow-wrap:anywhere;cursor:pointer;margin:8px 0 0}
     #halo-tv-menu .tv-grid button{margin:0;min-height:90px;font-size:18px}
-    #halo-tv-menu span{display:block;color:#ceebff;font-size:14px;font-weight:400;margin-top:5px}
-    #halo-tv-menu button.primary{background:#146375}
-    #halo-tv-menu button:hover{border-color:#a6dfff}
-    #halo-tv-menu button:focus{outline:3px solid #a6dfff;outline-offset:1px}
+    #halo-tv-menu span{display:block;color:var(--hh-muted,#ceebff);font-size:14px;font-weight:400;margin-top:5px}
+    #halo-tv-menu button.primary{background:var(--hh-selected,#146375)}
+    #halo-tv-menu button:hover{border-color:var(--hh-accent,#a6dfff)}
+    #halo-tv-menu button:focus{outline:3px solid var(--hh-accent,#a6dfff);outline-offset:1px}
     #halo-tv-menu h2{overflow-wrap:anywhere}
-    #halo-tv-menu button:active{background:#336790}
-    #halo-tv-menu button[aria-pressed=true]{border-color:#a6dfff;background:#244d78}
+    #halo-tv-menu button:active{background:var(--hh-selected,#336790)}
+    #halo-tv-menu button[aria-pressed=true]{border-color:var(--hh-accent,#a6dfff);background:var(--hh-selected,#244d78)}
     @media(min-width:1200px){
       #halo-tv-menu{font-size:20px}
       #halo-tv-menu p,#halo-tv-menu span{font-size:18px}
       #halo-tv-menu .tv-grid button{font-size:22px}
     }
-    #halo-tv-menu progress{width:100%;accent-color:#86defa}
+    #halo-tv-menu progress{width:100%;accent-color:var(--hh-accent,#86defa)}
     #halo-tv-menu .dismiss{text-align:center;background:transparent}
   `;
   document.head.append(css);

@@ -16,5 +16,5 @@ window.openSamsungFood=function(url){
  const close=document.createElement('button');close.textContent='Close';close.onclick=()=>d.close();d.append(h,p,input,copy,close);document.body.append(d);d.onclose=()=>d.remove();d.showModal();
 };
 document.addEventListener('click',event=>{const a=event.target.closest('a[href]');if(a&&safe(a.href)){event.preventDefault();window.openSamsungFood(a.href)}},true);
-const style=document.createElement('style');style.textContent='.sf-link-help{box-sizing:border-box;width:min(560px,94vw);background:#192d43;color:#eef5ff;border:1px solid #607b98;border-radius:14px;padding:20px}.sf-link-help input{width:100%;box-sizing:border-box;margin-bottom:12px}.sf-link-help button{padding:8px 12px;margin-right:10px}.sf-link-help::backdrop{background:#000a}';document.head.append(style);
+const style=document.createElement('style');style.textContent='.sf-link-help{box-sizing:border-box;width:min(560px,94vw);background:var(--hh-inset,#192d43);color:var(--hh-text,#eef5ff);border:1px solid var(--hh-line,#607b98);border-radius:14px;padding:20px}.sf-link-help input{width:100%;box-sizing:border-box;margin-bottom:12px}.sf-link-help button{padding:8px 12px;margin-right:10px}.sf-link-help::backdrop{background:#000a}';document.head.append(style);
 })();

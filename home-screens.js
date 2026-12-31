@@ -9,8 +9,15 @@ function tabs(){nav.innerHTML=names.map((n,i)=>'<button type="button" data-home-
 tabs();
 document.body.prepend(nav);
 let active=0, motion, glint;
-window.haloSlide=(from,to)=>{
- motion?.cancel();glint?.cancel();
+let held,releaseTimer;
+window.haloReveal=id=>{
+ if(!id||held!==id)return;
+ held=null;clearTimeout(releaseTimer);
+ motion?.play();glint?.play();
+};
+window.haloSlide=(from,to,hold)=>{
+ clearTimeout(releaseTimer);held=null;
+ motion?.cancel();glint?.cancel();motion=glint=null;
  if(from===to||!document.body.classList.contains('haloSplit')||
     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const page=to<2?launcher.querySelector('.launcher-split'):dashboard.querySelector('.overview-layout');
@@ -25,6 +32,13 @@ window.haloSlide=(from,to)=>{
  const shift=from<to?'10%':'-10%';
  motion=page.animate([{transform:'translateX('+shift+')'},{transform:'translateX(0)'}],
     {duration:185,easing:'cubic-bezier(.2,.7,.25,1)'});
+ // The Android TV activity may close before the WebView has composited the
+ // destination. Hold frame zero only for this return, never for a web swipe.
+ if(hold){
+  held=hold;
+  for(const a of [motion,glint])if(a){a.pause();a.currentTime=0}
+  releaseTimer=setTimeout(()=>window.haloReveal(hold),350);
+ }
 };
 function modalOpen(){return [...document.querySelectorAll('dialog[open],[role="dialog"]')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')}
 window.haloLayout=function(modern){
@@ -33,6 +47,7 @@ window.haloLayout=function(modern){
  tabs();
 };
 window.navigateHome=function(screen,focus=false,webOnly=false,animate=false){
+if(held){clearTimeout(releaseTimer);held=null;motion?.cancel();glint?.cancel()}
 if(screen==='tv'&&!webOnly&&window.haloLaunchTv?.())return;
 const detail=screen==='home'||screen==='family';
 const index=keys.indexOf(screen);if(index<0)return;
