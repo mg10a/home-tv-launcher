@@ -289,8 +289,57 @@ def snapshots(browser):
         p.locator('dialog').screenshot(path='ux-images/'+label+'-tv.png')
         p.close()
 
+def editors(browser):
+    p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',reduced_motion='reduce')
+    p.route('**/*',serve)
+    p.set_default_timeout(3000)
+    p.goto('https://halo.test/index.html')
+    d=p.locator('#haloAppearance')
+    p.locator('#haloWelcome').get_by_text('Appearance').click()
+    d.get_by_text('Favourites',exact=True).click()
+    d.locator('[data-choice=NOW]').click()
+    d.get_by_text('Appearance',exact=True).click()
+    print('Editor hint visible:', 'more favourite' in d.inner_text(),flush=True)
+    p.keyboard.press('Escape')
+    p.get_by_text('Edit pins',exact=True).click()
+    p.evaluate("()=>{Storage.prototype.setItem=()=>{throw Error()}}")
+    for _ in range(3):
+        d.locator('.hhFoot button:last-child').evaluate('b=>b.click()')
+    print('Editor errors:',d.inner_text().count('Could not save'),flush=True)
+    p.keyboard.press('Escape')
+    p.reload()
+    p.evaluate("""()=>{
+      navigateHome('family');showFamilyList('todo');
+      haVerified=true;
+      const socket=haSocket=new EventTarget();
+      socket.readyState=1;
+      window.writes=0;
+      socket.send=text=>{
+        const cmd=JSON.parse(text);
+        if(cmd.domain!=='todo')return;
+        const reply=success=>socket.dispatchEvent(new MessageEvent('message',{
+          data:JSON.stringify({id:cmd.id,type:'result',success,result:{response:{'todo.family_tasks':{items:[]}}}})}));
+        if(cmd.service==='get_items')reply(true);
+        else {writes++;window.reply=reply}
+      };
+      window.dispatchEvent(new Event('home-states-updated'));
+    }""")
+    p.evaluate('openFamilyTasks()')
+    p.locator('.family-task-list-dialog .family-task-tools button').first.click()
+    editor=p.locator('.family-task-dialog:not(.family-task-list-dialog)')
+    title=editor.locator('input[type=text]')
+    print('Editor title focused:',title.evaluate('t=>t===document.activeElement'),flush=True)
+    title.fill('Demo')
+    submit=editor.locator('button[type=submit]')
+    submit.click()
+    print('Editor pending:',submit.inner_text(),title.is_disabled(),flush=True)
+    p.evaluate('reply(false)')
+    assert title.input_value()=='Demo'
+    p.close()
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+    editors(browser)
     split_layout(browser)
     snapshots(browser)
     for w,h in [(360,800),(800,1280),(1280,800),(960,540),(1920,1080),(800,400)]:
