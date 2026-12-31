@@ -9,6 +9,19 @@ const themes=[
  ['Ember Red','#26161f','#502936','#ff9a99'],
  ['Northern Lights','#1a1832','#36315b','#c7afff']
 ];
+// Keep each theme's canvas. The optional pair supplies the glass and highlight.
+const balancedPairs=[
+ ['#164746', '#ffce94'],
+ ['#303f69', '#ffe18a'],
+ ['#194448', '#ffda7c'],
+ ['#384429', '#ffc29b'],
+ ['#493052', '#ffae99'],
+ ['#174456', '#dfbdff']
+];
+function scheme(i,balanced){
+ const [name,base]=themes[i];
+ return balanced?[name,base,...balancedPairs[i]]:themes[i];
+}
 const pins={room:'Living room temperature',event:'Next event',tasks:'Tasks due',shopping:'Shopping count',
  heat:'Heating',range:'Vehicle range',pets:'Pet care battery',recent:'Recently opened shows'};
 const defaults=['Netflix','NOW','BBC iPlayer','Prime Video'];
@@ -16,7 +29,7 @@ function list(value,allowed,max){
  return [...new Set(Array.isArray(value)?value:[])].filter(x=>allowed.includes(x)).slice(0,max);
 }
 function options(value={}){
- return {classic:value?.classic===true,theme:Number.isInteger(value?.theme)&&themes[value.theme]?value.theme:0,
+ return {classic:value?.classic===true,balanced:value?.balanced===true,theme:Number.isInteger(value?.theme)&&themes[value.theme]?value.theme:0,
    pins:list(value?.pins,Object.keys(pins),2),
    favourites:list([...(Array.isArray(value?.favourites)?value.favourites:[]),...defaults],apps,4)};
 }
@@ -24,7 +37,7 @@ function choose(cards,selected){
  const priority=['offline','alert',...selected,'event','tasks','shopping','quiet','room'];
  return [...new Set(priority)].filter(k=>cards[k]&&(selected.includes(k)||!cards[k].optional)).slice(0,3);
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={choose,list,themes};return}
+if(typeof module!=='undefined'&&module.exports){module.exports={choose,list,themes,scheme};return}
 const key='halo-appearance-v1', body=document.body, shell=document.querySelector('main.shell');
 if(!shell||!window.haloLayout)return;
 let settings=options(),native=false,shared=true,queued=false,lastFocus=null;
@@ -72,8 +85,9 @@ shell.querySelector('.footer').append(classic);
 const browserNote=make('small','Open apps here. Saved Shows are available in Halo for Android.');
 browserNote.id='haloBrowserNote';shell.querySelector('.launcher-entertainment').append(browserNote);
 
-function palette(i){
- const [,base,panel,accent]=themes[i];
+function palette(i,balanced){
+ const [,base,panel,accent]=scheme(i,balanced);
+ body.toggleAttribute('data-balanced',balanced);
  // Resolve once on selection. Late-injected styles and dialogs inherit the same
  // colours without rewriting the DOM or scanning the document on each update.
  function mix(a,b,amount){
@@ -85,7 +99,7 @@ function palette(i){
  }
  const colours={base,panel,accent,
   well:mix(base,'#000000',.24),inset:mix(base,panel,.52),
-  raised:mix(panel,accent,.10),selected:i===0?'#285b4c':mix(panel,accent,.22),
+  raised:mix(panel,accent,.10),selected:balanced?mix(panel,accent,.12):i===0?'#285b4c':mix(panel,accent,.22),
   line:mix(panel,accent,.43),text:mix('#ffffff',accent,.06),
   muted:mix('#ffffff',panel,.21),'on-accent':'#131313',
   scrim:mix(base,'#000000',.68)+'ab',veil:base+'e8'};
@@ -129,7 +143,7 @@ function edit(page,highlight){
  }
 
  let draft=options(settings);
- const close=()=>{palette(settings.theme);dialog.close()};
+ const close=()=>{palette(settings.theme,settings.balanced);dialog.close()};
  function draw(){
   const title=make('h2','Personalise Halo');title.id='haloTitle';
   const actions=make('div');actions.className='hhRow';
@@ -142,13 +156,36 @@ function edit(page,highlight){
   dialog.replaceChildren(title,actions,pane);
   const grid=make('div');grid.className='hhGrid';
   if(page==='look'){
-   pane.append(make('p','Choose a colour scheme for this device.'));
-   themes.forEach(([name,base,panel,accent],i)=>{
-    const b=button(name,()=>{draft.theme=i;palette(i);[...grid.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))});
-    b.style.setProperty('--sample',accent);b.style.background=panel;b.style.color=accent;
-    b.setAttribute('aria-pressed',String(i===draft.theme));grid.append(b);
+   const mode=button('',event=>{
+    // Touch selects the labelled half. Space, Enter and the remote toggle.
+    const box=mode.getBoundingClientRect();
+    draft.balanced=event.detail&&event.clientX?event.clientX>=box.left+box.width/2:!draft.balanced;
+    preview();
    });
-   pane.append(grid);
+   mode.className='hhMode';
+   mode.setAttribute('role','switch');
+   mode.setAttribute('aria-label','Use 60:30:10 colours');
+   mode.append(make('span','Original'),make('span','60:30:10'));
+   const hint=make('p');
+   hint.id='hhModeHint';
+   mode.setAttribute('aria-describedby',hint.id);
+   function preview(){
+    palette(draft.theme,draft.balanced);
+    mode.setAttribute('aria-checked',String(draft.balanced));
+    hint.textContent=draft.balanced?'60% background · 30% panels · 10% highlights':'Use the original colours for each theme.';
+    [...grid.children].forEach((el,i)=>{
+     const [,base,panel,accent]=scheme(i,draft.balanced);
+     el.style.setProperty('--sample',accent);
+     el.style.setProperty('--canvas',base);
+     el.style.setProperty('--glass',panel);
+     el.style.background=panel;
+     el.style.color=accent;
+     el.setAttribute('aria-pressed',String(i===draft.theme));
+    });
+   }
+   themes.forEach(([name],i)=>grid.append(button(name,()=>{draft.theme=i;preview()})));
+   preview();
+   pane.append(mode,hint,grid);
    const layout=button('',()=>{draft.classic=!draft.classic;refresh()});
    const refresh=()=>{layout.textContent=draft.classic?'Layout · Classic launcher':'Layout · Home and TV'};
    refresh();layout.className='hhLayout';
@@ -235,9 +272,9 @@ function edit(page,highlight){
  else dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
  target?.scrollIntoView({block:'nearest'});
 }
-dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme)});
+dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme,settings.balanced)});
 function apply(reset){
- palette(settings.theme);
+ palette(settings.theme,settings.balanced);
  body.classList.toggle('haloSplit',!settings.classic);
  window.haloLayout(!settings.classic);
  const screen=body.dataset.homeScreen;
@@ -254,7 +291,7 @@ function sessionStorageSafe(){
   return !!(v?.panel&&Date.now()-v.at<120000);
  }catch{return false}
 }
-window.haloTvOptions=()=>settings.classic?null:{theme:settings.theme,favourites:settings.favourites,
+window.haloTvOptions=()=>settings.classic?null:{theme:settings.theme,balanced:settings.balanced,favourites:settings.favourites,
  web:apps.filter(name=>launchPreferences()[name]==='web')};
 window.haloNativeReady=tv=>{
  const available=typeof window.AndroidLauncher?.tvPage==='function';

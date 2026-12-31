@@ -66,3 +66,73 @@ test('shared minute, midnight, wake and stationary landscape banner',async()=>{
   }
  }finally{await browser.close()}
 });
+
+test('all balanced pairs match native TV and keep readable accents',()=>{
+ const {scheme,themes}=require('../halo-home.js');
+ const java=fs.readFileSync('app/src/main/java/uk/homecinema/launcher/TvPage.java','utf8');
+ const pairs=java.split('BALANCED_PAIRS={')[1].split('};')[0].match(/0xff[0-9a-f]{6}/g);
+ const luminance=hex=>hex.slice(1).match(/../g).reduce((sum,c,i)=>{
+  const v=parseInt(c,16)/255;
+  return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ },.05);
+ assert.equal(pairs.length,12);
+ for(let i=0;i<6;i++){
+  const [name,base,panel,accent]=scheme(i,true);
+  assert.deepEqual(scheme(i,false),themes[i]);
+  assert.equal(base,themes[i][1]);
+  assert.deepEqual([panel,accent],pairs.slice(2*i,2*i+2).map(c=>'#'+c.slice(4)));
+  const ratio=luminance(accent)/luminance(panel);
+  assert.ok(ratio>=4.5&&luminance(accent)/luminance(base)>=4.5&&luminance(accent)/luminance('#131313')>=4.5);
+  console.log(name,ratio.toFixed(2));
+ }
+});
+
+test('one local colour switch previews six schemes, cancels, persists and undoes',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.HALO_CHROMIUM,args:['--no-sandbox']});
+ try{
+  const p=await browser.newPage({viewport:{width:695,height:324},serviceWorkers:'block'});
+  p.setDefaultTimeout(5000);
+  await p.route('**/*',route=>{
+   const url=new URL(route.request().url()),file=url.pathname.slice(1);
+   return url.origin==='https://halo.test'&&/^[\w.-]+\.(js|css|html)$/.test(file)&&fs.existsSync(file)
+     ?route.fulfill({path:file}):route.abort();
+  });
+  await p.goto('https://halo.test/index.html');
+  await p.evaluate(()=>localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:2,pins:['tasks'],favourites:['NOW','Netflix','BBC iPlayer','Prime Video']})));
+  await p.reload();
+  const open=()=>p.locator('#haloWelcome>button').click();
+  const sw=p.getByRole('switch',{name:'Use 60:30:10 colours'});
+  const themes=p.locator('#haloAppearance .hhGrid button');
+  const foot=p.locator('#haloAppearance .hhFoot button');
+  const colours=()=>p.evaluate(()=>['base','panel','accent'].map(k=>document.body.style.getPropertyValue('--hh-'+k)));
+  const {scheme}=require('../halo-home.js');
+  const original=scheme(2,false).slice(1);
+  assert.deepEqual(await colours(),original);
+  await open();await sw.press('Space');
+  for(let i=0;i<6;i++){
+   await themes.nth(i).click();
+   assert.deepEqual(await colours(),scheme(i,true).slice(1));
+  }
+  await foot.first().click();
+  assert.deepEqual(await colours(),original);
+  await open();await sw.press('Enter');
+  await foot.last().click();
+  const expected=scheme(2,true).slice(1);
+  assert.deepEqual(await colours(),expected);
+  assert.equal(await p.evaluate(()=>haloTvOptions().balanced),true);
+  await p.locator('#haloSaved button').click();
+  assert.deepEqual(await colours(),original);
+  await open();await sw.press('Space');await foot.last().click();await p.reload();
+  assert.deepEqual(await colours(),expected);
+  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('halo-appearance-v1')));
+  assert.deepEqual(saved.pins,['tasks']);
+  assert.deepEqual(saved.favourites,['NOW','Netflix','BBC iPlayer','Prime Video']);
+  await open();
+  for(const [width,height] of [[695,324],[360,800],[1280,800],[960,540]]){
+   await p.setViewportSize({width,height});
+   assert.ok(await p.locator('#haloAppearance .hhPane').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));
+  }
+  await sw.press('Space');await foot.last().click();await p.reload();
+  assert.deepEqual(await colours(),original);
+ }finally{await browser.close()}
+});

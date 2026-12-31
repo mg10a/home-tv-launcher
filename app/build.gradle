@@ -8,8 +8,8 @@ android {
         manifestPlaceholders = [haloAppLabel: 'Halo']
         minSdk 26
         targetSdk 35
-        versionCode 467
-        versionName '4.6.7'
+        versionCode 468
+        versionName '4.6.8'
     }
 
     buildFeatures { buildConfig = true }

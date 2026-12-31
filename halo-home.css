@@ -6,9 +6,9 @@ body[data-palette] #homeScreenNav button{background:var(--hh-panel);color:var(--
 body[data-palette] #homeScreenNav button[aria-pressed=true],
 body[data-palette] .room.active,#haloAppearance button[aria-pressed=true],#haloAppearance .hhFoot button:last-child{
  background:var(--hh-accent);color:var(--hh-on-accent,#101827);border-color:var(--hh-accent)}
-body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.home-room,.family-section,.salus-strip,.compact-pets,.compact-eufy,.coffee-card,.kia-card){
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) #dashboardPage :is(.home-room,.family-section,.salus-strip,.compact-pets,.compact-eufy,.coffee-card,.kia-card){
  background:var(--hh-panel)!important}
-body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.panel-kicker,.eyebrow,.family-title){color:var(--hh-accent)!important}
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) #dashboardPage :is(.panel-kicker,.eyebrow,.family-title){color:var(--hh-accent)!important}
 body.haloSplit{--home-nav-height:calc(58px + env(safe-area-inset-top,0px))}
 body.haloSplit #homeScreenNav{gap:5px}
 body.haloSplit #homeScreenNav button{box-sizing:border-box;flex:1 1 0!important;align-self:stretch;min-width:0;min-height:42px;padding:3px;font-size:clamp(12px,1.35vw,22px)}
@@ -160,12 +160,12 @@ body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-ac
 #haloAppearance .hhFoot button:last-child:enabled{background:var(--hh-accent);color:var(--hh-base)}
 
 /* Extend the selected palette without overriding warning and pending states. */
-body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
  background:var(--hh-base)!important;color:var(--hh-text,#f5f7ff);border-color:var(--hh-accent)!important}
-body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.kia-placeholder,.home-history-link),
-body[data-palette]:not([data-palette="0"]) :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog) > header{
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) #dashboardPage :is(.kia-placeholder,.home-history-link),
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog) > header{
  background:var(--hh-panel)!important;color:var(--hh-text,#f5f7ff)}
-body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
  color:var(--hh-accent)!important}
 .hhDetail{background:var(--hh-base);color:white;max-width:min(90vw,440px);border:1px solid var(--hh-accent);border-radius:16px}
 .hhDetail::backdrop{background:var(--hh-scrim,#020817cc)}
@@ -363,4 +363,32 @@ body[data-palette][data-home-screen] :is(.calendar-dialog,.salus-dialog,.pet-dia
   font:inherit!important;white-space:nowrap!important;text-align:right;padding:0!important;
   min-height:34px!important;height:34px!important;overflow:hidden;text-overflow:ellipsis;
   background:transparent!important;box-shadow:none!important;border:none!important;color:inherit!important}
+}
+
+/* One device preference for all themes. Preview strips show the exact
+   proportions, while actual coverage varies with photos and live content. */
+body[data-palette][data-balanced].haloSplit :is(main.shell,#dashboardPage){
+ background-image:radial-gradient(ellipse at 9% -14%,color-mix(in srgb,var(--hh-panel) 25%,var(--hh-base)),transparent 65%)!important}
+body[data-balanced] #dashboardPage .family-section .family-title{color:var(--hh-text)!important}
+body[data-palette] #haloAppearance button.hhMode{
+ display:grid;grid-template-columns:1fr 1fr;align-items:stretch;width:100%;padding:3px;
+ background:var(--hh-well)!important;border:1px solid var(--hh-line);border-radius:24px;
+ color:var(--hh-muted);font-weight:600;box-shadow:none}
+#haloAppearance .hhMode span{display:grid;place-items:center;border-radius:20px;pointer-events:none}
+#haloAppearance .hhMode[aria-checked=false] span:first-child,
+#haloAppearance .hhMode[aria-checked=true] span:last-child{
+ background:var(--hh-accent);color:var(--hh-on-accent)}
+#haloAppearance #hhModeHint{margin:8px 0 12px;text-align:center;font-size:13px}
+body[data-balanced] #haloAppearance[data-page=look] .hhGrid button{
+ position:relative;padding-bottom:14px}
+body[data-balanced] #haloAppearance[data-page=look] .hhGrid button::after{
+ content:'';position:absolute;bottom:5px;left:9%;right:9%;height:6px;border-radius:5px;
+ background:linear-gradient(to right,var(--canvas) 60%,var(--glass) 60% 90%,var(--sample) 90%);
+ box-shadow:0 0 0 1px #ffffff42;pointer-events:none}
+@media(min-width:540px) and (max-height:560px){
+ #haloAppearance[data-page=look] .hhPane{
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+ #haloAppearance[data-page=look] .hhGrid{grid-column:1/-1;grid-row:2}
+ #haloAppearance[data-page=look] .hhLayout{grid-column:2;grid-row:1;margin:0}
+ #haloAppearance[data-page=look] .hhMode{grid-column:1;grid-row:1}
 }

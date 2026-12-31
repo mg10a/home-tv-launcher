@@ -24,6 +24,28 @@ public class TvPageTest {
     assertArrayEquals(TvPage.PALETTES[0],TvPage.savedPalette(host));
   }
 
+  @Test public void balancedStartupAndTvAgreeAndOriginalIsUnchanged() throws Exception {
+    var host=RuntimeEnvironment.getApplication();
+    var prefs=host.getSharedPreferences("family",0);
+    for(int i=0;i<TvPage.PALETTES.length;i++){
+      var options=new org.json.JSONObject().put("theme",i).put("balanced",true);
+      int[] original=TvPage.PALETTES[i].clone();
+      prefs.edit().putString("tvPage",options.toString()).commit();
+      int[] saved=TvPage.savedPalette(host);
+      assertEquals(original[0],saved[0]);
+      assertNotEquals(original[1],saved[1]);
+      assertNotEquals(original[2],saved[2]);
+      var intent=new Intent(host,FamilyActivity.class).putExtra(TvPage.CONFIG,options.toString());
+      try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+        TvPage tv=controller.get().tvPage;
+        assertArrayEquals(saved,new int[]{tv.bg,tv.panel,tv.accent});
+      }
+      assertArrayEquals(original,TvPage.palette(options.put("balanced",false)));
+      assertArrayEquals(original,TvPage.palette(options.put("balanced","true")));
+    }
+    prefs.edit().remove("tvPage").commit();
+  }
+
   @Test public void moveUndoAndStaleUndo() throws Exception {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
     intent.putExtra(TvPage.CONFIG,"{}");

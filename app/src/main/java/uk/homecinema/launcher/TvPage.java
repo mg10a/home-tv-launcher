@@ -25,13 +25,29 @@ final class TvPage {
     {0xff26161f,0xff502936,0xffff9a99},
     {0xff1a1832,0xff36315b,0xffc7afff}
   };
+  // The same optional panel and accent pairs as halo-home.js.
+  private static final int[][] BALANCED_PAIRS={
+    {0xff164746,0xffffce94},
+    {0xff303f69,0xffffe18a},
+    {0xff194448,0xffffda7c},
+    {0xff384429,0xffffc29b},
+    {0xff493052,0xffffae99},
+    {0xff174456,0xffdfbdff}
+  };
+  static int[] palette(JSONObject options){
+    int index=options.optInt("theme",0);
+    if(!Boolean.TRUE.equals(options.opt("balanced"))||index<0||index>=PALETTES.length)
+      return palette(index);
+    int[] pair=BALANCED_PAIRS[index];
+    return new int[]{PALETTES[index][0],pair[0],pair[1]};
+  }
   static int[] palette(int index){
     return PALETTES[index>=0 && index<PALETTES.length?index:0];
   }
   static int[] savedPalette(android.content.Context host){
     try{
       String saved=host.getSharedPreferences("family",0).getString("tvPage","{}");
-      return palette(new JSONObject(saved).optInt("theme",0));
+      return palette(new JSONObject(saved));
     }catch(JSONException|ClassCastException ignored){return palette(0);}
   }
   final int bg,panel,accent;
@@ -49,8 +65,7 @@ final class TvPage {
     try { settings=new JSONObject(a.getIntent().getStringExtra(CONFIG)); }
     catch(Exception ignored) { settings=new JSONObject(); }
     prefs=settings;
-    int index=prefs.optInt("theme",0);
-    int[] scheme=palette(index);
+    int[] scheme=palette(prefs);
     bg=scheme[0]; panel=scheme[1]; accent=scheme[2];
   }
 
@@ -362,10 +377,14 @@ final class TvPage {
       }
     }
   }
+  private static int tintedCorner(int base,int panel){
+    return Color.rgb((3*Color.red(base)+Color.red(panel))/4,
+        (3*Color.green(base)+Color.green(panel))/4,(3*Color.blue(base)+Color.blue(panel))/4);
+  }
   void render() {
     LinearLayout root=a.layout(true),center=a.layout(false);
     root.setBackground(new android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{panel,bg,bg}));
+        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{Boolean.TRUE.equals(prefs.opt("balanced"))?tintedCorner(bg,panel):panel,bg,bg}));
     int pad=a.dp(compact?1:television?10:3);
     root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
