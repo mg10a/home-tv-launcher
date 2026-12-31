@@ -3,7 +3,7 @@
   display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
   min-width:0;min-height:0;gap:clamp(5px,1vw,11px);
   padding:clamp(5px,1vh,10px);
-  background:linear-gradient(110deg,var(--hh-selected,#301d3d),var(--hh-selected,#1d273f) 72%);
+  background:linear-gradient(110deg,var(--hh-raised,#301d3d),var(--hh-panel,#1d273f) 72%);
   border-color:var(--hh-accent,#ad6aa2);cursor:pointer;
 }
 .vtech-app-logo{

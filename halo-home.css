@@ -284,3 +284,35 @@ body[data-palette] #halo-tv-menu button:is(.primary,:active,[aria-pressed=true])
 body[data-palette] #halo-tv-menu :is(small,progress){color:var(--hh-accent);accent-color:var(--hh-accent)}
 body[data-palette] #halo-tv-menu :is(p,span){color:var(--hh-muted)}
 body[data-palette] #halo-shows{background:var(--hh-panel)!important;color:var(--hh-accent)}
+
+/* Keep data series and temperature bands distinct. Only theme the tracks,
+   reference grids and axis labels, including SVGs rebuilt on refresh. */
+body[data-palette] :is(#salusGaugeTrack,.mini-heat-gauge path:first-child,svg [stroke-dasharray][stroke="#385069"],svg [stroke="#38516e"],svg [stroke="#3d5872"],svg [stroke="#344b62"]){stroke:var(--hh-line)}
+body[data-palette] #salusGaugeTarget{stroke:var(--hh-base)}
+body[data-palette] svg text:is([fill="#bed0e4"],[fill="#b7c8dc"],[fill="#c3d2e5"],[fill="#b5c9e0"]){fill:var(--hh-muted)}
+/* Dampen underlying text in dense overlays while retaining the glass rim. */
+body[data-palette][data-home-screen] :is(.calendar-dialog,.salus-dialog,.pet-dialog,.ha-setup-panel,.eufy-dialog,dialog[open]:not(.hhDetail,#haloAppearance)){
+ background-color:color-mix(in srgb,var(--hh-base) 94%,transparent)!important}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+ body[data-palette][data-home-screen] :is(.calendar-dialog,.salus-dialog,.pet-dialog,.ha-setup-panel,.eufy-dialog,dialog[open]:not(.hhDetail,#haloAppearance)){
+  background:var(--hh-base)!important}
+}
+@media(orientation:landscape) and (max-height:380px) and (min-width:660px){
+ #dashboardPage .family-sections .calendar-card{
+  display:grid!important;grid-template-columns:auto minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(0,1fr);gap:2px 6px!important}
+ #dashboardPage .calendar-card>.family-title{grid-area:1/1;gap:4px}
+ #dashboardPage .calendar-card>.family-calendar-toolbar{grid-area:1/2;gap:3px}
+ #dashboardPage .calendar-card>.family-view-switch{grid-area:2/1/3/3}
+ #dashboardPage .calendar-card>.family-calendar-status{grid-area:3/1/4/3;line-height:1.1}
+ #dashboardPage .calendar-card>#familyMiniGrid{grid-area:4/1/5/3}
+ #familyMiniGrid .month-day{padding:1px 2px}
+ #familyMiniGrid .month-dots:empty{display:none}
+ #dashboardPage .home-compact-stack .salus-strip{grid-template-columns:minmax(0,1fr) 37%;padding:4px!important}
+ #dashboardPage .salus-strip>strong{font-size:10px}
+ #dashboardPage .salus-strip>small{font-size:9px;line-height:1.05}
+ #dashboardPage .home-compact-stack>.coffee-card{grid-template-columns:1fr auto;gap:1px 4px;padding:2px 4px!important}
+ #dashboardPage .coffee-card>strong{grid-column:1;font-size:10px!important;align-self:center}
+ #dashboardPage .coffee-card>.coffee-status{grid-column:2;font-size:9px!important;line-height:1.05;max-width:76px;align-self:center}
+ #dashboardPage .coffee-card button{min-height:26px;font-size:10px;padding:2px 4px}
+}
