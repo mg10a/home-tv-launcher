@@ -1,4 +1,4 @@
-[Review the unpromoted 4.6.5 glass preview](HALO_HANDOVER_4.6.5_PREVIEW.md)
+[Next release · Halo 4.6.5 and Web 4.2.6](HALO_HANDOVER_4.6.5.md)
 
 # Halo 4.6.4 / Web 4.2.5 · 31 December 2026
 

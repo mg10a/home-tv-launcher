@@ -1,3 +1,5 @@
+> Archived preview. See the [promoted 4.6.5 release and verification](HALO_HANDOVER_4.6.5.md) for current status.
+
 # Halo 4.6.5 and Web 4.2.6 · design preview · 31 December 2026
 
 **Review only.** [Halo 4.6.4 and Web 4.2.5](HALO_HANDOVER_4.6.4.md) remain the installed-release baseline. No promotion or Family signing has been requested for this preview. Start with the [visual comparison](https://github.com/mg10a/home-tv-launcher/blob/cc2c80620b3b98fbdfbd2d72c63a7b95ed7b1d70/docs/glass/README.md) and [candidate diff](https://github.com/mg10a/home-tv-launcher/compare/486e64ee40354948ddc4169d491aa6ffd7d65c94...9983b72278176f4f0b7c76b761e50bdb6338835a).
