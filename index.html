@@ -930,7 +930,7 @@ function changeCalendarView(mode){calendarMode=mode;renderCalendar()}
 const HA_URL_KEY='home-tv-ha-base-url';
 function haStoredUrl(){try{return localStorage.getItem(HA_URL_KEY)||''}catch{return ''}}
 let haSetupReturnFocus=null;
-function openHaSetup(){const el=document.getElementById('haSetup');haSetupReturnFocus=document.activeElement;el.classList.remove('hidden');document.getElementById('haBaseUrl').value=haStoredUrl();haProgress(haVerified?'Connected. Your sign-in is saved on this device.':haStoredUrl()?'Sign in to reconnect Home Assistant.':'');document.getElementById('haBaseUrl').focus()}
+function openHaSetup(){const el=document.getElementById('haSetup');haSetupReturnFocus=document.activeElement;el.classList.remove('hidden');document.getElementById('haBaseUrl').value=haStoredUrl();haProgress(haStoredUrl()?haTransportSummary():'');document.getElementById('haBaseUrl').focus()}
 function closeHaSetup(){document.getElementById('haSetup').classList.add('hidden');const previous=haSetupReturnFocus;haSetupReturnFocus=null;if(previous?.isConnected&&typeof previous.focus==='function')previous.focus({preventScroll:true})}
 function validHaUrl(raw){try{const u=new URL(raw.trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/'||!u.hostname.endsWith('.ui.nabu.casa'))return null;return u.origin}catch{return null}}
 const HA_CLIENT_ID='https://mg10a.github.io/home-tv-launcher/';
@@ -960,7 +960,7 @@ setInterval(boostCountdown,10000);let haAccessToken=null,haSocket=null,haRequest
 function haConnectionStatus(ok,reason){window.haloQueue?.();haVerified=ok;if(!ok)haStatesReady=false;const b=document.querySelector('.ha-connect-trigger');if(b){b.textContent=ok?(haStatesReady?'✓ HA Connected':'HA syncing…'):'⚙ Connect Home Assistant';b.title=ok?'Home Assistant connected — tap for details':(reason||'Sign in to Home Assistant');b.classList.toggle('ha-connected',ok)}if(!ok){document.querySelectorAll('.offline-pill').forEach(x=>x.textContent='Not connected');if(reason)haProgress(reason)}salusRender();renderPets();window.dispatchEvent(new Event('home-states-updated'));}
 function haProgress(msg){const e=document.getElementById('haSetupStatus');if(e)e.textContent=msg}
 function haSetStage(id,msg){const e=document.getElementById(id);if(e)e.textContent=msg}
-</script><script src="./ha-auth.js?v=2"></script><script>
+</script><script src="./ha-auth.js?v=3"></script><script>
 function salusText(id,value){const el=document.getElementById(id);if(el)el.textContent=value}
 function salusStateValue(id){const s=haStates[id];return s?.state==='unavailable'||s?.state==='unknown'||!s?'—':s.state}
 function salusTemperatureColour(t){

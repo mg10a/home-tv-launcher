@@ -27,7 +27,8 @@ public class FamilyJourneyTest {
         FamilyActivity a=controller.get();
         var host=a.layout(true);
         a.tvPage.banner(host);
-        var bar=(android.widget.LinearLayout)host.getChildAt(0);
+        // Narrow portrait has a separate device title above the banner.
+        var bar=(android.widget.LinearLayout)host.getChildAt(host.getChildCount()-1);
         var dates=(android.widget.LinearLayout)bar.getChildAt(bar.getChildCount()-2);
         var time=(android.widget.TextClock)dates.getChildAt(dates.getChildCount()-2);
         var date=(android.widget.TextClock)dates.getChildAt(dates.getChildCount()-1);

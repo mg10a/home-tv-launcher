@@ -130,7 +130,15 @@ public class TvPageTest {
       root.measure(android.view.View.MeasureSpec.makeMeasureSpec(a.dp(width),exact),
         android.view.View.MeasureSpec.makeMeasureSpec(a.dp(height),exact));
       root.layout(0,0,a.dp(width),a.dp(height));
-      android.view.ViewGroup nav=(android.view.ViewGroup)((android.view.ViewGroup)root).getChildAt(wide?0:2);
+      android.view.ViewGroup layout=(android.view.ViewGroup)root;
+      android.view.ViewGroup nav=(android.view.ViewGroup)layout.getChildAt(wide?0:layout.getChildCount()-1);
+      if(compact&&width>=600){
+        android.view.ViewGroup bar=(android.view.ViewGroup)layout.getChildAt(1);
+        android.view.ViewGroup dates=(android.view.ViewGroup)bar.getChildAt(1);
+        assertEquals(a.dp(67),bar.getTop()+bar.getHeight()/2,2);
+        assertEquals(a.dp(width-358),bar.getLeft()+dates.getLeft(),3);
+        assertEquals(a.dp(180),bar.getChildAt(2).getWidth());
+      }
       assertEquals(4,nav.getChildCount());
       assertTrue(nav.getHeight()>=a.dp(40));
       for(int i=1;i<4;i++){

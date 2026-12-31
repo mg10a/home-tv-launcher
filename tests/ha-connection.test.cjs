@@ -113,3 +113,23 @@ test('expired access can refresh only once before a successful snapshot',async()
  c.haSocket.message({type:'auth_invalid'});await new Promise(setImmediate);
  assert.equal(c.haAccessToken,null);
 });
+test('connection summary excludes server text, address, token and device payloads',()=>{
+ const {connect,c}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});
+ assert.match(c.haTransportSummary(),/Waiting for device data/);
+ ws.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[{entity_id:'sensor.sample'}]});
+ assert.match(c.haTransportSummary(),/Live data loaded/);
+ ws.onclose({code:1006,reason:'private message'});
+ const summary=c.haTransportSummary();
+ assert.match(summary,/Interruptions 1 · WebSocket closed \(1006\)/);
+ assert.doesNotMatch(summary,/private|synthetic|example|sample/);
+});
+test('late refresh cannot replace a new session',async()=>{
+ const {c}=harness(),key='ha-oauth-session';
+ c.localStorage.setItem(key,JSON.stringify({base:c.haStoredUrl(),refresh:'sample'}));
+ const pending=c.resumeHaSession();
+ c.localStorage.setItem(key,JSON.stringify({base:c.haStoredUrl(),refresh:'replacement'}));
+ await pending;
+ assert.equal(c.haSocket,null);
+ assert.equal(JSON.parse(c.localStorage.getItem(key)).refresh,'replacement');
+});

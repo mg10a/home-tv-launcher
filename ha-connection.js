@@ -1,5 +1,13 @@
 // Synchronous dashboard script. Only the current transport owns the heartbeat.
 let haLastMessageAt=0,haRefreshAttempted=false;
+// On-demand and memory-only. Never include a URL, entity, message or server reason.
+function haTransportSummary(){
+ const state=haVerified?(haStatesReady?'Live data loaded':'Waiting for device data'):
+  haAccessToken?'Reconnecting':'Disconnected';
+ const age=haLastMessageAt?Math.max(0,Math.floor((Date.now()-haLastMessageAt)/1000)):null;
+ return [state,age===null?'':('Last message '+age+'s ago'),
+  haDisconnectCount?('Interruptions '+haDisconnectCount+' · '+haLastDisconnect):''].filter(Boolean).join(' · ');
+}
 function connectHaSocket(base){
  clearInterval(haHeartbeatTimer);haHeartbeatTimer=null;haHeartbeatPending=null;petHistoryRequestId=null;haHistoryWsId=null;haGetStatesRequestId=null;
  if(haReconnectTimer){clearTimeout(haReconnectTimer);haReconnectTimer=null}if(haSocket)haSocket.close();
@@ -62,7 +70,8 @@ function connectHaSocket(base){
  if(data.type==='result'&&data.id===subscription&&!data.success){fail('State subscription rejected');return}
  if(data.type==='auth_invalid'){haAccessToken=null;
   if(!haRefreshAttempted){
-   const saved=JSON.parse(localStorage.getItem('ha-oauth-session')||'null');
+   let saved;
+   try{saved=JSON.parse(localStorage.getItem('ha-oauth-session')||'null')}catch{}
    if(saved?.base===base&&saved.refresh){
     haRefreshAttempted=true;
     fail('Session expired');
@@ -70,7 +79,8 @@ function connectHaSocket(base){
     return;
    }
   }
-  haConnectionStatus(false,'Home Assistant rejected this session. Sign in again.');haSetStage('haStepLive','Connection failed')}
+  fail('Session rejected');haSetStage('haStepLive','Connection failed');return;
+ }
  if(data.type==='event'&&eufyJpegSubscription!==null&&data.id===eufyJpegSubscription){eufyJpegEvent(data)}
  if(data.type==='event'&&eufyLiveSubscription!==null&&data.id===eufyLiveSubscription){eufyLiveEvent(data)}
  if(data.type==='result'&&eufyWsPending.has(data.id)){const cb=eufyWsPending.get(data.id);eufyWsPending.delete(data.id);cb(data)}
@@ -102,7 +112,16 @@ function connectHaSocket(base){
  clearTimeout(timeout);clearTimeout(deadline);clearTimeout(probe);
  if(haSocket!==ws)return;
  clearInterval(haHeartbeatTimer);haHeartbeatTimer=null;haHeartbeatPending=null;
- haSocket=null;haStates={};haDisconnectCount++;haLastDisconnect=reason||('WebSocket closed ('+event.code+')');haConnectionStatus(false,'Home Assistant connection lost. Reconnecting automatically…');if(haAccessToken){const delay=Math.min(30000,1500*Math.pow(2,Math.min(haRetryCount++,4)));haReconnectTimer=setTimeout(()=>{if(!document.hidden&&haAccessToken&&!haSocket)connectHaSocket(base)},delay)}};
+ haSocket=null;haStates={};haDisconnectCount++;
+ haLastDisconnect=reason||('WebSocket closed ('+event.code+')');
+ haConnectionStatus(false,haAccessToken?'Home Assistant connection lost. Reconnecting automatically…':'Session ended. Check your saved sign-in.');
+ if(haAccessToken){
+  const delay=Math.min(30000,1500*Math.pow(2,Math.min(haRetryCount++,4)));
+  haReconnectTimer=setTimeout(()=>{
+   if(!document.hidden&&haAccessToken&&!haSocket)connectHaSocket(base);
+  },delay);
+ }
+ }
 }
 function resumeHaTransport(){
  if(document.hidden||!haAccessToken || !haStoredUrl())return;
