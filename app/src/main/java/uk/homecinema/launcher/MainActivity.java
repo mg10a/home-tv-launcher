@@ -91,8 +91,14 @@ public final class MainActivity extends Activity {
     web.evaluateJavascript("!!(window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length)",ready->{
       if(!url.equals(launchUrl)||isDestroyed()||web==null)return;
       if("true".equals(ready)){
-        mainHandler.removeCallbacks(slowLoad);
-        opening.setVisibility(View.GONE);
+        WebView current=web;
+        current.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+          @Override public void onComplete(long ignored){
+            if(current!=web||isDestroyed()||!url.equals(launchUrl))return;
+            mainHandler.removeCallbacks(slowLoad);
+            opening.setVisibility(View.GONE);
+          }
+        });
       }else showRetry("Halo could not finish loading. Check your connection.");
     });
   }

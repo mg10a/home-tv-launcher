@@ -314,7 +314,7 @@ public final class FamilyActivity extends Activity {
     if(tvPage!=null && !manage) {
       if(filter==1 && lib.active()==null)filter=0;
       body.setBackgroundColor(tvPage.bg);
-      tvPage.render();return;
+      shelfImages.clear();tvPage.render();shelfImages.clear();return;
     }
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
     ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(tvPage==null?INK:tvPage.bg); setContentView(s);
@@ -391,6 +391,8 @@ public final class FamilyActivity extends Activity {
     return target.isEmpty()?"Check profile in app":"Check profile · "+target;
   }
 
+  // A show can appear in both shelves. Share its decoded image for one render.
+  private final Map<String,Bitmap> shelfImages=new HashMap<>();
   void tile(LinearLayout row,JSONObject item,int index) {
     MainActivity.Programme show=ShowLinks.parse(item.optString("url"),item.optString("title"));
     LinearLayout card=layout(true);
@@ -403,10 +405,16 @@ public final class FamilyActivity extends Activity {
     int builtIn=FamilyLibrary.builtIn(show.url);
     if(item.has("art") || builtIn>=0) {
       ImageView image=new ImageView(this);
-      if(item.has("art")) {
-        byte[] bytes=Base64.decode(item.optString("art"),Base64.DEFAULT);
-        image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
-      } else image.setImageBitmap(Covers.get(this,builtIn));
+      String key=item.has("art")?item.optString("art"):"#"+builtIn;
+      Bitmap decoded=shelfImages.get(key);
+      if(decoded==null){
+        if(item.has("art")){
+          byte[] bytes=Base64.decode(key,Base64.DEFAULT);
+          decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+        }else decoded=Covers.get(this,builtIn);
+        if(tvPage!=null&&!manage)shelfImages.put(key,decoded);
+      }
+      image.setImageBitmap(decoded);
       image.setClipToOutline(true); image.setBackground(shape(tvPage==null?INK:tvPage.bg,false));
       image.setScaleType(ImageView.ScaleType.CENTER_CROP);
       card.addView(image,-1,coverHeight);

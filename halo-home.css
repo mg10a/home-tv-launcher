@@ -316,3 +316,31 @@ body[data-palette][data-home-screen] :is(.calendar-dialog,.salus-dialog,.pet-dia
  #dashboardPage .coffee-card>.coffee-status{grid-column:2;font-size:9px!important;line-height:1.05;max-width:76px;align-self:center}
  #dashboardPage .coffee-card button{min-height:26px;font-size:10px;padding:2px 4px}
 }
+
+/* Reserve the same columns regardless of weather length or connection state.
+   Compact Android TV uses these dimensions in dp in TvPage.banner. */
+@media (orientation:landscape) and (min-width:600px){
+ body.haloSplit{--banner-font:clamp(10px,1.1vw,16px);--banner-time:clamp(15px,1.65vw,24px)}
+ body.haloSplit[data-home-screen] :is(main.shell:not(.hidden),#dashboardPage:not(.hidden)){
+  padding-top:6px!important;padding-right:12px!important}
+ body.haloSplit[data-home-screen] :is(#haloWelcome,#dashboardPage .dashboard-top){
+  height:clamp(38px,5vh,64px)!important;min-height:0!important;flex:none!important;margin:0!important;padding:0!important;flex-wrap:nowrap}
+ body.haloSplit[data-home-screen] :is(#haloWelcome .hhInfo,#dashboardPage .dash-top-info){
+  display:grid!important;grid-template-columns:4em 11em 18em;gap:.8em!important;align-items:center;
+  flex:none;margin:0 0 0 auto!important;font:400 var(--banner-font)/1.2 system-ui!important;
+  color:var(--hh-muted)!important;white-space:nowrap;justify-content:end}
+ body.haloSplit[data-home-screen] :is(#haloWelcome .hhInfo b,#dashboardPage #dashTopTime){
+  font:700 var(--banner-time)/1 system-ui!important;font-variant-numeric:tabular-nums!important;color:white}
+ body.haloSplit[data-home-screen] :is(#haloWelcome .hhInfo>span,#dashboardPage #dashTopDate){
+  display:block!important;font:inherit!important;white-space:normal}
+ body.haloSplit[data-home-screen] :is(#haloWelcome .hhInfo,#dashboardPage .dash-top-info) button.wx-summary{
+  display:block!important;width:100%!important;max-width:none!important;min-width:0!important;
+  font:inherit!important;white-space:nowrap!important;text-align:right;padding:0!important;
+  overflow:hidden;text-overflow:ellipsis;background:transparent!important;box-shadow:none!important;border:none!important;color:inherit!important}
+ body.haloSplit[data-home-screen] :is(#haloWelcome .hhInfo,#dashboardPage .dash-top-info) .wx-sun-summary{
+  display:block;font:inherit!important;font-size:.9em!important;margin:0!important}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:500px){
+ body.haloSplit{--banner-font:10px;--banner-time:15px}
+ body.haloSplit #haloWelcome strong{font-size:clamp(12px,2.1vw,18px)}
+}

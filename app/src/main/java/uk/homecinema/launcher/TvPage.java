@@ -116,7 +116,7 @@ final class TvPage {
   void rail(LinearLayout root) {
     LinearLayout nav=a.layout(false);
     railView=nav;
-    root.addView(nav);
+    root.addView(nav,new LinearLayout.LayoutParams(-1,compact?a.dp(41):-2));
     button(nav,"Home",()->go("launcher"));
     Button tv=button(nav,"TV",()->{a.filter=0; a.render();});
     a.style(tv,accent); tv.setPadding(a.dp(3),0,a.dp(3),0); fitButton(tv); tv.setTextColor(Color.BLACK); tv.setSelected(true);
@@ -142,7 +142,8 @@ final class TvPage {
             int left=x+(int)anim.getAnimatedValue();
             mark.setBounds(left,y,left+w,y+a.dp(2));
           });
-          slide.start();
+          mark.setBounds(origin.getLeft()+x-tv.getLeft(),y,origin.getLeft()+x-tv.getLeft()+w,v.getHeight());
+          v.postOnAnimation(()->{if(v.isAttachedToWindow()&&!leaving)slide.start();});
         }
       });
     }
@@ -178,7 +179,9 @@ final class TvPage {
     LinearLayout bar=a.layout(false);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
-    root.addView(bar);
+    boolean aligned=compact && width>=600;
+    if(aligned)bar.setPadding(a.dp(6),0,a.dp(11),0);
+    root.addView(bar,new LinearLayout.LayoutParams(-1,aligned?a.dp(50):-2));
     TextView title=new TextView(a);
     title.setText(television?"On this Chromecast":phone?"On this phone":"On this tablet");
     title.setTextSize(compact?12:14);title.setTextColor(accent);
@@ -187,10 +190,12 @@ final class TvPage {
     else dates.addView(title);
     TextClock time=clock("HH:mm",compact?15:18,Color.WHITE);
     time.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-    dates.addView(time);
+    dates.addView(time,new LinearLayout.LayoutParams(aligned?a.dp(40):-2,-2));
     TextClock date=clock("EEEE d MMMM",compact?10:12,a.tint(bg,195,255));
     date.setPadding(wide?a.dp(8):0,0,a.dp(8),0);
-    dates.addView(date);
+    dates.setBaselineAligned(false);
+    dates.setGravity(Gravity.CENTER_VERTICAL);
+    dates.addView(date,new LinearLayout.LayoutParams(aligned?a.dp(126):-2,-2));
     bar.addView(dates);
     JSONObject data=prefs.optJSONObject("banner");
     long observed=prefs.optLong("observedAt",0);
@@ -204,7 +209,16 @@ final class TvPage {
     weather.setIncludeFontPadding(false);
     weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
     weather.setText(fresh?brief+(sun.isEmpty()?"":"\n"+sun):"Weather unavailable");
-    bar.addView(weather,new LinearLayout.LayoutParams(wide?-2:0,-2,wide?0:1));
+    if(aligned){
+      weather.setMaxLines(2);
+      weather.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      if(fresh&&!sun.isEmpty()){
+        android.text.SpannableString lines=new android.text.SpannableString(brief+"\n"+sun);
+        lines.setSpan(new android.text.style.RelativeSizeSpan(.9f),brief.length()+1,lines.length(),0);
+        weather.setText(lines);
+      }
+    }
+    bar.addView(weather,new LinearLayout.LayoutParams(aligned?a.dp(180):wide?-2:0,-2,wide?0:1));
     if(fresh){
       Runnable expire=()->weather.setText("Weather unavailable");
       weather.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
@@ -306,7 +320,7 @@ final class TvPage {
       turn.setContentDescription((step<0?"Previous ":"Next ")+title+" page");
       turn.setTextSize(18);
       var lp=(LinearLayout.LayoutParams)turn.getLayoutParams();
-      lp.weight=0;lp.width=a.dp(48);
+      lp.weight=0;lp.width=a.dp(48);if(compact)lp.height=a.dp(36);
     }
     for(int start=page*size; start<Math.min(items.size(),(page+1)*size);start+=cols){
       LinearLayout row=a.layout(false);
@@ -352,8 +366,11 @@ final class TvPage {
         public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
           v.removeOnLayoutChangeListener(this);
           v.setTranslationX((r-l)*offset);
-          v.animate().translationX(0).setDuration(185)
-            .setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f)).start();
+          // Let the first layout and system insets commit before starting the clock.
+          v.postOnAnimation(()->{
+            if(v.isAttachedToWindow()&&!leaving)v.animate().translationX(0).setDuration(185)
+              .setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f)).start();
+          });
         }
       });
     }
