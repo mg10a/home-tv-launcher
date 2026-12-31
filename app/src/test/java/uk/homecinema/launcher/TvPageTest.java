@@ -54,7 +54,7 @@ public class TvPageTest {
 
   private void checkWindow(boolean phone,boolean wide,boolean compact,int width,int height) {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
-    intent.putExtra(TvPage.CONFIG,"{}");
+    intent.putExtra(TvPage.CONFIG,"{\"banner\":{\"brief\":\"☁ Example · 4° · Drizzle · 71% rain\",\"sun\":\"🌅 08:23　🌇 16:02\"},\"observedAt\":"+System.currentTimeMillis()+"}");
     try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
       FamilyActivity a=controller.get();
       assertEquals(phone,a.tvPage.phone);
@@ -68,7 +68,7 @@ public class TvPageTest {
       root.measure(android.view.View.MeasureSpec.makeMeasureSpec(a.dp(width),exact),
         android.view.View.MeasureSpec.makeMeasureSpec(a.dp(height),exact));
       root.layout(0,0,a.dp(width),a.dp(height));
-      android.view.ViewGroup nav=(android.view.ViewGroup)((android.view.ViewGroup)root).getChildAt(wide?0:1);
+      android.view.ViewGroup nav=(android.view.ViewGroup)((android.view.ViewGroup)root).getChildAt(wide?0:2);
       assertEquals(4,nav.getChildCount());
       assertTrue(nav.getHeight()>=a.dp(40));
       for(int i=1;i<4;i++){
@@ -95,7 +95,7 @@ public class TvPageTest {
       assertTrue(shelves>=2);
       if(compact){
         android.widget.ScrollView rail=(android.widget.ScrollView)((android.view.ViewGroup)
-          ((android.view.ViewGroup)root).getChildAt(1)).getChildAt(0);
+          ((android.view.ViewGroup)root).getChildAt(2)).getChildAt(0);
         assertTrue(rail.getChildAt(0).getHeight()<=rail.getHeight());
         assertTrue(nav.getHeight()<=a.dp(42));
         android.widget.HorizontalScrollView tabs=(android.widget.HorizontalScrollView)

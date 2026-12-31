@@ -195,10 +195,10 @@ final class TvPage {
 
   void fitCard(LinearLayout card,TextView title,TextView provider) {
     int gap=a.dp(compact?2:4);
-    ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,gap,gap,gap);
-    card.setPadding(gap,gap,gap,gap);
+    ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,compact?a.dp(1):gap,gap,compact?a.dp(1):gap);
+    card.setPadding(gap,compact?0:gap,gap,compact?0:gap);
     View cover=card.getChildAt(0);
-    cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?30:phone?46:64),1));
+    cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?34:phone?46:64),1));
     title.setTextSize(compact?12:phone?14:16);
     provider.setTextSize(compact?10:phone?11:13);
     for(int i=1;i<card.getChildCount();i++){
@@ -206,7 +206,7 @@ final class TvPage {
       line.setSingleLine();
       line.setIncludeFontPadding(false);
       line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      line.setPadding(gap,a.dp(1),gap,0);
+      line.setPadding(gap,compact?0:a.dp(1),gap,0);
     }
     card.setTooltipText(title.getText());
   }
