@@ -27,7 +27,8 @@ jobs:
           cp index.html *.js *.css app/src/main/assets/fixture/
           # ServiceWorker navigations bypass the WebViewClient fixture.
           # Keep the test renderer on the local, intercepted document.
-          echo '/* Inert offline fixture */' > app/src/main/assets/fixture/sw.js
+          sed -i '/navigator[.]serviceWorker[.]register/d' app/src/main/assets/fixture/index.html
+          ! grep -F 'serviceWorker.register' app/src/main/assets/fixture/index.html
           python - <<'PY'
           from pathlib import Path
           p=Path('app/src/main/java/uk/homecinema/launcher/MainActivity.java')
@@ -101,6 +102,7 @@ jobs:
           adb shell wm size 720x1560
           adb shell wm density 320
           sleep 12
+          trap 'adb logcat -d -s HaloFixture:I' EXIT
           python - <<'PYTHON'
           import re, subprocess as sp, time, xml.etree.ElementTree as ET
           pkg='uk.homecinema.launcher.stable.family'
@@ -133,6 +135,7 @@ jobs:
                       return any(label.casefold()==s.strip().casefold() or (label.startswith('Halo v') and label in s) for s in [n.get('text',''),n.get('content-desc','')])
                   text=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
                   print('Node count',len(nodes),'matched',[l for l in labels if any(match(n,l) for n in nodes)],'additional flags',[l for l in ['Halo Web','v4.6.7','v4.2.8','net::ERR','Webpage not available','Family Organiser','Launcher','Home','Smart Home','Open photos fullscreen','Manage','All shows'] if l in text], 'error codes',re.findall('ERR_[A-Z_]+',text),flush=True)
+                  print('Detected versions',re.findall(r'v[0-9]+[.][0-9]+[.][0-9]+',text),flush=True)
                   if not all(any(match(n,l) for n in nodes) for l in labels):continue
                   print('Clock bounds',[n.get('bounds') for n in nodes if re.fullmatch(r'\d\d:\d\d',n.get('text',''))],flush=True)
                   if click:
