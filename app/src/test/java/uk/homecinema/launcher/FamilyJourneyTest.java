@@ -9,6 +9,13 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyJourneyTest {
+  @Test public void installedFooterKeepsTheWebRevisionIndependent() {
+    String script=MainActivity.footerScript();
+    assertTrue(script.contains("Halo v"+BuildConfig.VERSION_NAME));
+    assertTrue(script.contains("label.dataset.webVersion"));
+    assertFalse(script.contains("Web v"+BuildConfig.VERSION_NAME));
+  }
+
   @Test public void tvBannerIncludesDateAndSunAndExpiresOldWeather() throws Exception {
     for(boolean stale:new boolean[]{false,true}){
       var forecast=new org.json.JSONObject().put("brief","Example 8° · Cloudy · 30% rain")
