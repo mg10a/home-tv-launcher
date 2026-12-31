@@ -1,3 +1,5 @@
+[Review the unpromoted 4.6.5 glass preview](HALO_HANDOVER_4.6.5_PREVIEW.md)
+
 # Halo 4.6.4 / Web 4.2.5 · 31 December 2026
 
 **Expected installed footer · Halo v4.6.4 · Web v4.2.5**. A browser displays Halo Web v4.2.5. Android versionCode 464 uses the existing Family package `uk.homecinema.launcher.stable.family`. Updating the website alone cannot change the installed APK version.
