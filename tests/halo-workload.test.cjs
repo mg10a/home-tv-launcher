@@ -114,8 +114,7 @@ test('timeout stops a sensor request and does not replay a command',async()=>{
  events.visibilitychange();await tick();
  assert.equal(socket.sent.length,2);
 });
-test('a replaced registry cannot authorize a new session or suppress its lookup',async()=>{
- if(baseline)return;
+test('a replaced registry cannot authorize a new session or suppress its lookup',{skip:baseline},async()=>{
  const {ctx,socket,events}=sensors();
  events.visibilitychange();
  const next=ctx.haSocket=transport();
@@ -126,8 +125,7 @@ test('a replaced registry cannot authorize a new session or suppress its lookup'
  events.visibilitychange();await next.answer([{...registry[0],disabled_by:'user'}]);
  assert.deepEqual(next.sent.map(x=>x.type),['config/entity_registry/list','config/entity_registry/list']);
 });
-test('no refresh while syncing or hidden, valid fallback still applies',async()=>{
- if(baseline)return;
+test('no refresh while syncing or hidden, valid fallback still applies',{skip:baseline},async()=>{
  const {ctx,socket,events}=sensors();
  ctx.haStatesReady=false;events.visibilitychange();assert.equal(socket.sent.length,0);
  ctx.haStatesReady=true;events.visibilitychange();ctx.document.hidden=true;
@@ -137,4 +135,58 @@ test('no refresh while syncing or hidden, valid fallback still applies',async()=
  await socket.answer([{entity_id:sensor,state:'18'},{entity_id:'sensor.other',state:'0'}]);
  assert.equal(ctx.haStates[sensor].state,'18');
  assert.equal(ctx.haStates['sensor.other'],undefined);
+});
+test('a staged thermostat edit is bound to the originating connection and sequence',()=>{
+ const source=section('let salusDraftTarget=', 'function salusGaugeDragValue(');
+ const id=source.match(/haStates\['(climate\.[^']+)'\]/)[1];
+ const timers=[],ctx={haSocket:transport(),haVerified:true,haStatesReady:true,WebSocket:{OPEN:1},
+  haStates:{[id]:{state:'heat',attributes:{temperature:18}}},haRequestId:1,haServiceTimers:new Map(),
+  clearTimeout(){},setTimeout(fn,ms){if(ms===2000)timers.push(fn)},salusRender(){},salusNotice(){}};
+ vm.runInNewContext(source,ctx);
+ ctx.salusStageTarget(19);
+ ctx.haSocket=transport();
+ timers.shift()();
+ console.log('commands on replacement socket',ctx.haSocket.sent.length);
+ assert.equal(ctx.haSocket.sent.length,baseline?1:0);
+ if(baseline)return;
+ ctx.salusStageTarget(20);ctx.salusStageTarget(21);
+ timers.shift()();assert.equal(ctx.haSocket.sent.length,0);
+ timers.shift()();assert.equal(ctx.haSocket.sent.length,1);
+ assert.equal(ctx.haSocket.sent[0].service_data.temperature,21);
+ ctx.salusStageTarget(22);ctx.haStates[id].state='unavailable';timers.shift()();
+ assert.equal(ctx.haSocket.sent.length,1);
+});
+test('compact heating tile only changes when displayed readings change',()=>{
+ const file=fs.readFileSync('room-controls.js','utf8');
+ const source=file.slice(file.indexOf('function miniHeating()'),file.indexOf("window.addEventListener('home-states-updated',miniHeating"));
+ const id=source.match(/\['(climate\.[^']+)'\]/)[1];
+ let renders=0,online=true;
+ const state={state:'heat',attributes:{temperature:21,current_temperature:18}};
+ const host={replaceChildren(node){this.firstChild=node;renders++}};
+ const ctx={connected:()=>online,heat:{querySelector:()=>host},stateMap:()=>({[id]:state}),
+  document:{createElementNS(){return {append(){},setAttribute(key,value){this[key]=value}}}}};
+ vm.runInNewContext(source,ctx);
+ for(let i=0;i<52;i++)ctx.miniHeating();
+ assert.equal(renders,baseline?52:1);
+ state.attributes.temperature=20;ctx.miniHeating();assert.match(host.firstChild['aria-label'],/target 20/);
+ online=false;ctx.miniHeating();assert.match(host.firstChild['aria-label'],/unavailable/);
+ online=true;ctx.miniHeating();assert.match(host.firstChild['aria-label'],/Room 18/);
+});
+test('disconnect clears previously live values and disables actions', {skip:baseline},()=>{
+ const {ctx,getElementById}=display();
+ ctx.salusRender();
+ assert.equal(getElementById('salusCurrent').textContent,'20 °C');
+ ctx.haVerified=false;ctx.haStates={};ctx.salusRender();
+ assert.equal(getElementById('salusCurrent').textContent,'— °C');
+ assert.equal(getElementById('salusSetpoint').textContent,'— °C');
+ assert.equal(getElementById('salusGaugeTarget').style.display,'none');
+ assert.equal(getElementById('salusBoost').disabled,true);
+});
+test('a late service result cannot trigger a new full read on another account',{skip:baseline},async()=>{
+ const {ctx,socket,events}=sensors();
+ events.visibilitychange();await socket.answer(registry);
+ assert.equal(socket.sent.at(-1).type,'call_service');
+ const next=ctx.haSocket=transport();
+ await socket.answer(null);
+ assert.equal(next.sent.length,0);
 });

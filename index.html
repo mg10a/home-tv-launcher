@@ -957,7 +957,11 @@ function boostCountdown(){
  b.title=mins?'Estimated remaining time since activation':'Timer elapsed; awaiting Salus state update';
 }
 setInterval(boostCountdown,10000);let haAccessToken=null,haSocket=null,haRequestId=1,haVerified=false,haStatesReady=false,haStates={},haPendingTarget=null,haServiceRequest=null,haHistoryRequest=0,haHistoryWsId=null,haReconnectTimer=null,haRetryCount=0,haServiceTimers=new Map();
-function haConnectionStatus(ok,reason){window.haloQueue?.();haVerified=ok;if(!ok)haStatesReady=false;const b=document.querySelector('.ha-connect-trigger');if(b){b.textContent=ok?(haStatesReady?'✓ HA Connected':'HA syncing…'):'⚙ Connect Home Assistant';b.title=ok?'Home Assistant connected — tap for details':(reason||'Sign in to Home Assistant');b.classList.toggle('ha-connected',ok)}if(!ok){document.querySelectorAll('.offline-pill').forEach(x=>x.textContent='Not connected');if(reason)haProgress(reason)}salusRender();renderPets();window.dispatchEvent(new Event('home-states-updated'));}
+function haConnectionStatus(ok,reason){window.haloQueue?.();haVerified=ok;if(!ok){
+ haStatesReady=false;
+ clearTimeout(salusDebounceTimer);salusDraftTarget=null;salusTargetSequence++;salusDragPointer=null;
+ refreshRoomClimate();refreshRoomLights();
+}const b=document.querySelector('.ha-connect-trigger');if(b){b.textContent=ok?(haStatesReady?'✓ HA Connected':'HA syncing…'):'⚙ Connect Home Assistant';b.title=ok?'Home Assistant connected — tap for details':(reason||'Sign in to Home Assistant');b.classList.toggle('ha-connected',ok)}if(!ok){document.querySelectorAll('.offline-pill').forEach(x=>x.textContent='Not connected');if(reason)haProgress(reason)}salusRender();renderPets();window.dispatchEvent(new Event('home-states-updated'));}
 function haProgress(msg){const e=document.getElementById('haSetupStatus');if(e)e.textContent=msg}
 function haSetStage(id,msg){const e=document.getElementById(id);if(e)e.textContent=msg}
 </script><script src="./ha-auth.js?v=3"></script><script>
@@ -1205,37 +1209,39 @@ function showPetDetails(){document.getElementById('petOverlay').classList.remove
 function closePetDetails(){document.getElementById('petOverlay').classList.add('hidden');document.querySelector('.compact-pets')?.focus()}
 setInterval(()=>{if(typeof haStates!=='undefined')renderPets()},30000);
 function salusRender(){
- const e=haStates['climate.brereton_ds'];if(!e)return;
- const temp=e.attributes.current_temperature,target=salusDraftTarget??e.attributes.temperature,mode=e.state;
+ const e=haStates['climate.brereton_ds']??{state:'unavailable',attributes:{}};
+ const mode=e.state,usable=haVerified&&!['unknown','unavailable'].includes(mode);
+ const temp=usable?e.attributes.current_temperature:null;
+ const target=usable?(salusDraftTarget??e.attributes.temperature):null;
  salusText('salusCurrent',target==null?'— °C':target+' °C');const reading=document.getElementById('salusCurrent');if(reading&&Number.isFinite(Number(target)))reading.style.color=salusTemperatureColour(Number(target));
  const fraction=Number.isFinite(Number(target))?Math.max(0,Math.min(1,(Number(target)-5)/30)):0;
  const fill=document.getElementById('salusGaugeFill'),dot=document.getElementById('salusGaugeDot'),marker=document.getElementById('salusGaugeTarget');if(fill&&dot){
  // Only the coloured arc depends solely on the target. Leave the live
  // marker, controls and confirmations responsive to every state event.
  if(fill.haloFraction!==fraction){
- const ns='http://www.w3.org/2000/svg';
- // Uniform arc-distance sampling avoids the uneven colour stripes of an x-axis gradient.
- const count=Math.max(0,Math.ceil(fraction*180));
- const fragments=document.createDocumentFragment();
- for(let i=0;i<count;i++){
-  const t0=i/180,t1=Math.min(fraction,(i+1)/180+0.0008);
-  const a0=Math.PI*(1-t0),a1=Math.PI*(1-t1);
-  const x0=120+92*Math.cos(a0),y0=125-92*Math.sin(a0);
-  const x1=120+92*Math.cos(a1),y1=125-92*Math.sin(a1);
-  const seg=document.createElementNS(ns,'path');
-  seg.setAttribute('d','M'+x0+' '+y0+' L'+x1+' '+y1);
-  seg.setAttribute('stroke',salusTemperatureColour(5+30*(i+0.5)/180));
-  seg.setAttribute('stroke-width','13');seg.setAttribute('stroke-linecap','butt');
-  fragments.append(seg);
- }
- if(count){const cap=document.createElementNS(ns,'circle');cap.setAttribute('cx','28');cap.setAttribute('cy','125');cap.setAttribute('r','6.5');cap.setAttribute('fill',salusTemperatureColour(5));fragments.prepend(cap)}
- fill.replaceChildren(fragments);
- fill.haloFraction=fraction;
+  const ns='http://www.w3.org/2000/svg';
+  // Uniform arc-distance sampling avoids the uneven colour stripes of an x-axis gradient.
+  const count=Math.max(0,Math.ceil(fraction*180));
+  const fragments=document.createDocumentFragment();
+  for(let i=0;i<count;i++){
+   const t0=i/180,t1=Math.min(fraction,(i+1)/180+0.0008);
+   const a0=Math.PI*(1-t0),a1=Math.PI*(1-t1);
+   const x0=120+92*Math.cos(a0),y0=125-92*Math.sin(a0);
+   const x1=120+92*Math.cos(a1),y1=125-92*Math.sin(a1);
+   const seg=document.createElementNS(ns,'path');
+   seg.setAttribute('d','M'+x0+' '+y0+' L'+x1+' '+y1);
+   seg.setAttribute('stroke',salusTemperatureColour(5+30*(i+0.5)/180));
+   seg.setAttribute('stroke-width','13');seg.setAttribute('stroke-linecap','butt');
+   fragments.append(seg);
+  }
+  if(count){const cap=document.createElementNS(ns,'circle');cap.setAttribute('cx','28');cap.setAttribute('cy','125');cap.setAttribute('r','6.5');cap.setAttribute('fill',salusTemperatureColour(5));fragments.prepend(cap)}
+  fill.replaceChildren(fragments);
+  fill.haloFraction=fraction;
  }
  const angle=Math.PI*(1-fraction);
  dot.setAttribute('cx',String(120+92*Math.cos(angle)));dot.setAttribute('cy',String(125-92*Math.sin(angle)));
-}if(marker&&Number.isFinite(Number(temp))){const f=Math.max(0,Math.min(1,(Number(temp)-5)/30)),angle=Math.PI*(1-f);marker.setAttribute('cx',String(120+92*Math.cos(angle)));marker.setAttribute('cy',String(125-92*Math.sin(angle)));marker.style.display=''}else if(marker)marker.style.display='none';
- const heating=haStates['binary_sensor.brereton_ds_heating']?.state==='on'||e.attributes.hvac_action==='heating';const gauge=document.querySelector('.salus-gauge');gauge?.classList.toggle('salus-heating',heating);const foot=document.querySelector('.salus-v28-foot');if(foot&&!salusNoticeActive)foot.textContent=haVerified?(heating?'♨ Heating':'Idle'):'Offline';
+}if(marker&&temp!=null&&Number.isFinite(Number(temp))){const f=Math.max(0,Math.min(1,(Number(temp)-5)/30)),angle=Math.PI*(1-f);marker.setAttribute('cx',String(120+92*Math.cos(angle)));marker.setAttribute('cy',String(125-92*Math.sin(angle)));marker.style.display=''}else if(marker)marker.style.display='none';
+ const heating=haStates['binary_sensor.brereton_ds_heating']?.state==='on'||e.attributes.hvac_action==='heating';const gauge=document.querySelector('.salus-gauge');gauge?.classList.toggle('salus-heating',heating);const foot=document.querySelector('.salus-v28-foot');if(foot&&!salusNoticeActive)foot.textContent=usable?(heating?'♨ Heating':'Idle'):haVerified?'Unavailable':'Offline';
  salusText('salusTargetDetail','');
  salusText('salusSetpoint',temp==null?'— °C':temp+' °C');const targetReading=document.getElementById('salusSetpoint');if(targetReading)targetReading.style.color=temp!=null&&Number.isFinite(Number(temp))?salusTemperatureColour(Number(temp)):'';
  const available=!['unknown','unavailable'].includes(mode),min=e.attributes.min_temp??5,max=e.attributes.max_temp??35,ready=haVerified&&available&&haSocket?.readyState===WebSocket.OPEN&&target!=null&&Number.isFinite(Number(target));
@@ -1277,20 +1283,24 @@ function salusStageTarget(value){
  const min=Number(e.attributes.min_temp??5),max=Number(e.attributes.max_temp??35);
  if(!Number.isFinite(value))return;
  salusDraftTarget=Math.max(min,Math.min(max,Math.round(value*2)/2));
- salusTargetSequence++;
+ const sequence=++salusTargetSequence,socket=haSocket;
  clearTimeout(salusDebounceTimer);
  salusRender();
- salusDebounceTimer=setTimeout(()=>salusCommitTarget(salusTargetSequence),2000);
+ salusDebounceTimer=setTimeout(()=>salusCommitTarget(sequence,socket),2000);
 }
 function salusAdjust(delta){
  const e=haStates['climate.brereton_ds'];
  if(!e)return;
  salusStageTarget(Number(salusDraftTarget??e.attributes.temperature)+delta);
 }
-function salusCommitTarget(sequence){
+function salusCommitTarget(sequence,socket){
  if(sequence!==salusTargetSequence||salusDraftTarget==null)return;
- if(!haVerified||haSocket?.readyState!==WebSocket.OPEN){salusDraftTarget=null;salusRender();salusNotice('Offline · target not sent',4500);return}
  const next=salusDraftTarget,e=haStates['climate.brereton_ds'];
+ // Never transfer a queued adjustment to a replacement session.
+ if(socket!==haSocket||!haVerified||!haStatesReady||socket?.readyState!==WebSocket.OPEN||
+    !e||['unknown','unavailable'].includes(e.state)){
+  salusDraftTarget=null;salusRender();salusNotice('Connection or reading changed · target not sent',4500);return;
+ }
  if(Number(e?.attributes?.temperature)===next){salusDraftTarget=null;salusRender();return}
  const id=haRequestId++;salusTargetRequests.set(id,sequence);
  haServiceTimers.set(id,setTimeout(()=>{haServiceTimers.delete(id);salusTargetRequests.delete(id);if(sequence===salusTargetSequence){salusDraftTarget=null;salusRender();salusNotice('Target response timed out · showing reported temperature',6500)}},15000));
@@ -1480,12 +1490,26 @@ function refreshRoomClimate(){
 }
 
 const lightRoomAliases={'Living Room':['living room','lounge'],'Master Bedroom':['master bedroom','master room'],'Kitchen':['kitchen'],'Office':['office'],'Garage':['garage'],'Outhouse':['outhouse'],'Spare Bedroom':['spare bedroom','box room']};
-function roomLights(name,states=Object.values(haStates)){const aliases=lightRoomAliases[name]||[name.toLowerCase()];return states.filter(e=>e.entity_id?.startsWith('light.')&&aliases.some(a=>{const label=String(e.attributes?.friendly_name||e.entity_id.slice(6)).toLowerCase();return label===a||label.startsWith(a+' ')||label.startsWith(a+' -')||label.startsWith(a+'_')}))}
+function roomLights(name,candidates=Object.values(haStates)){
+ const aliases=lightRoomAliases[name]||[name.toLowerCase()];
+ return candidates.filter(e=>{
+  if(!e.entity_id?.startsWith('light.'))return false;
+  const label=String(e.attributes?.friendly_name||e.entity_id.slice(6)).toLowerCase();
+  return aliases.some(a=>label===a||label.startsWith(a+' ')||label.startsWith(a+'_'));
+ });
+}
 function refreshRoomLights(){
  const rows=document.querySelectorAll('#homeRoomGrid .home-room');
  if(!rows.length)return;
  const candidates=Object.values(haStates).filter(e=>e.entity_id?.startsWith('light.'));
- rows.forEach(b=>{const name=b.querySelector('strong')?.textContent,info=b.querySelector('.room-info');if(!info||b.disabled)return;const lights=roomLights(name,candidates),available=lights.filter(e=>['on','off'].includes(e.state));info.textContent=lights.length?'💡 '+available.filter(e=>e.state==='on').length+' / '+available.length+' on':'💡 View lights'})}
+ rows.forEach(b=>{
+  const name=b.querySelector('strong')?.textContent,info=b.querySelector('.room-info');
+  if(!info||b.disabled)return;
+  const lights=roomLights(name,candidates),available=lights.filter(e=>['on','off'].includes(e.state));
+  const label=lights.length?'💡 '+available.filter(e=>e.state==='on').length+' / '+available.length+' on':'💡 View lights';
+  if(info.textContent!==label)info.textContent=label;
+ });
+}
 function openRoomLights(name){
  showRooms('lighting');document.getElementById('roomsTitle').textContent=name+' · Lights';
  const grid=document.getElementById('roomCards');grid.replaceChildren();
@@ -2097,6 +2121,6 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',photoVisibility);
 new MutationObserver(photoVisibility).observe(document.body,{attributes:true,attributeFilter:['data-home-screen']});
 photoSchedule(0);
-</script><script src="./eufy-night.js?v=1"></script><script src="./weather.js?v=14"></script><script src="./groobox-images.js?v=3"></script><script src="./home-screens.js?v=23"></script><script src="./samsung-links.js?v=2"></script><script src="./samsung-food.js?v=3"></script><script src="./samsung-planner.js?v=3"></script><script src="./family-calendar.js?v=13"></script><script src="./sensor-refresh.js?v=2"></script><script src="./coffee-controls.js?v=6"></script><script src="./kia-refresh.js?v=2"></script><script src="./kia-controls.js?v=8"></script><script src="./room-controls.js?v=11"></script><script src="./location-map.js?v=3"></script><script src="./view-state.js?v=9"></script><script src="./family-tasks.js?v=6"></script><script src="./climate-comparison.js?v=1"></script><link rel="stylesheet" href="./organiser-fit.css?v=5"><script src="./family-shopping.js?v=3"></script><script src="./modal-controls.js?v=1"></script><script src="./pet-portraits.js?v=1"></script><script src="./pet-timeline.js?v=2"></script><link rel="stylesheet" href="./vtech-app.css?v=3"><script src="./baby-camera.js?v=3"></script><script src="./ha-remote-focus.js?v=1"></script><link rel="stylesheet" href="./tv-remote.css?v=3"><script src="./tv-remote.js?v=1"></script><link rel="stylesheet" href="./halo-home.css?v=11"><script src="./halo-home.js?v=10"></script></body></html>
+</script><script src="./eufy-night.js?v=1"></script><script src="./weather.js?v=14"></script><script src="./groobox-images.js?v=3"></script><script src="./home-screens.js?v=23"></script><script src="./samsung-links.js?v=2"></script><script src="./samsung-food.js?v=3"></script><script src="./samsung-planner.js?v=3"></script><script src="./family-calendar.js?v=13"></script><script src="./sensor-refresh.js?v=2"></script><script src="./coffee-controls.js?v=6"></script><script src="./kia-refresh.js?v=2"></script><script src="./kia-controls.js?v=8"></script><script src="./room-controls.js?v=12"></script><script src="./location-map.js?v=3"></script><script src="./view-state.js?v=9"></script><script src="./family-tasks.js?v=6"></script><script src="./climate-comparison.js?v=1"></script><link rel="stylesheet" href="./organiser-fit.css?v=5"><script src="./family-shopping.js?v=3"></script><script src="./modal-controls.js?v=1"></script><script src="./pet-portraits.js?v=1"></script><script src="./pet-timeline.js?v=2"></script><link rel="stylesheet" href="./vtech-app.css?v=3"><script src="./baby-camera.js?v=3"></script><script src="./ha-remote-focus.js?v=1"></script><link rel="stylesheet" href="./tv-remote.css?v=3"><script src="./tv-remote.js?v=1"></script><link rel="stylesheet" href="./halo-home.css?v=11"><script src="./halo-home.js?v=10"></script></body></html>
 
 
