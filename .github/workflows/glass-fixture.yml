@@ -1,0 +1,53 @@
+name: Isolated palette fixture
+on:
+  push:
+    branches: [review/halo-466-visual]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a77bfefa67009199df91dc35c24493a2754d08b0
+          path: original
+          persist-credentials: false
+      - run: python -m pip install playwright==1.51.0
+      - shell: python
+        run: |
+          exec(open('tests/halo-ux.py').read().split('with sync_playwright()')[0])
+          with sync_playwright() as pw:
+            b=pw.chromium.launch(executable_path=shutil.which('google-chrome'))
+            for tag,folder in [('before','original'),('after','.')]:
+              root=Path(folder)
+              p=b.new_page(viewport=dict(width=695,height=324),service_workers='block',timezone_id='Europe/London')
+              p.route('**/*',serve)
+              p.clock.set_fixed_time('2026-12-31T09:30:00Z')
+              p.add_init_script("""localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:2,pins:['tasks','shopping']}))""")
+              p.goto('https://halo.test/index.html')
+              p.evaluate("""()=>{navigateHome('family');
+                document.querySelector('.dash-top-info [data-weather-summary]').textContent='Cloudy · 6°';
+                document.querySelectorAll('.birthday-list,.birthday-items').forEach(el=>el.replaceChildren());
+                document.querySelectorAll('img').forEach(el=>el.removeAttribute('src'));}""")
+              p.screenshot(path='preview/'+tag+'-organiser.png')
+              p.evaluate('openFamilyTasks()')
+              p.screenshot(path='preview/'+tag+'-tasks.png')
+              p.keyboard.press('Escape')
+              p.evaluate('openCalendar()')
+              p.screenshot(path='preview/'+tag+'-calendar.png')
+              p.keyboard.press('Escape')
+              p.evaluate("navigateHome('home')")
+              p.evaluate("""()=>{document.querySelectorAll('.home-room strong').forEach((el,i)=>el.textContent='Room '+(1+i));
+                document.querySelectorAll('.compact-pets,.kia-placeholder,.kia-card').forEach(el=>el.textContent='Device preview');}""")
+              p.screenshot(path='preview/'+tag+'-smart.png')
+              p.close()
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glass-fixture
+          path: preview/*.png
+          retention-days: 1
