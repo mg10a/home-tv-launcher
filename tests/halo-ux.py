@@ -297,6 +297,8 @@ def highlight_return(browser):
         import json
         p.add_init_script("localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:3,pins:"+json.dumps(pins)+"}))")
         p.goto('https://halo.test/index.html')
+        assert p.locator('#haloCards [data-id=range]').count()==0
+        p.evaluate('haloNativeReady(false)')
         for key in pins:
             print('Highlight',key,flush=True)
             card=p.locator('#haloCards [data-id='+key+']')
