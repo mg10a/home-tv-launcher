@@ -1,0 +1,68 @@
+name: Compare hosted Halo release
+on:
+  push:
+    branches: [review/halo-web-429-live]
+    paths: [.github/workflows/host-baseline.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          import time
+          from urllib.request import urlopen
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          import re
+          html = Path('index.html').read_bytes()
+          assert b'data-web-version="4.2.9"' in html
+          base = 'https://mg10a.github.io/home-tv-launcher/'
+          def check(item):
+              file, url = item
+              for attempt in range(10):
+                  with urlopen(base+url,timeout=20) as r:
+                      if r.read()==Path(file).read_bytes(): return
+                  time.sleep(8)
+              raise AssertionError(file)
+          assets = re.findall(r'(?:src|href)="\./([\w.-]+\.(?:css|js))(\?v=[\w.-]+)"', html.decode())
+          assert len(assets)==39
+          with ThreadPoolExecutor(4) as pool:
+              list(pool.map(check,[('index.html',''),('index.html','?v=4.6.7')]+[(name,name+rev) for name,rev in assets]))
+          print('Root, installed launch URL and all 39 linked assets match.')
+          PY
+      - name: Check published dashboard before and after reload
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+            try{
+              for(const [width,height] of [[360,800],[744,360],[1280,800],[1920,1080]]){
+                const p=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+                await p.route('**/*',route=>route.request().url().startsWith('https://mg10a.github.io/home-tv-launcher/')?route.continue():route.abort());
+                await p.goto('https://mg10a.github.io/home-tv-launcher/?v=4.6.7');
+                for(let pass=0;pass<2;pass++){
+                  if(pass)await p.reload();
+                  for(const key of ['tv','home','family','launcher']){
+                    await p.locator('#homeScreenNav [data-home-screen="'+key+'"]').click({timeout:5000});
+                    assert.equal(await p.locator('body').getAttribute('data-home-screen'),key);
+                  }
+                  const label=p.locator('main.shell > .footer > span:first-child');
+                  assert.equal(await label.textContent(),'Halo Web v4.2.9');
+                  const b=await label.boundingBox();
+                  assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1);
+                }
+                console.log('Verified tabs and footer',width,height);
+                await p.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+
