@@ -25,6 +25,15 @@ final class TvPage {
     {0xff26161f,0xff502936,0xffff9a99},
     {0xff1a1832,0xff36315b,0xffc7afff}
   };
+  static int[] palette(int index){
+    return PALETTES[index>=0 && index<PALETTES.length?index:0];
+  }
+  static int[] savedPalette(android.content.Context host){
+    try{
+      String saved=host.getSharedPreferences("family",0).getString("tvPage","{}");
+      return palette(new JSONObject(saved).optInt("theme",0));
+    }catch(JSONException|ClassCastException ignored){return palette(0);}
+  }
   final int bg,panel,accent;
   TvPage(FamilyActivity activity) {
     a=activity;
@@ -41,7 +50,7 @@ final class TvPage {
     catch(Exception ignored) { settings=new JSONObject(); }
     prefs=settings;
     int index=prefs.optInt("theme",0);
-    int[] scheme=PALETTES[index>=0 && index<PALETTES.length?index:0];
+    int[] scheme=palette(index);
     bg=scheme[0]; panel=scheme[1]; accent=scheme[2];
   }
 
@@ -53,9 +62,24 @@ final class TvPage {
   }
   static final String FRAME="halo.return.frame";
   private boolean leaving;
+  private LinearLayout railView;
+  private void selectDestination(String destination){
+    // Give immediate feedback even when the dashboard renderer is waking up.
+    if(railView==null)return;
+    int index=switch(destination){case "launcher"->0;case "home"->2;case "family"->3;default->-1;};
+    if(index<0)return;
+    Button tv=(Button)railView.getChildAt(1), next=(Button)railView.getChildAt(index);
+    tv.setSelected(false);next.setSelected(true);
+    a.style(tv,panel);fitButton(tv);
+    a.style(next,accent);fitButton(next);
+    tv.setPressed(false);next.setPressed(false);
+    tv.setTextColor(Color.WHITE);next.setTextColor(Color.BLACK);
+    railView.getOverlay().clear();
+  }
   void go(String destination) {
     if(leaving)return;
     leaving=true;
+    if(!a.manage)selectDestination(destination);
     Intent result=new Intent().putExtra("destination",destination);
     if(!"apps".equals(destination)&&!a.manage){
       ViewGroup content=a.findViewById(android.R.id.content);
@@ -91,6 +115,7 @@ final class TvPage {
   }
   void rail(LinearLayout root) {
     LinearLayout nav=a.layout(false);
+    railView=nav;
     root.addView(nav);
     button(nav,"Home",()->go("launcher"));
     Button tv=button(nav,"TV",()->{a.filter=0; a.render();});

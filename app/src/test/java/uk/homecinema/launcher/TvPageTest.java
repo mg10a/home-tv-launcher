@@ -11,6 +11,19 @@ import static org.junit.Assert.*;
 @Config(sdk=28)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class TvPageTest {
+  @Test public void startupReadsOnlyTheExistingPaletteAndHandlesInvalidValues(){
+    android.content.Context host=RuntimeEnvironment.getApplication();
+    var prefs=host.getSharedPreferences("family",0);
+    for(int i=0;i<TvPage.PALETTES.length;i++){
+      String json="{\"theme\":"+i+"}";
+      prefs.edit().putString("tvPage",json).commit();
+      assertArrayEquals(TvPage.PALETTES[i],TvPage.savedPalette(host));
+      assertEquals(json,prefs.getString("tvPage",""));
+    }
+    prefs.edit().putString("tvPage","invalid").commit();
+    assertArrayEquals(TvPage.PALETTES[0],TvPage.savedPalette(host));
+  }
+
   @Test public void moveUndoAndStaleUndo() throws Exception {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
     intent.putExtra(TvPage.CONFIG,"{}");
@@ -45,6 +58,12 @@ public class TvPageTest {
       a.manage=true;a.render();a.onBackPressed();
       assertFalse(a.manage);
       assertFalse(a.isFinishing());
+      // Manage just recreated the native page. Measure it before exiting,
+      // as Android does before the next physical Back press.
+      var root=((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(720,android.view.View.MeasureSpec.EXACTLY),
+                   android.view.View.MeasureSpec.makeMeasureSpec(1560,android.view.View.MeasureSpec.EXACTLY));
+      root.layout(0,0,720,1560);
       a.onBackPressed();
       assertTrue(a.isFinishing());
       assertEquals(original,a.lib.previous);

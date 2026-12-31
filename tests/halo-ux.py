@@ -427,7 +427,7 @@ def continuity(browser):
         card.click()
         assert home.get_attribute('data-home-screen')=='launcher'
         assert p.locator('dialog[open]').is_visible()
-        glass(p.locator('dialog[open]'),'base',81)
+        glass(p.locator('dialog[open]'),'base',94)
         p.keyboard.press('Escape')
         assert card.evaluate('b=>document.activeElement===b')
     for dest in ['launcher','tv','home','family','home','tv','launcher']:

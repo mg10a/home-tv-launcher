@@ -63,14 +63,14 @@ public final class MainActivity extends Activity {
     launchUrl=LAUNCHER+"&launch="+UUID.randomUUID();
     web.loadUrl(launchUrl,Collections.singletonMap("Cache-Control","no-cache"));
   }
-  private void startupPanel(){
+  private void startupPanel(int[] palette){
     opening=new LinearLayout(this);
     opening.setOrientation(LinearLayout.VERTICAL);
     opening.setGravity(android.view.Gravity.CENTER);
-    opening.setBackgroundColor(0xff101b2d);
+    opening.setBackgroundColor(palette[0]);
     opening.setClickable(true);
     TextView title=new TextView(this);
-    title.setText("Halo");title.setTextColor(0xff66d5be);title.setTextSize(32);
+    title.setText("Halo");title.setTextColor(palette[2]);title.setTextSize(32);
     opening.addView(title);
     openingText=new TextView(this);
     openingText.setTextColor(Color.WHITE);openingText.setTextSize(16);
@@ -80,6 +80,8 @@ public final class MainActivity extends Activity {
     opening.addView(openingText);
     retry=new Button(this);
     retry.setText("Retry");
+    retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette[2]));
+    retry.setTextColor(Color.BLACK);
     retry.setOnClickListener(v->{web.stopLoading();openDashboard();});
     opening.addView(retry);
     addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
@@ -124,7 +126,9 @@ public final class MainActivity extends Activity {
       };
       returnCover.layout(0,0,web.getWidth(),web.getHeight());
       web.getOverlay().add(returnCover);
-      mainHandler.postDelayed(expireCover,300);
+      // A watchdog only. Normal returns reveal immediately on the renderer
+      // callback. A new input or rotation also releases the cover immediately.
+      mainHandler.postDelayed(expireCover,2000);
     }
     WebView dashboard=web;
     String route="window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+(cover?","+id:"")+")";
@@ -145,8 +149,9 @@ public final class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
-    web.setBackgroundColor(0xff101b2d);
-    startupPanel();
+    int[] palette=TvPage.savedPalette(this);
+    web.setBackgroundColor(palette[0]);
+    startupPanel(palette);
     fitWebViewsToWindow();
     updateSystemBars(getResources().getConfiguration());
     WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setMediaPlaybackRequiresUserGesture(false);
@@ -330,7 +335,20 @@ public final class MainActivity extends Activity {
     host.getWindow().getDecorView().setSystemUiVisibility(flags);
   }
 
+  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+    if(returnCover!=null && event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)
+      revealReturn(returnId);
+    return super.dispatchTouchEvent(event);
+  }
+
+  @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+    if(returnCover!=null && event.getAction()==android.view.KeyEvent.ACTION_DOWN)
+      revealReturn(returnId);
+    return super.dispatchKeyEvent(event);
+  }
+
   @Override public void onConfigurationChanged(Configuration config) {
+    revealReturn(returnId);
     super.onConfigurationChanged(config);
     updateSystemBars(config);
   }

@@ -37,7 +37,7 @@ window.haloSlide=(from,to,hold)=>{
  if(hold){
   held=hold;
   for(const a of [motion,glint])if(a){a.pause();a.currentTime=0}
-  releaseTimer=setTimeout(()=>window.haloReveal(hold),350);
+  releaseTimer=setTimeout(()=>window.haloReveal(hold),2200);
  }
 };
 function modalOpen(){return [...document.querySelectorAll('dialog[open],[role="dialog"]')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')}
