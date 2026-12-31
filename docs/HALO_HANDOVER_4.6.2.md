@@ -1,10 +1,39 @@
-# Halo 4.6.2 / Web 4.2.2 · 30 December 2026
+# Halo 4.6.2 / Web 4.2.3 · 31 December 2026
 
-The release footer is **Halo v4.6.2 · Web v4.2.2**. Android versionCode 462 retains the existing Family package and key. Compare main and release/halo-family before editing. See the [previous release](HALO_HANDOVER_4.6.1.md) and [Family signing guide](HALO_FAMILY_SIGNING.md).
+**Current public footer · Halo v4.6.2 · Web v4.2.3**. Browser only shows Halo Web v4.2.3. The Family APK remains Android 462. No new installation is needed. A cold reopen or reload should fetch the hosted revision. Do not clear storage, sign out or remove the original Halo.
 
-## Resume here · 31 December 2026
+## Resume on 3 January 2027
 
-The four-screen design and both reviews are complete. The [4.6.0 appearance and rollback guide](HALO_HANDOVER_4.6.0.md) covers themes, two pins, automatic highlights, Classic and Shows-first. Earlier proposals and version numbers are historical. The [release instructions](../AGENTS.md) still apply. At this check, main and release/halo-family had identical application code. Only README and this handover differed. Recheck both heads, their diff, the hosted page and build results next time.
+The owner has used the S26 only. Confirm its installed footer and carry forward only the individual results the owner confirms. Tablet and Chromecast testing resumes on 3 January. Start with S26 landscape, then Galaxy Tab A9+, then Chromecast 4K with LG TV. Keep automated, emulator and physical evidence separate. Follow the [January checklist](HALO_HANDOVER_4.5.5.md) and the original 4.6.2 checklist below. Keep the original app until settings have been compared.
+
+### What went live
+
+The owner approved only Web 4.2.3. [Promoted source](https://github.com/mg10a/home-tv-launcher/commit/4c7cdf4490ece607f27fb4443ac3d04840d45aae) includes the preference recovery and task editor work described below. Save prompts for missing favourites, local errors use one message, Add focuses Title and submitted fields lock while saving. A failed operation retains the draft and checks the list before another attempt. Closing a pending editor does not cancel its request.
+
+The [hosted check](https://github.com/mg10a/home-tv-launcher/actions/runs/52921964393) matched the root, versioned launch URL and 39 referenced scripts and styles against the release. All four destinations and footer after reload passed at 695 × 324, 360 × 800, 800 × 1280, 1280 × 800, 960 × 540 and 1920 × 1080. The exact candidate passed [Android release checks](https://github.com/mg10a/home-tv-launcher/actions/runs/52921747414) and [173 regression tests](https://github.com/mg10a/home-tv-launcher/actions/runs/52921747345). Main passed [dashboard](https://github.com/mg10a/home-tv-launcher/actions/runs/52921957649), [recovery](https://github.com/mg10a/home-tv-launcher/actions/runs/52921957780), [remote navigation](https://github.com/mg10a/home-tv-launcher/actions/runs/52921957680) and [calendar](https://github.com/mg10a/home-tv-launcher/actions/runs/52921957654) checks. No new emulator or household test was conducted.
+
+The signing branch remains at d5585e7b. Main now differs in website files, tests and documentation. Compare both heads again before editing. Carry the hosted changes forward when preparing a future approved Family release. Follow [AGENTS.md](../AGENTS.md) and the [signing guide](HALO_FAMILY_SIGNING.md). Web rollback requires reviewed sources and a new web revision.
+
+### S26 reports and separate preview
+
+The following observations predate acceptance of the new web release. None is marked resolved on hardware. [Review branch](https://github.com/mg10a/home-tv-launcher/tree/review/halo-tab-continuity) contains proposed changes only. Do not install CI artifacts. The Android preview number is reserved for testing. Obtain approval before any further promotion and increment the web revision for any new hosted release.
+
+1. Home → TV works. TV → Smart Home appears to expose Home and move backwards. Smart Home → Organiser replaces the panel abruptly. Check swipe direction both ways, quick reversals, tab taps, Back and reduced motion. TV is a separate Android activity. The review coordinates its return with the WebView, with a bounded wait. Verify actual frames on Samsung.
+2. Colour schemes miss some dialogs, Kia Connect and Sensor history. In a non-default palette inspect both cards, dialogs, headings, focus, pending states, warnings and contrast. Recheck Mint and Classic. Native picker colours and system dialogs need separate inspection.
+3. Home and TV should show time, date and weather consistently with Smart Home and Organiser. Check rotation, larger text, cold Shows-first, offline state, weather updates and return from playback. The preview uses a compact date and temperature. Native TV uses a launch snapshot with a 30-minute expiry and a placeholder when unavailable. Confirm 12 logos and both shelves still fit.
+4. Every Home highlight should open a modal and dismiss to Home with the original focus. Check tasks, shopping, calendar, room, heating, pet care, vehicle, connection and summary states. Recent shows should require an explicit choice to leave Home. Test Close, Back, refreshed content and shared-screen privacy.
+
+[Preview Android build and tests](https://github.com/mg10a/home-tv-launcher/actions/runs/52922490546) passed, including a fresh and expired temperature fixture. Signing was skipped. The [final dashboard regression](https://github.com/mg10a/home-tv-launcher/actions/runs/52922601589) passed 173/173. The [isolated browser checks](https://github.com/mg10a/home-tv-launcher/actions/runs/52922601559) covered Home focus return after dismissal of seven highlights, vehicle privacy in shared mode, Golden Hour on both named cards, compact headers and directional animation requests. Those checks use anonymous fixtures. They do not measure actual Android transition frames, live weather or every dialog. Review the short status summary, explicit Recent action and private versus shared content before promotion. No further build is authorised for installation.
+
+Preserve Netflix TV. Explore NOW Ireland separately from 3 January as detailed below. No live TV actions or Home Assistant changes without explicit approval. Samsung automation remains paused. No Accessibility automation. Keep household details private.
+
+## Original Android 4.6.2 release notes · 30 December 2026
+
+The original release footer was **Halo v4.6.2 · Web v4.2.2**. Android versionCode 462 retains the existing Family package and key. Compare main and release/halo-family before editing. See the [previous release](HALO_HANDOVER_4.6.1.md) and [Family signing guide](HALO_FAMILY_SIGNING.md).
+
+## Historical baseline before Web 4.2.3
+
+The four-screen design and both reviews are complete. The [4.6.0 appearance and rollback guide](HALO_HANDOVER_4.6.0.md) covers themes, two pins, automatic highlights, Classic and Shows-first. Earlier proposals and version numbers are historical. The [release instructions](../AGENTS.md) still apply. At the original Android release the code matched across branches. Use the updated branch comparison above.
 
 The signed update was supplied as `Halo-4.6.2-signed.zip`. Installation on household devices is unconfirmed. The screenshots that prompted this release predate it. Do not mark the fixes accepted based on those screenshots. Before asking for more tests, confirm the installed footer and what the owner has already checked on each device. Record browser and automated results, emulator evidence and physical results separately. Start with S26 landscape and compare Home and TV after rotation and after returning from playback. Verify saved programmes are visible beside Recent without scrolling at normal text size. Continue with the tablet and TV checklist below.
 
@@ -42,11 +71,11 @@ The [offline signed upgrade](https://github.com/mg10a/home-tv-launcher/actions/r
 
 [Confirmed landscape on the same signed APK](https://github.com/mg10a/home-tv-launcher/actions/runs/52852232975) after waiting for the emulator launcher and rotating in the foreground. Android reported rotation 0 at 720 × 1560 and rotation 1 at 1560 × 720. Home and TV had identical 1560 × 720 bounds. The native tabs started 2 physical pixels from the top, with a left cutout inset. Appearance, app shortcuts, TV controls and Back passed. This is a disposable Android 15 phone emulator. No physical Samsung or Chromecast result is implied.
 
-## Editor recovery review · 31 December 2026 · unpromoted
+## Editor recovery evidence · promoted in Web 4.2.3
 
 The owner has tried Halo on the S26 only. The installed footer and individual outcomes still need confirmation. Tablet and Chromecast access resumes 3 January. Keep physical checks open. No new emulator run, live TV operation or Home Assistant change in this review.
 
-Review branch `review/halo-editor-recovery` keeps the production version labels. No release is approved. Before any hosted release increment the independent web revision, recheck cache references, rerun release checks and confirm the hosted footer after deployment. No Android source or signing changes. Preserve the original installation for the settings comparison.
+The initial review was isolated on `review/halo-editor-recovery`. The hosted revision was incremented for promotion. No Android source or signing changes. Preserve the original installation for the settings comparison.
 
 The review assumes that household members frequently add tasks and personalise Home. Frequency is inferred from the controls, without usage tracking. The dashboard runs in both browsers and Halo. Native Shows, provider links and remote scripts are unchanged.
 
