@@ -24,6 +24,10 @@ function connectHaSocket(base){
    if(!document.hidden&&haSocket===ws&&haGetStatesRequestId!==null)fail('Device snapshot timed out');
   },25000);
  }
+ ws.haloSuspend=()=>{
+  clearTimeout(probe);probe=null;
+  haHeartbeatPending=null;
+ };
  ws.haloResume=()=>{
   if(document.hidden||!haVerified||probe||failed)return;
   ping();
@@ -107,5 +111,5 @@ function resumeHaTransport(){
  if(haSocket?.readyState===WebSocket.OPEN){haSocket.haloResume?.();return}
  connectHaSocket(haStoredUrl());
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHaTransport()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)haSocket?.haloSuspend?.();else resumeHaTransport()});
 window.addEventListener('online',resumeHaTransport);

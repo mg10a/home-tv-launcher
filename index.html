@@ -2031,7 +2031,15 @@ function photoClear(){
  const img=document.getElementById('launcherPhoto');img.hidden=true;img.removeAttribute('src');if(photoObjectUrl)URL.revokeObjectURL(photoObjectUrl);photoObjectUrl=null;
  document.getElementById('photoEmpty').hidden=false;
 }
-function photoSchedule(delay=15000){clearTimeout(photoTick);photoTick=setTimeout(photoRefresh,delay)}
+function photoSchedule(delay=15000){
+ clearTimeout(photoTick);
+ if(photoVisible()&&!photoPaused)photoTick=setTimeout(photoRefresh,delay);
+}
+// Keep the previous image steady while the incoming page is sliding.
+function photoVisibility(){
+ if(!photoVisible()){clearTimeout(photoTick);photoRequest++;photoAbort?.abort()}
+ else photoSchedule(photoObjectUrl?500:220);
+}
 async function photoRefresh(){
  if(!photoVisible()||photoPaused){photoSchedule();return}
  const status=document.getElementById('photoStatus'),empty=document.getElementById('photoEmptyDetail'),albums=photoActiveAlbums();
@@ -2077,8 +2085,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'||e.key==='BrowserBack'){e.preventDefault();e.stopImmediatePropagation();closePhotoFullscreen()}
  if(e.key==='Tab'){const controls=[...document.querySelectorAll('#photoStage button')].filter(x=>x.getClientRects().length);if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus()}}
 },true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){photoRequest++;photoAbort?.abort();clearTimeout(photoTick)}else photoSchedule(0)});
-new MutationObserver(()=>{if(!photoVisible()){photoRequest++;photoAbort?.abort()}else photoSchedule(0)}).observe(document.querySelector('main.shell'),{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',photoVisibility);
+new MutationObserver(photoVisibility).observe(document.body,{attributes:true,attributeFilter:['data-home-screen']});
 photoSchedule(0);
 </script><script src="./eufy-night.js?v=1"></script><script src="./weather.js?v=14"></script><script src="./groobox-images.js?v=3"></script><script src="./home-screens.js?v=23"></script><script src="./samsung-links.js?v=2"></script><script src="./samsung-food.js?v=3"></script><script src="./samsung-planner.js?v=3"></script><script src="./family-calendar.js?v=13"></script><script src="./sensor-refresh.js?v=1"></script><script src="./coffee-controls.js?v=6"></script><script src="./kia-refresh.js?v=2"></script><script src="./kia-controls.js?v=8"></script><script src="./room-controls.js?v=11"></script><script src="./location-map.js?v=3"></script><script src="./view-state.js?v=9"></script><script src="./family-tasks.js?v=6"></script><script src="./climate-comparison.js?v=1"></script><link rel="stylesheet" href="./organiser-fit.css?v=5"><script src="./family-shopping.js?v=3"></script><script src="./modal-controls.js?v=1"></script><script src="./pet-portraits.js?v=1"></script><script src="./pet-timeline.js?v=2"></script><link rel="stylesheet" href="./vtech-app.css?v=3"><script src="./baby-camera.js?v=3"></script><script src="./ha-remote-focus.js?v=1"></script><link rel="stylesheet" href="./tv-remote.css?v=3"><script src="./tv-remote.js?v=1"></script><link rel="stylesheet" href="./halo-home.css?v=11"><script src="./halo-home.js?v=10"></script></body></html>
 
