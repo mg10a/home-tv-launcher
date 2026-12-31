@@ -3,7 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start with the [Halo 4.6.6 and Web 4.2.7 handover](docs/HALO_HANDOVER_4.6.6.md).
+Start with the [Halo 4.6.7 and Web 4.2.8 release handover](docs/HALO_HANDOVER_4.6.7.md).
+
+Previous · [Halo 4.6.6 and Web 4.2.7 handover](docs/HALO_HANDOVER_4.6.6.md).
 
 See the [Halo 4.6.5 and Web 4.2.6 handover](docs/HALO_HANDOVER_4.6.5.md).
 
