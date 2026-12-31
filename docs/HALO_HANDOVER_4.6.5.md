@@ -1,3 +1,5 @@
+[Next review · TV returns and theme coverage](HALO_HANDOVER_4.6.6_PREVIEW.md)
+
 # Halo 4.6.5 / Web 4.2.6 · 31 December 2026
 
 **Expected installed footer · Halo v4.6.5 · Web v4.2.6**. A browser displays Halo Web v4.2.6. The website updates independently. The older 4.6.4 installation can display Web 4.2.6 before the APK is updated.
