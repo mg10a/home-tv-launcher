@@ -68,3 +68,48 @@ test('a session replacement drops previous readings and rejects late snapshots',
  next.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[{entity_id:'sensor.after'}]});
  assert.deepEqual(Object.keys(c.haStates),['sensor.after']);
 });
+
+test('one foreground probe survives a delayed old pong and never replays controls',()=>{
+ const {connect,c,events,timeouts,intervals}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});
+ ws.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[]});
+ [...intervals.values()][0].f();
+ const old=c.haHeartbeatPending,n=ws.sent.length;
+ for(let i=0;i<5;i++){events.visibilitychange();events.online()}
+ assert.deepEqual(ws.sent.slice(n).map(x=>x.type),['ping']);
+ ws.message({type:'pong',id:old});
+ const check=[...timeouts.values()].find(x=>x.ms===15000);
+ ws.message({type:'pong',id:c.haHeartbeatPending});
+ check.f();
+ assert.equal(c.haSocket,ws);
+});
+test('silent resume is retired once even if close never arrives',()=>{
+ const {c,connect,events,timeouts}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});events.online();
+ [...timeouts.values()].find(x=>x.ms===15000).f();
+ assert.equal(c.haSocket,null);assert.equal(c.haVerified,false);
+ ws.onclose({code:1006});assert.equal(c.haDisconnectCount,1);
+ const retry=[...timeouts.values()].find(x=>x.ms===1500);
+ retry.f();const current=c.haSocket;
+ ws.message({type:'auth_ok'});assert.equal(c.haVerified,false);
+ assert.notEqual(current,ws);assert.deepEqual(current.sent,[]);
+});
+test('missing snapshot has a deadline and hidden sockets get a new chance on wake',()=>{
+ const {c,connect,events,timeouts}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});const old=c.haGetStatesRequestId;
+ c.document.hidden=true;
+ [...timeouts.values()].find(x=>x.ms===25000).f();assert.equal(c.haSocket,ws);
+ c.document.hidden=false;events.visibilitychange();
+ assert.notEqual(c.haGetStatesRequestId,old);
+ ws.message({type:'result',id:old,success:true,result:[]});assert.equal(c.haStatesReady,false);
+ ws.message({type:'pong',id:c.haHeartbeatPending});
+ [...timeouts.values()].find(x=>x.ms===25000).f();assert.equal(c.haSocket,null);
+});
+test('expired access can refresh only once before a successful snapshot',async()=>{
+ const {connect,c}=harness(),ws=connect();
+ c.localStorage.setItem('ha-oauth-session',JSON.stringify({base:c.haStoredUrl(),refresh:'sample'}));
+ ws.message({type:'auth_invalid'});await new Promise(setImmediate);
+ assert.ok(c.haSocket&&c.haSocket!==ws);
+ c.haSocket.message({type:'auth_invalid'});await new Promise(setImmediate);
+ assert.equal(c.haAccessToken,null);
+});
