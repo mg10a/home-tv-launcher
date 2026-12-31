@@ -353,6 +353,15 @@ def startup_and_swipes(browser):
     print('Visible pending restore, rapid swipes, reversal and immediate tab selection passed',flush=True)
     p.close()
 
+def glass(el,token,alpha):
+    assert el.evaluate("""(e,[token,alpha])=>{
+      const style=getComputedStyle(e), probe=document.createElement('span');
+      probe.style.backgroundColor='color-mix(in srgb,var(--hh-'+token+') '+alpha+'%,transparent)';
+      document.body.append(probe);
+      const expected=getComputedStyle(probe).backgroundColor;probe.remove();
+      return style.backgroundColor===expected && style.backgroundImage.includes('linear-gradient');
+    }""",[token,alpha]),el
+
 def continuity(browser):
     p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True,reduced_motion='reduce')
     p.route('**/*',serve)
@@ -365,7 +374,7 @@ def continuity(browser):
         card.click()
         assert home.get_attribute('data-home-screen')=='launcher'
         assert p.locator('dialog[open]').is_visible()
-        assert p.locator('dialog[open]').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(33, 29, 24)'
+        glass(p.locator('dialog[open]'),'base',91)
         p.keyboard.press('Escape')
         assert card.evaluate('b=>document.activeElement===b')
     for dest in ['launcher','tv','home','family','home','tv','launcher']:
@@ -386,7 +395,15 @@ def continuity(browser):
             assert p.evaluate("haloBanner().sun.includes('08:05')")
         if dest=='home':
             for css in ['.kia-placeholder','.home-history-link']:
-                assert p.locator(css).first.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(71, 59, 39)',css
+                glass(p.locator(css).first,'panel',78)
+    card=p.locator('#haloCards [data-id=tasks]')
+    card.click(delay=620)
+    assert p.locator('#haloAppearance[open] .hhTarget').get_attribute('data-choice')=='tasks'
+    p.get_by_role('button',name='Move Tasks due later').click()
+    p.get_by_role('button',name='Save',exact=True).click()
+    assert p.evaluate("JSON.parse(localStorage.getItem('halo-appearance-v1')).pins")==['shopping','tasks']
+    p.locator('#haloSaved button').click()
+    assert p.evaluate("JSON.parse(localStorage.getItem('halo-appearance-v1')).pins")==['tasks','shopping']
     p.emulate_media(reduced_motion='no-preference')
     p.evaluate("""()=>{
       window.slides=[];
@@ -411,6 +428,11 @@ def editors(browser):
     d=p.locator('#haloAppearance')
     p.locator('#haloWelcome').get_by_text('Appearance').click()
     d.get_by_text('Favourites',exact=True).click()
+    grips=d.locator('.hhOrder span')
+    grips.first.drag_to(grips.nth(1))
+    assert 'NOW' in grips.first.inner_text()
+    d.get_by_role('button',name='Move NOW later').click()
+    assert 'Netflix' in grips.first.inner_text()
     d.locator('[data-choice=NOW]').click()
     d.get_by_text('Appearance',exact=True).click()
     print('Editor hint visible:', 'more favourite' in d.inner_text(),flush=True)

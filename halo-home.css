@@ -192,3 +192,59 @@ body.haloSplit #haloWelcome .hhInfo button.wx-summary{border:none;background:tra
  #haloWelcome .hhInfo{gap:6px;font-size:10px}
  #haloWelcome .hhInfo b{font-size:15px}
 }
+
+/* One tinted surface per card. No live blur on scrolling grids or video. */
+body[data-palette]{
+ --hh-light:linear-gradient(145deg,#ffffff16,transparent 42%,#0000000c 83%,#ffffff09);
+ --hh-rim:inset 0 1px 0 #ffffff31,inset 0 -1px 0 #0002,0 3px 9px #0002;
+}
+body.haloSplit[data-palette] :is(main.shell,#dashboardPage){
+ background-image:radial-gradient(ellipse at 9% -14%,var(--hh-panel),transparent 65%)!important}
+body.haloSplit[data-palette] #dashboardPage :is(.family-panel,.home-panel){
+ background:linear-gradient(125deg,#ffffff06,#0001) var(--hh-base)!important;border-color:#ffffff21!important}
+body.haloSplit[data-palette] :is(#dashboardPage,#haloSummary,#haloWelcome,.launcher-photos,#apps,#homeScreenNav)
+ :is(.home-room,.family-section,.salus-strip,.compact-pets,.compact-eufy,.coffee-card,.kia-card,.kia-placeholder,.home-history-link,
+ .launcher-link,#haloCards button,#haloWelcome>button,#haloSummary>div>button,#apps>button,#homeScreenNav button[aria-pressed=false]):not([data-id=offline],[data-id=alert],:focus-visible,:active,[aria-busy=true],.active),
+body[data-palette] #haloAppearance button:not([style],[aria-pressed=true],:active,.hhFoot button:last-child){
+ background-image:var(--hh-light)!important;
+ background-color:color-mix(in srgb,var(--hh-panel) 78%,transparent)!important;
+ border-color:#ffffff28;box-shadow:var(--hh-rim)}
+body.haloSplit[data-palette] #homeScreenNav{backdrop-filter:none}
+body.haloSplit[data-palette] #homeScreenNav button{
+ position:relative;border-color:transparent;overflow:visible}
+body.haloSplit[data-palette] #homeScreenNav button[aria-pressed=true]{
+ background-image:linear-gradient(#fff4,transparent 80%);box-shadow:inset 0 1px 0 #ffffff80}
+body.haloSplit #homeScreenNav button[aria-pressed=true]::after{
+ content:"";position:absolute;pointer-events:none;bottom:-4px;left:34%;width:32%;height:2px;
+ border-radius:3px;background:var(--hh-accent)}
+body.haloSplit :is(#haloSummary,#haloWelcome,.launcher-photos,#homeScreenNav,#apps) button:enabled:active{
+ filter:brightness(1.2);box-shadow:inset 0 0 0 2px currentColor!important}
+body[data-palette][data-home-screen] :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#haloAppearance,.hhDetail){
+ background-image:var(--hh-light)!important;background-color:color-mix(in srgb,var(--hh-base) 91%,transparent)!important;
+ border:1px solid #ffffff44!important;box-shadow:var(--hh-rim),0 18px 48px #0007}
+body[data-palette] dialog::backdrop{background:#020817a8}
+@media(min-width:380px) and (prefers-reduced-motion:no-preference){
+ body[data-palette] dialog:is(#haloAppearance,.hhDetail)[open]{backdrop-filter:blur(9px)}
+}
+body[data-palette] #haloAppearance .hhFoot{background:transparent}
+#haloAppearance .hhOrder>div{display:flex;align-items:center;margin-bottom:5px;gap:5px;
+ background:#0002;border-radius:12px}
+#haloAppearance .hhOrder span{flex:1;padding:10px;cursor:grab;touch-action:none;user-select:none;overflow-wrap:anywhere}
+#haloAppearance .hhOrder button{min-width:44px;min-height:40px}
+#haloAppearance .hhOrder .lifting{opacity:.68}
+#haloAppearance :is(.hhOrder .landing,button.hhTarget){outline:2px solid var(--hh-accent);outline-offset:-2px}
+body[data-palette] :is(#notice,#haloSaved){
+ background:var(--hh-light) var(--hh-base);border:1px solid #ffffff55;box-shadow:var(--hh-rim);
+ color:#fff;max-width:94vw;border-radius:24px;padding:8px 14px;white-space:normal;
+ bottom:calc(10px + env(safe-area-inset-bottom,0px));width:max-content;box-sizing:border-box}
+body[data-palette] #haloSaved:not(:empty){display:flex;align-items:center;gap:10px;padding:3px 5px 3px 14px;pointer-events:auto}
+#haloSaved button{border:0;border-radius:22px;min-height:42px;padding:0 15px;background:var(--hh-accent);color:#101827;font-weight:700}
+body:has(#haloSaved:not(:empty)) #notice{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+@media(orientation:portrait){
+ body.haloSplit :is(#notice,#haloSaved){bottom:calc(8px + var(--home-nav-height))}
+ body.haloSplit:has(#haloSaved:not(:empty)) #notice{bottom:calc(66px + var(--home-nav-height))}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
+ body[data-palette][data-home-screen] :is(dialog,#haloAppearance,.hhDetail,.ha-setup-panel,.calendar-dialog,.pet-dialog,.salus-dialog,.eufy-dialog){
+  background:var(--hh-base)!important;backdrop-filter:none!important}
+}

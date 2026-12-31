@@ -80,7 +80,24 @@ confirmation.id='haloSaved';
 confirmation.setAttribute('role','status');
 body.append(confirmation);
 let confirmationTimer;
-function edit(page){
+// One transient, reversible local action. Never undo across an intervening edit.
+function saved(previous,stored){
+ const clear=()=>{clearTimeout(confirmationTimer);confirmation.replaceChildren()};
+ const undo=button('Undo',()=>{
+  try{
+   if(localStorage.getItem(key)!==stored){clear();notify('Preferences changed. Reopen Halo to see the latest settings.');return}
+   localStorage.setItem(key,JSON.stringify(previous));
+  }catch{notify('Could not restore preferences. Try Undo again.');return}
+  clear();settings=previous;apply(true);
+  (settings.classic?classic:top.querySelector('button:nth-of-type(1)')).focus({preventScroll:true});
+  notify('Previous preferences restored');
+ });
+ confirmation.replaceChildren(make('span','✓ Preferences saved'),undo);
+ const expire=()=>{if(!confirmation.matches(':focus-within,:hover'))clear()};
+ const start=()=>{clearTimeout(confirmationTimer);confirmationTimer=setTimeout(expire,5000)};
+ undo.onblur=start;confirmation.onpointerleave=start;start();
+}
+function edit(page,highlight){
  clearTimeout(confirmationTimer);
  confirmation.textContent='';
  const trigger=document.activeElement;
@@ -121,10 +138,45 @@ function edit(page){
   }else{
    const isPin=page==='pins',max=isPin?2:4,selected=isPin?draft.pins:draft.favourites;
    const note=make('p');note.setAttribute('role','status');
-   pane.append(note,grid);
+   const order=make('div');order.className='hhOrder';
+   const name=id=>isPin?pins[id]:id;
+   pane.append(note,order,grid);
+   function move(id,to){
+    const from=selected.indexOf(id);
+    if(from<0||to<0||to>=selected.length||from===to)return;
+    selected.splice(from,1);selected.splice(to,0,id);update();
+    order.children[to].querySelector('button:enabled').focus({preventScroll:true});
+    note.textContent=name(id)+' moved to position '+(to+1)+'. Save to keep this order.';
+   }
+   function row(id,i){
+    const line=make('div'),grip=make('span','⠿  '+(i+1)+' · '+name(id));
+    line.append(grip);
+    for(const step of [-1,1]){
+     const b=button(step<0?'↑':'↓',()=>move(id,i+step));
+     b.setAttribute('aria-label','Move '+name(id)+(step<0?' earlier':' later'));
+     b.disabled=i+step<0||i+step>=selected.length;line.append(b);
+    }
+    const target=e=>Array.from(order.children).findIndex(el=>{
+     const r=el.getBoundingClientRect();
+     return e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientX>=r.left&&e.clientX<=r.right;
+    });
+    grip.onpointerdown=e=>{
+     if(!e.isPrimary||e.button!==0)return;
+     grip.setPointerCapture(e.pointerId);line.classList.add('lifting');
+    };
+    grip.onpointermove=e=>{
+     if(!grip.hasPointerCapture(e.pointerId))return;
+     const at=target(e);
+     Array.from(order.children).forEach((el,j)=>el.classList.toggle('landing',j===at&&j!==i));
+    };
+    grip.onlostpointercapture=()=>{for(const child of order.children)child.classList.remove('landing','lifting')};
+    grip.onpointerup=e=>{if(grip.hasPointerCapture(e.pointerId))move(id,target(e))};
+    return line;
+   }
    const update=()=>{
     note.textContent=isPin?selected.length+' pinned · '+(3-selected.length)+' automatic. Alerts come first.':
       selected.length+' of 4 selected. '+(selected.length===4?'Remove a favourite to replace it.':'Choose apps in your preferred order.');
+    order.replaceChildren(...(selected.length>1?selected.map(row):[]));
     for(const b of grid.children){
      const n=selected.indexOf(b.dataset.choice);
      b.setAttribute('aria-pressed',String(n>=0));b.disabled=n<0&&selected.length>=max;
@@ -137,6 +189,10 @@ function edit(page){
     b.dataset.choice=id;grid.append(b);
    }
    update();
+   if(highlight && isPin){
+    const choice=Array.from(grid.children).find(b=>b.dataset.choice===highlight);
+    if(choice)choice.classList.add('hhTarget');
+   }
   }
   const foot=make('div');foot.className='hhRow hhFoot';
   foot.append(button('Cancel',close),save);
@@ -150,14 +206,16 @@ function edit(page){
     return;
    }
    try{localStorage.setItem(key,JSON.stringify(draft))}catch{issue.textContent='Could not save on this device. Try again or cancel.';return}
-   settings=options(draft);close();apply(true);
+   const previous=settings;settings=options(draft);close();apply(true);
    const target=settings.classic?classic:trigger?.getClientRects().length?trigger:top.querySelector('button');
    target.focus({preventScroll:true});
-   confirmation.textContent='✓ Preferences saved';
-   confirmationTimer=setTimeout(()=>{confirmation.textContent=''},2200);
+   saved(previous,JSON.stringify(draft));
  });
  draw();dialog.showModal();
- dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
+ const target=dialog.querySelector('.hhTarget');
+ (target?.disabled?null:target||null)?.focus();
+ if(!target||target.disabled)dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
+ target?.scrollIntoView({block:'nearest'});
 }
 dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme)});
 function apply(reset){
@@ -313,6 +371,21 @@ window.haloPaint=()=>{
  cards.dataset.summary=fingerprint;
  cards.replaceChildren(...ids.map(id=>{
   const item=values[id],b=button('',()=>openHighlight(id));
+  if(pins[id]&&permitted(id)){
+   let timer,held=false;
+   const cancel=()=>clearTimeout(timer);
+   const customise=()=>{cancel();if(!dialog.open&&b.isConnected){b.focus();edit('pins',id)}};
+   b.oncontextmenu=e=>{e.preventDefault();customise()};
+   b.onpointerdown=e=>{
+    cancel();held=false;
+    if(!e.isPrimary||e.button!==0)return;
+    const x=e.clientX,y=e.clientY;
+    b.onpointermove=p=>{if(Math.hypot(p.clientX-x,p.clientY-y)>9)cancel()};
+    timer=setTimeout(()=>{held=true;customise()},500);
+   };
+   b.onpointerup=b.onpointercancel=b.onpointerleave=cancel;
+   b.onclick=e=>{if(!dialog.open&&(!held||!e.detail))openHighlight(id);held=false};
+  }
   b.dataset.id=id;b.append(make('strong',item.title),make('small',(selected.includes(id)?'Pinned · ':'')+item.sub));return b;
  }));
  if(active)(cards.querySelector('[data-id="'+active+'"]')||cards.firstElementChild)?.focus({preventScroll:true});

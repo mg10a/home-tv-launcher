@@ -8,13 +8,20 @@ const nav=document.createElement('nav');nav.id='homeScreenNav';nav.setAttribute(
 function tabs(){nav.innerHTML=names.map((n,i)=>'<button type="button" data-home-screen="'+keys[i]+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('')}
 tabs();
 document.body.prepend(nav);
-let active=0, motion;
+let active=0, motion, glint;
 window.haloSlide=(from,to)=>{
- motion?.cancel();
+ motion?.cancel();glint?.cancel();
  if(from===to||!document.body.classList.contains('haloSplit')||
     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const page=to<2?launcher.querySelector('.launcher-split'):dashboard.querySelector('.overview-layout');
  if(!page?.animate)return;
+ // The highlight moves independently of the hit areas and text.
+ const tab=nav.children[to], origin=nav.children[from];
+ if(tab && origin && window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype){
+  const distance=origin.offsetLeft-tab.offsetLeft;
+  glint=tab.animate([{transform:'translate3d('+distance+'px,0,0)'},{transform:'none'}],
+   {pseudoElement:'::after',duration:185,easing:'cubic-bezier(.2,.7,.25,1)'});
+ }
  const shift=from<to?'10%':'-10%';
  motion=page.animate([{transform:'translateX('+shift+')'},{transform:'translateX(0)'}],
     {duration:185,easing:'cubic-bezier(.2,.7,.25,1)'});
