@@ -25,6 +25,29 @@ public final class FamilyActivity extends Activity {
     return p==null ? "Family ▾" : p.optString("name")+" ▾";
   }
 
+  static AlertDialog.Builder dialogBuilder(Activity host){
+    if(!(host instanceof FamilyActivity family)||family.tvPage==null)return new AlertDialog.Builder(host);
+    TvPage theme=family.tvPage;
+    return new AlertDialog.Builder(host){
+      @Override public AlertDialog show(){
+        AlertDialog dialog=super.show();
+        Window window=dialog.getWindow();
+        if(window!=null){
+          GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+              new int[]{theme.panel,theme.bg,theme.bg});
+          surface.setCornerRadius(family.dp(18));
+          surface.setStroke(family.dp(1),0x55ffffff);
+          window.setBackgroundDrawable(new InsetDrawable(surface,family.dp(8)));
+        }
+        for(int which:new int[]{-1,-2,-3}){
+          Button b=dialog.getButton(which);
+          if(b!=null)b.setTextColor(theme.accent);
+        }
+        return dialog;
+      }
+    };
+  }
+
   static void guide(Activity a,String service,Runnable open) {
     if(!enabled(a) || !Arrays.asList(ShowLinks.SERVICES).contains(service)) { open.run(); return; }
     JSONObject p=FamilyLibrary.read(a).active();
@@ -32,7 +55,7 @@ public final class FamilyActivity extends Activity {
     String name=p.optString(service);
     String hint=name.isEmpty() ? "No profile mapped. Check the active profile in "+service+"."
       : "Use “"+name+"” in "+service+".";
-    new AlertDialog.Builder(a).setTitle(p.optString("name")+"  ·  "+service)
+    dialogBuilder(a).setTitle(p.optString("name")+"  ·  "+service)
       .setMessage(hint+"\n\nCheck the active profile in the app before playing.")
       .setPositiveButton("Open",(d,w)->open.run()).setNegativeButton("Cancel",null).show();
   }
@@ -112,7 +135,7 @@ public final class FamilyActivity extends Activity {
       if(getIntent().getBooleanExtra("recent",false))filter=4;
     }
     getWindow().setStatusBarColor(tvPage==null?INK:tvPage.bg);
-    getWindow().setNavigationBarColor(INK);
+    getWindow().setNavigationBarColor(tvPage==null?INK:tvPage.bg);
     if(android.os.Build.VERSION.SDK_INT>=35) {
       View content=findViewById(android.R.id.content);
       content.setOnApplyWindowInsetsListener((view,insets)->{
@@ -154,7 +177,7 @@ public final class FamilyActivity extends Activity {
   }
   TextView label(LinearLayout row,String value,int size,int color) {
     TextView t=new TextView(this);
-    t.setText(value); t.setTextColor(color); t.setTextSize(size);
+    t.setText(value); t.setTextColor(tvPage!=null && color==ICE?tvPage.accent:color); t.setTextSize(size);
     t.setPadding(dp(8),dp(10),dp(8),dp(8)); row.addView(t);
     return t;
   }
@@ -166,10 +189,10 @@ public final class FamilyActivity extends Activity {
       d.setOrientation(GradientDrawable.Orientation.TL_BR);
       d.setColors(new int[]{tint(color,22,242),tint(color,0,208),tint(color,6,193)});
       d.setStroke(dp(1),0x44ffffff);
-    } else d.setStroke(dp(focus?3:1),focus?0xff69a9f7:0xff415c7d);
+    } else d.setStroke(dp(focus?3:1),tvPage==null?(focus?0xff69a9f7:0xff415c7d):(focus?tvPage.accent:0x55ffffff));
     return d;
   }
-  private static int tint(int c,int light,int alpha){
+  static int tint(int c,int light,int alpha){
     return Color.argb(alpha,Math.min(255,Color.red(c)+light),
         Math.min(255,Color.green(c)+light),Math.min(255,Color.blue(c)+light));
   }
@@ -178,11 +201,11 @@ public final class FamilyActivity extends Activity {
     StateListDrawable bg=new StateListDrawable();
     if(tvPage!=null && color==tvPage.accent){
       // Selected labels have black text. Keep a light fill under remote focus.
-      bg.addState(new int[]{android.R.attr.state_pressed},shape(0xffd5ecff,true));
+      bg.addState(new int[]{android.R.attr.state_pressed},shape(tint(tvPage.accent,24,255),true));
       bg.addState(new int[]{android.R.attr.state_focused},shape(0xffffffff,true));
     }
-    bg.addState(new int[]{android.R.attr.state_pressed},shape(0xff336790,true));
-    bg.addState(new int[]{android.R.attr.state_focused},shape(0xff244d78,true));
+    bg.addState(new int[]{android.R.attr.state_pressed},shape(tvPage==null?0xff336790:tint(tvPage.panel,26,255),true));
+    bg.addState(new int[]{android.R.attr.state_focused},shape(tvPage==null?0xff244d78:tint(tvPage.panel,12,255),true));
     bg.addState(new int[]{},shape(color,false)); v.setBackground(bg);
     v.setPadding(dp(10),dp(8),dp(10),dp(8)); v.setFocusable(true);
   }
@@ -384,7 +407,7 @@ public final class FamilyActivity extends Activity {
         byte[] bytes=Base64.decode(item.optString("art"),Base64.DEFAULT);
         image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
       } else image.setImageBitmap(Covers.get(this,builtIn));
-      image.setClipToOutline(true); image.setBackground(shape(INK,false));
+      image.setClipToOutline(true); image.setBackground(shape(tvPage==null?INK:tvPage.bg,false));
       image.setScaleType(ImageView.ScaleType.CENTER_CROP);
       card.addView(image,-1,coverHeight);
     } else {
@@ -403,7 +426,7 @@ public final class FamilyActivity extends Activity {
       stack.addView(fallback,-1,-1);
       ImageView image=new ImageView(this);
       image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-      image.setBackground(shape(INK,false)); image.setClipToOutline(true);
+      image.setBackground(shape(tvPage==null?INK:tvPage.bg,false)); image.setClipToOutline(true);
       image.setVisibility(View.GONE);
       stack.addView(image,-1,-1);
       card.addView(stack,0,new LinearLayout.LayoutParams(-1,height>0?height:(shortPane?coverHeight:dp(94))));
@@ -460,7 +483,7 @@ public final class FamilyActivity extends Activity {
     card.setOnClickListener(v->{
       if(manage) options(index);
       else if(target[0]!=null) open.accept(target[0]);
-      else new AlertDialog.Builder(this).setTitle("Checking for the series")
+      else dialogBuilder(this).setTitle("Checking for the series")
           .setMessage("Try the tile again shortly or open the original link now.")
           .setNegativeButton("Cancel",null)
           .setPositiveButton("Open original",(dialog,which)->open.accept(show)).show();
@@ -496,12 +519,12 @@ public final class FamilyActivity extends Activity {
   void options(int index) {
     JSONObject item=lib.shows.optJSONObject(index);
     boolean hidden=item.optBoolean("hidden");
-    new AlertDialog.Builder(this).setTitle(item.optString("title"))
+    dialogBuilder(this).setTitle(item.optString("title"))
       .setItems(new String[]{"Edit show",hidden?"Show again":"Hide","Move earlier","Move later","Remove"},
         (d,w)->{
           if(w==0) { edit(index,""); return; }
           if(w==4) {
-            new AlertDialog.Builder(this).setTitle("Remove from all viewers?")
+            dialogBuilder(this).setTitle("Remove from all viewers?")
               .setMessage(item.optString("title")).setNegativeButton("Cancel",null)
               .setPositiveButton("Remove",(dialog,k)->{lib.shows.remove(index); save();}).show();
             return;
@@ -524,14 +547,14 @@ public final class FamilyActivity extends Activity {
     if(lib.people.length()>0) choices.add("Edit profile names");
     int tv=choices.size();
     if(getCallingActivity()!=null && enabled(this)) choices.add("Netflix TV · Living room");
-    new AlertDialog.Builder(this).setTitle("Who’s watching?")
+    dialogBuilder(this).setTitle("Who’s watching?")
       .setItems(choices.toArray(new String[0]),(d,w)->{
         if(w==tv) { openTv(); return; }
         if(w<=lib.people.length()) {
           put(lib.root,"active",w==0?"":lib.people.optJSONObject(w-1).optString("id"));
           filter=0; save(); if(home) finish();
         } else if(w==lib.people.length()+1) profile(null,home);
-        else new AlertDialog.Builder(this).setTitle("Edit viewer")
+        else dialogBuilder(this).setTitle("Edit viewer")
           .setItems(choices.subList(1,lib.people.length()+1).toArray(new String[0]),
             (dialog,k)->profile(lib.people.optJSONObject(k),home))
           .setOnCancelListener(dialog->{ if(home) finish(); }).show();
@@ -559,7 +582,7 @@ public final class FamilyActivity extends Activity {
     Map<String,EditText> fields=new LinkedHashMap<>();
     for(String service:ShowLinks.SERVICES)
       fields.put(service,field(form,service,p.optString(service),60));
-    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Family member").setView(scroll(form))
+    AlertDialog dialog=dialogBuilder(this).setTitle("Family member").setView(scroll(form))
       .setPositiveButton("Save",null).setNegativeButton("Cancel",null)
       .setOnDismissListener(d->{ if(home) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
@@ -676,7 +699,7 @@ public final class FamilyActivity extends Activity {
         FamilyLibrary.includes(item.optJSONArray("owners"),id));
       boxes.put(id,box); form.addView(box);
     }
-    AlertDialog dialog=new AlertDialog.Builder(this).setTitle(index<0?"Add show":"Edit show")
+    AlertDialog dialog=dialogBuilder(this).setTitle(index<0?"Add show":"Edit show")
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
       .setOnDismissListener(d->{ names.revision++; artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
@@ -753,7 +776,7 @@ public final class FamilyActivity extends Activity {
           FamilyLibrary restored=new FamilyLibrary(new String(out.toByteArray(),UTF_8));
           runOnUiThread(()->{
             if(isFinishing() || isDestroyed()) return;
-            new AlertDialog.Builder(this).setTitle("Replace Halo library?")
+            dialogBuilder(this).setTitle("Replace Halo library?")
               .setMessage("Import "+restored.people.length()+" people and "+restored.shows.length()+" shows? Existing entries will be replaced.")
               .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->{ restored.previous=lib.previous; lib=restored; save(); }).show();
           });

@@ -94,7 +94,51 @@ public final class MainActivity extends Activity {
       }else showRetry("Halo could not finish loading. Check your connection.");
     });
   }
+  // Render the last native layout over the stale WebView frame, without
+  // allocating a screenshot, moving focus or blocking WebView draws.
+  private View returnCover;
+  private long returnId;
+  private final Runnable expireCover=()->revealReturn(returnId);
+  private void revealReturn(long id){
+    if(id!=returnId||returnCover==null)return;
+    mainHandler.removeCallbacks(expireCover);
+    if(web!=null){
+      web.getOverlay().remove(returnCover);
+      if(!isDestroyed()&&web.getUrl()!=null&&isLauncher(android.net.Uri.parse(web.getUrl())))
+        web.evaluateJavascript("window.haloReveal?.("+id+")",null);
+    }
+    returnCover=null;
+  }
+
+  private void returnFromTv(Intent data,String dest,String app){
+    revealReturn(returnId);
+    Bundle extras=data.getExtras();
+    android.os.IBinder handle=extras==null?null:extras.getBinder(TvPage.FRAME);
+    View source=handle instanceof TvPage.ReturnFrame frame?frame.content.get():null;
+    long id=++returnId;
+    boolean cover=source!=null && source.getWidth()==web.getWidth() && source.getHeight()==web.getHeight()
+        && web.getWidth()>0 && opening.getVisibility()!=View.VISIBLE && authWeb==null;
+    if(cover){
+      returnCover=new View(this){
+        @Override protected void onDraw(android.graphics.Canvas canvas){source.draw(canvas);}
+      };
+      returnCover.layout(0,0,web.getWidth(),web.getHeight());
+      web.getOverlay().add(returnCover);
+      mainHandler.postDelayed(expireCover,300);
+    }
+    WebView dashboard=web;
+    String route="window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+(cover?","+id:"")+")";
+    dashboard.evaluateJavascript(route,ignored->{
+      if(web!=dashboard||returnCover==null||id!=returnId||isDestroyed())return;
+      // The next draw must already contain the selected page at slide frame zero.
+      dashboard.postVisualStateCallback(id,new WebView.VisualStateCallback(){
+        @Override public void onComplete(long ready){revealReturn(ready);}
+      });
+    });
+  }
+
   @Override protected void onDestroy(){
+    revealReturn(returnId);
     mainHandler.removeCallbacks(slowLoad);
     super.onDestroy();
   }
@@ -117,6 +161,7 @@ public final class MainActivity extends Activity {
       }
       @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
         if(view!=web)return false;
+        returnCover=null;mainHandler.removeCallbacks(expireCover);
         mainHandler.removeCallbacks(slowLoad);
         if(view.getParent() instanceof android.view.ViewGroup)
           ((android.view.ViewGroup)view.getParent()).removeView(view);
@@ -176,7 +221,7 @@ public final class MainActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    refreshFamily();
+    if(returnCover==null)refreshFamily();
   }
 
   private void startTv(String options,boolean recent) {
@@ -197,9 +242,7 @@ public final class MainActivity extends Activity {
     if(data.getBooleanExtra("netflixTv",false))pendingTv=true;
     else if(web!=null && web.getUrl()!=null && isLauncher(android.net.Uri.parse(web.getUrl()))) {
       String dest=data.getStringExtra("destination"), app=data.getStringExtra("webApp");
-      String route="window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+")";
-      // Never veto WebView draws while waiting for a renderer callback.
-      web.evaluateJavascript(route,null);
+      returnFromTv(data,dest,app);
     }
   }
 
@@ -217,7 +260,7 @@ public final class MainActivity extends Activity {
         who.onclick=()=>AndroidLauncher.chooseViewer();
         shows.parentElement.style.flexWrap='wrap';
         shows.before(who);
-        shows.style.background="linear-gradient(115deg,#185e76,#284978)";
+        shows.style.background="var(--hh-panel,#284978)";
         if (document.body.classList.contains('haloSplit')) {
           who.textContent='Viewer';
           return;

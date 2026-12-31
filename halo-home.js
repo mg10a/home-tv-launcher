@@ -83,7 +83,7 @@ function palette(i){
  }
  const colours={base,panel,accent,
   well:mix(base,'#000000',.24),inset:mix(base,panel,.52),
-  raised:mix(panel,accent,.10),selected:mix(panel,accent,.22),
+  raised:mix(panel,accent,.10),selected:i===0?'#285b4c':mix(panel,accent,.22),
   line:mix(panel,accent,.43),text:mix('#ffffff',accent,.06),
   muted:mix('#ffffff',panel,.21),'on-accent':'#131313',
   scrim:mix(base,'#000000',.68)+'ab',veil:base+'e8'};

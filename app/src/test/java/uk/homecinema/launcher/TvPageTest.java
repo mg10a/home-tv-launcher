@@ -48,6 +48,26 @@ public class TvPageTest {
       a.onBackPressed();
       assertTrue(a.isFinishing());
       assertEquals(original,a.lib.previous);
+      Intent result=Shadows.shadowOf(a).getResultIntent();
+      assertEquals("launcher",result.getStringExtra("destination"));
+      assertTrue(result.getExtras().getBinder(TvPage.FRAME) instanceof TvPage.ReturnFrame);
+    }
+  }
+
+  @Test public void smartHomeReturnKeepsFirstDestinationAndThemedDialog(){
+    Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
+    intent.putExtra(TvPage.CONFIG,"{\"theme\":2}");
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+      FamilyActivity a=controller.get();
+      var dialog=FamilyActivity.dialogBuilder(a).setPositiveButton("Done",null).show();
+      assertEquals(a.tvPage.accent,dialog.getButton(-1).getCurrentTextColor());
+      dialog.dismiss();
+      a.tvPage.go("home");
+      a.tvPage.go("launcher");
+      Intent result=Shadows.shadowOf(a).getResultIntent();
+      assertEquals("home",result.getStringExtra("destination"));
+      TvPage.ReturnFrame frame=(TvPage.ReturnFrame)result.getExtras().getBinder(TvPage.FRAME);
+      assertNotNull(frame.content.get());
     }
   }
 

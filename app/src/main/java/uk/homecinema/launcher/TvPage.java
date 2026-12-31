@@ -1,6 +1,7 @@
 package uk.homecinema.launcher;
 
-import android.app.AlertDialog;
+import android.os.Bundle;
+import java.lang.ref.WeakReference;
 import android.content.Intent;
 import android.graphics.Color;
 import android.view.*;
@@ -44,8 +45,28 @@ final class TvPage {
     bg=scheme[0]; panel=scheme[1]; accent=scheme[2];
   }
 
+  // Only a same-process caller can resolve this short-lived handle. No image,
+  // title, account or view hierarchy is serialized into the activity result.
+  static final class ReturnFrame extends android.os.Binder {
+    final WeakReference<View> content;
+    ReturnFrame(View root){content=new WeakReference<>(root);}
+  }
+  static final String FRAME="halo.return.frame";
+  private boolean leaving;
   void go(String destination) {
-    a.setResult(FamilyActivity.RESULT_OK,new Intent().putExtra("destination",destination));
+    if(leaving)return;
+    leaving=true;
+    Intent result=new Intent().putExtra("destination",destination);
+    if(!"apps".equals(destination)&&!a.manage){
+      ViewGroup content=a.findViewById(android.R.id.content);
+      View root=content.getChildAt(0);
+      if(root!=null && root.getWidth()>0){
+        Bundle extras=new Bundle();
+        extras.putBinder(FRAME,new ReturnFrame(root));
+        result.putExtras(extras);
+      }
+    }
+    a.setResult(FamilyActivity.RESULT_OK,result);
     a.finish();
     if(!"apps".equals(destination))a.overridePendingTransition(0,0);
   }
@@ -142,7 +163,7 @@ final class TvPage {
     TextClock time=clock("HH:mm",compact?15:18,Color.WHITE);
     time.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
     dates.addView(time);
-    TextClock date=clock("EEEE d MMMM",compact?10:12,0xffd7e2f2);
+    TextClock date=clock("EEEE d MMMM",compact?10:12,a.tint(bg,195,255));
     date.setPadding(wide?a.dp(8):0,0,a.dp(8),0);
     dates.addView(date);
     bar.addView(dates);
@@ -154,7 +175,7 @@ final class TvPage {
     boolean fresh=age>=0 && age<1800000 && !brief.isEmpty();
     TextView weather=new TextView(a);
     weather.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-    weather.setTextSize(compact?10:12);weather.setTextColor(0xffc2d5ed);
+    weather.setTextSize(compact?10:12);weather.setTextColor(a.tint(bg,183,255));
     weather.setIncludeFontPadding(false);
     weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
     weather.setText(fresh?brief+(sun.isEmpty()?"":"\n"+sun):"Weather unavailable");
@@ -208,10 +229,10 @@ final class TvPage {
     button(row,"Settings",()->go("apps")).setContentDescription("App settings");
     Button remote=button(row,wide?"Netflix TV":"Netflix TV · Living room",a::openTv);
     ((LinearLayout.LayoutParams)remote.getLayoutParams()).weight=wide?1.4f:2;
-    a.style(remote,0xff503329); fitButton(remote); remote.setTextColor(0xffffd08a);
+    a.style(remote,panel); fitButton(remote); remote.setTextColor(accent);
     remote.setContentDescription("Remote control · Living room Chromecast · Netflix TV");
     if(wide){
-      TextView hint=a.label(host,"Netflix TV · Living room remote",compact?11:13,0xffffd08a);
+      TextView hint=a.label(host,"Netflix TV · Living room remote",compact?11:13,accent);
       hint.setPadding(a.dp(4),0,0,0);
     }
   }

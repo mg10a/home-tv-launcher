@@ -41,7 +41,7 @@ function mount(native){
   return {security,stack,head,messages};
 }
 test('production loads the shortcut and never uses a camera API',()=>{
-  assert.match(html,/vtech-app\.css\?v=2/);
+  assert.match(html,/vtech-app\.css\?v=3/);
   assert.match(html,/baby-camera\.js\?v=3/);
   assert.doesNotMatch(source,/vtech-launcher-shortcut|launcher-entertainment/);
   assert.doesNotMatch(iconCSS,/vtech-launcher-shortcut/);
