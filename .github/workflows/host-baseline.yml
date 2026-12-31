@@ -1,0 +1,34 @@
+name: Compare hosted Halo baseline
+on:
+  push:
+    branches: [review/halo-467-host-check]
+    paths: [.github/workflows/host-baseline.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          from urllib.request import urlopen
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          import re
+          html = Path('index.html').read_bytes()
+          assert b'data-web-version="4.2.7"' in html
+          base = 'https://mg10a.github.io/home-tv-launcher/'
+          def check(item):
+              file, url = item
+              with urlopen(base+url,timeout=20) as r:
+                  assert r.read()==Path(file).read_bytes(),file
+          assets = re.findall(r'(?:src|href)="\./([\w.-]+\.(?:css|js))(\?v=[\w.-]+)"', html.decode())
+          assert len(assets)==39
+          with ThreadPoolExecutor(4) as pool:
+              list(pool.map(check,[('index.html',''),('index.html','?v=4.6.6')]+[(name,name+rev) for name,rev in assets]))
+          print('Root, installed launch URL and all 39 linked assets match.')
+          PY
