@@ -1,0 +1,45 @@
+# Halo 4.6.3 / Web 4.2.4 · 31 December 2026
+
+**Expected installed footer · Halo v4.6.3 · Web v4.2.4**. A browser displays Halo Web v4.2.4. The Android version is supplied by the installed app. A new Web number alone does not confirm the Android update.
+
+## Release and installation
+
+[Approved source](https://github.com/mg10a/home-tv-launcher/commit/af23c2de652e6c77b4342515a03eee3f34d42031) combines the reviewed tab changes with the previous main history. Both main and release/halo-family were advanced to this source. Handover updates follow on main only. Compare the current heads and workflows before editing. See the [release rules](../AGENTS.md), [Family signing guide](HALO_FAMILY_SIGNING.md) and [previous release](HALO_HANDOVER_4.6.2.md).
+
+Extract `Halo-4.6.3-signed.zip` and open `Halo-4.6.3.apk` on the S26. Choose Update over the Family installation. If Android offers a fresh install where an update was expected, or reports a signature conflict, stop and check the package. Do not uninstall, clear storage or remove the separate original Halo. Compare settings, shortcuts and automations first. Reopen Halo and check both footer numbers.
+
+## Changes and limits
+
+- Home, TV, Smart Home and Family Organiser use a consistent tab order. Web transitions are interruptible and respect reduced motion. TV is a separate Android activity. On return the app waits for the destination frame for up to 250 ms and suppresses the default reverse activity transition. Confirm the perceived direction and check for a flash of Home on Samsung.
+- The selected palette now covers additional dialog surfaces, Kia Connect and the sensor history shortcut and page. Confirm contrast and warning states in the actual dialogs. Native and system pickers still need visual inspection.
+- Home and browser TV show compact time, date and temperature. Native TV shows a clock and the temperature available when the dashboard opened it. That snapshot expires after 30 minutes. A dash is expected without a fresh value, including a cold Shows-first launch. Native TV does not continuously fetch weather.
+- Highlights open details over Home. Closing should retain Home and return focus. Recent shows offers an explicit step into TV. Private vehicle details stay hidden in shared mode. The Web 4.2.3 task editor and preference recovery remain in place.
+
+## Device acceptance · from 3 January 2027
+
+No household acceptance of this release is recorded. Earlier S26 reports prompted these changes. First ask which checks the owner has already completed and confirm the footer on each device. Record the starting state, actual result and relevant timing privately.
+
+1. S26 landscape first. Swipe in both directions across all tabs, reverse quickly, tap tabs and use Back. Check both navigation modes, transient bars, rotation, return from a provider, clock, weather and all 12 logos. Confirm Recent and saved programmes fit without vertical scrolling at standard text size. Try a non-default palette on Kia, sensor history and dialogs. Close highlights by Close and Back. Confirm preferences and viewer data survived the update.
+2. Galaxy Tab A9+. Repeat in both orientations, with larger text, keyboard, interrupted drafts, sleep and resume.
+3. Chromecast 4K with LG TV. Check safe edges, readability, D-pad focus, paging, Back, shared-screen privacy and playback return. Only test live actions with the owner present and explicit permission.
+
+Continue the [full January checklist and NOW Ireland plan](HALO_HANDOVER_4.5.5.md), including provider links, artwork, series overrides, organiser recovery, Kia and Netflix TV cold start. Explore supported NOW links and favourites for Sky Sports Main Event and TNT Sports 1 first. Keep Netflix TV unchanged. No live TV actions or Home Assistant changes without explicit approval. Samsung local profile automation remains paused. No Accessibility automation. Keep credentials, household data, recordings and screenshots private.
+
+For rollback, Classic remains available in Appearance. A code rollback requires reviewed sources, a fresh Web revision and a higher Android version code signed by the same Family key. Obtain approval before another promotion.
+
+## Verification
+
+- **Automated** · [Android release](https://github.com/mg10a/home-tv-launcher/actions/runs/52922979289), [173 dashboard tests](https://github.com/mg10a/home-tv-launcher/actions/runs/52922979182), [isolated recovery and highlights](https://github.com/mg10a/home-tv-launcher/actions/runs/52922979268) and [remote navigation](https://github.com/mg10a/home-tv-launcher/actions/runs/52922979305) passed on the release commit. Fixtures cover seven highlight destinations, privacy, theme, direction and task recovery. No household commands were used.
+- **Published web** · [Hosted verification](https://github.com/mg10a/home-tv-launcher/actions/runs/52923194275) matched the root, versioned launch URL and 39 CSS and JavaScript assets. All four tabs and the reloaded footer passed at 695 × 324, 360 × 800, 800 × 1280, 1280 × 800, 960 × 540 and 1920 × 1080. The [calendar suite](https://github.com/mg10a/home-tv-launcher/actions/runs/52923188902) also passed.
+- **Signed build** · [Family signing](https://github.com/mg10a/home-tv-launcher/actions/runs/52923174040) verified package `uk.homecinema.launcher.stable.family`, version 4.6.3 (463), and one original Family signer. The downloaded ZIP matched the artifact digest, contained only the signed APK and passed archive checks including all 12 logos. No key or permission changes.
+
+### SHA-256
+
+```text
+a18629ea1db8752bba804598b3dccf821fe8311754d3ebb7d9dceb7a3aecdd92  Halo-4.6.3.apk
+9c70714a8ad0067ecace13cba472ad97065226922ebc39f3bcf9079db9bf626c  Halo-4.6.3-signed.zip
+```
+
+## Emulator evidence
+
+The [Android 15 signed upgrade](https://github.com/mg10a/home-tv-launcher/actions/runs/52923423770) passed. Both APKs passed v2 and v3 verification with the original single certificate and identical permissions. Android installed 4.6.2 and accepted 4.6.3 in place. The installed footer matched before and after rotation. Home and TV each occupied 1560 × 720 in landscape. The run located Appearance, four named app shortcuts, Recent, All shows, Manage and Add Show. Back returned to Home. A second sequence tapped TV, Smart Home, Family Organiser and Home and found the expected footer again. This test used a clean emulator with Android animations disabled. It cannot confirm visible swipe quality, the S26 keyboard, household data retention or physical TV behaviour.

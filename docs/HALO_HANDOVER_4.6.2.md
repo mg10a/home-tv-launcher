@@ -1,3 +1,5 @@
+> Superseded by [Halo 4.6.3 and Web 4.2.4](HALO_HANDOVER_4.6.3.md). The release state and preview notes below are historical.
+
 # Halo 4.6.2 / Web 4.2.3 · 31 December 2026
 
 **Current public footer · Halo v4.6.2 · Web v4.2.3**. Browser only shows Halo Web v4.2.3. The Family APK remains Android 462. No new installation is needed. A cold reopen or reload should fetch the hosted revision. Do not clear storage, sign out or remove the original Halo.

@@ -3,7 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start with the [Halo 4.6.2 and Web 4.2.3 handover](docs/HALO_HANDOVER_4.6.2.md).
+Start with the [Halo 4.6.3 and Web 4.2.4 handover](docs/HALO_HANDOVER_4.6.3.md).
+
+See the [previous Halo 4.6.2 and Web 4.2.3 handover](docs/HALO_HANDOVER_4.6.2.md).
 
 See the [Halo 4.6.1 responsive layout handover](docs/HALO_HANDOVER_4.6.1.md).
 
