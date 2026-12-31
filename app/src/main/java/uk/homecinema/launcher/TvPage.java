@@ -47,6 +47,7 @@ final class TvPage {
   void go(String destination) {
     a.setResult(FamilyActivity.RESULT_OK,new Intent().putExtra("destination",destination));
     a.finish();
+    if(!"apps".equals(destination))a.overridePendingTransition(0,0);
   }
   Button button(LinearLayout parent,String name,Runnable tap) {
     Button b=a.action(parent,name,tap);
@@ -97,6 +98,40 @@ final class TvPage {
   void shortcuts(LinearLayout host) {
     TextView title=a.label(host,television?"On this Chromecast":phone?"On this phone":"On this tablet",compact?12:15,accent);
     title.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
+    // Keep the device label distinct from the remote control below.
+    TextClock clock=new TextClock(a);
+    String temperature=prefs.optString("temperature","");
+    long observed=prefs.optLong("observedAt",0);
+    long age=System.currentTimeMillis()-observed;
+    boolean fresh=age>=0 && age<1800000 && temperature.matches("-?[0-9]{1,3}([.,][0-9])?°");
+    String pattern="HH:mm  EEE d MMM";
+    clock.setTextSize(compact?11:13);
+    clock.setTextColor(accent);
+    clock.setMaxLines(2);
+    clock.setGravity(Gravity.CENTER_VERTICAL);
+    clock.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
+
+    String suffix=fresh?temperature:"—°";
+    clock.setFormat12Hour(pattern+"  '"+suffix+"'");
+    clock.setFormat24Hour(clock.getFormat12Hour());
+    if(fresh){
+     Runnable expire=()->{
+      clock.setFormat12Hour(pattern+"  '—°'");
+      clock.setFormat24Hour(clock.getFormat12Hour());
+     };
+     clock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+       public void onViewAttachedToWindow(View v){v.postDelayed(expire,Math.max(0,observed+1800000-System.currentTimeMillis()));}
+       public void onViewDetachedFromWindow(View v){v.removeCallbacks(expire);}
+     });
+    }
+    if(wide)host.addView(clock);
+    else {
+      host.removeView(title);
+      LinearLayout heading=a.layout(false);
+      heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+      heading.addView(clock,new LinearLayout.LayoutParams(0,-2,1.65f));
+      host.addView(heading);
+    }
     Set<String> order=new LinkedHashSet<>();
     JSONArray choices=prefs.optJSONArray("favourites");
     if(choices!=null)for(int i=0;i<choices.length() && order.size()<4;i++) {
