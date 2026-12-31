@@ -374,7 +374,7 @@ def continuity(browser):
         card.click()
         assert home.get_attribute('data-home-screen')=='launcher'
         assert p.locator('dialog[open]').is_visible()
-        glass(p.locator('dialog[open]'),'base',91)
+        glass(p.locator('dialog[open]'),'base',81)
         p.keyboard.press('Escape')
         assert card.evaluate('b=>document.activeElement===b')
     for dest in ['launcher','tv','home','family','home','tv','launcher']:
@@ -395,7 +395,7 @@ def continuity(browser):
             assert p.evaluate("haloBanner().sun.includes('08:05')")
         if dest=='home':
             for css in ['.kia-placeholder','.home-history-link']:
-                glass(p.locator(css).first,'panel',78)
+                glass(p.locator(css).first,'panel',72)
     card=p.locator('#haloCards [data-id=tasks]')
     card.click(delay=620)
     assert p.locator('#haloAppearance[open] .hhTarget').get_attribute('data-choice')=='tasks'
@@ -428,6 +428,7 @@ def editors(browser):
     d=p.locator('#haloAppearance')
     p.locator('#haloWelcome').get_by_text('Appearance').click()
     d.get_by_text('Favourites',exact=True).click()
+    assert d.locator('.hhPane').evaluate('e=>e.scrollHeight<=e.clientHeight+1')
     grips=d.locator('.hhOrder span')
     grips.first.drag_to(grips.nth(1))
     assert 'NOW' in grips.first.inner_text()

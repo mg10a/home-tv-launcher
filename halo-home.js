@@ -90,11 +90,11 @@ function saved(previous,stored){
    localStorage.setItem(key,JSON.stringify(previous));
   }catch{notify('Could not restore preferences. Try Undo again.');return}
   clear();settings=previous;apply(true);
-  (settings.classic?classic:top.querySelector('button:nth-of-type(1)')).focus({preventScroll:true});
+  (settings.classic?classic:top.querySelector('button')).focus({preventScroll:true});
   notify('Previous preferences restored');
  });
  confirmation.replaceChildren(make('span','✓ Preferences saved'),undo);
- const expire=()=>{if(!confirmation.matches(':focus-within,:hover'))clear()};
+ const expire=()=>{if(!confirmation.matches(':focus-within')&&!(matchMedia('(hover:hover)').matches&&confirmation.matches(':hover')))clear()};
  const start=()=>{clearTimeout(confirmationTimer);confirmationTimer=setTimeout(expire,5000)};
  undo.onblur=start;confirmation.onpointerleave=start;start();
 }
@@ -176,8 +176,8 @@ function edit(page,highlight){
    }
    const update=()=>{
     note.textContent=isPin?selected.length+' pinned · '+(3-selected.length)+' automatic. Alerts come first.':
-      selected.length+' of 4 selected. '+(selected.length===4?'Remove a favourite to replace it.':'Choose apps in your preferred order.');
-    order.replaceChildren(...(selected.length>1?selected.map(row):[]));
+      selected.length===4?'Drag to reorder · Deselect an app to replace it.':selected.length+' of 4 selected · Choose another app.';
+    order.replaceChildren(...(selected.length>1&&(!isPin||selected.every(permitted))?selected.map(row):[]));
     for(const b of grid.children){
      const n=selected.indexOf(b.dataset.choice);
      b.setAttribute('aria-pressed',String(n>=0));b.disabled=n<0&&selected.length>=max;
