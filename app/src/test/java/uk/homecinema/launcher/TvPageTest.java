@@ -11,6 +11,29 @@ import static org.junit.Assert.*;
 @Config(sdk=28)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class TvPageTest {
+  @Test public void moveUndoAndStaleUndo() throws Exception {
+    Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
+    intent.putExtra(TvPage.CONFIG,"{}");
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+      FamilyActivity a=controller.get();
+      a.artworkFetcher=(uri,provider,image)->new byte[0];
+      a.manage=true;a.render();
+      String original=a.lib.shows.toString();
+      String first=a.lib.shows.getJSONObject(0).getString("url");
+      a.moveShow(0,2);
+      assertEquals(first,FamilyLibrary.read(a).shows.getJSONObject(2).getString("url"));
+      android.view.ViewGroup root=a.findViewById(android.R.id.content);
+      assertTrue(root.getChildAt(1).performClick());
+      assertEquals(original,FamilyLibrary.read(a).shows.toString());
+      a.moveShow(0,1);
+      FamilyLibrary other=FamilyLibrary.read(a);
+      other.shows.getJSONObject(0).put("title","New edit");
+      assertTrue(other.save(a));
+      assertTrue(root.getChildAt(1).performClick());
+      assertEquals("New edit",FamilyLibrary.read(a).shows.getJSONObject(0).getString("title"));
+    }
+  }
+
   @Test public void opensNativeShelfAndBackKeepsLibrary() {
     Intent intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class);
     intent.putExtra(TvPage.CONFIG,"{\"theme\":2,\"favourites\":[\"NOW\",\"NOW\"]}");

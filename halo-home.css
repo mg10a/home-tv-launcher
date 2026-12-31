@@ -215,8 +215,8 @@ body.haloSplit[data-palette] #homeScreenNav button{
 body.haloSplit[data-palette] #homeScreenNav button[aria-pressed=true]{
  background-image:linear-gradient(#fff4,transparent 80%);box-shadow:inset 0 1px 0 #ffffff80}
 body.haloSplit #homeScreenNav button[aria-pressed=true]::after{
- content:"";position:absolute;pointer-events:none;bottom:-4px;left:34%;width:32%;height:2px;
- border-radius:3px;background:var(--hh-accent)}
+ content:"";position:absolute;pointer-events:none;bottom:0;left:34%;width:32%;height:2px;
+ border-radius:3px;box-shadow:0 4px var(--hh-accent)}
 body.haloSplit :is(#haloSummary,#haloWelcome,.launcher-photos,#homeScreenNav,#apps) button:enabled:active{
  filter:brightness(1.2);box-shadow:inset 0 0 0 2px currentColor!important}
 body[data-palette][data-home-screen] :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#haloAppearance,.hhDetail){

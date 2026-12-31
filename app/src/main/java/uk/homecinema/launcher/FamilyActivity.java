@@ -161,12 +161,26 @@ public final class FamilyActivity extends Activity {
   GradientDrawable shape(int color,boolean focus) {
     GradientDrawable d=new GradientDrawable();
     d.setCornerRadius(dp(13)); d.setColor(color);
-    d.setStroke(dp(focus?3:1),focus?0xff69a9f7:0xff415c7d);
+    if(tvPage!=null && !focus && color==tvPage.panel) {
+      // Static tint and rim. No blur pass over moving artwork.
+      d.setOrientation(GradientDrawable.Orientation.TL_BR);
+      d.setColors(new int[]{tint(color,22,242),tint(color,0,208),tint(color,6,193)});
+      d.setStroke(dp(1),0x44ffffff);
+    } else d.setStroke(dp(focus?3:1),focus?0xff69a9f7:0xff415c7d);
     return d;
+  }
+  private static int tint(int c,int light,int alpha){
+    return Color.argb(alpha,Math.min(255,Color.red(c)+light),
+        Math.min(255,Color.green(c)+light),Math.min(255,Color.blue(c)+light));
   }
   void style(View v,int color) {
     if(tvPage!=null && (color==BLUE || color==0xff172c46))color=tvPage.panel;
     StateListDrawable bg=new StateListDrawable();
+    if(tvPage!=null && color==tvPage.accent){
+      // Selected labels have black text. Keep a light fill under remote focus.
+      bg.addState(new int[]{android.R.attr.state_pressed},shape(0xffd5ecff,true));
+      bg.addState(new int[]{android.R.attr.state_focused},shape(0xffffffff,true));
+    }
     bg.addState(new int[]{android.R.attr.state_pressed},shape(0xff336790,true));
     bg.addState(new int[]{android.R.attr.state_focused},shape(0xff244d78,true));
     bg.addState(new int[]{},shape(color,false)); v.setBackground(bg);
@@ -219,20 +233,68 @@ public final class FamilyActivity extends Activity {
     }
   }
 
+  private View undoChip;
+
+  private void clearUndo(){
+    if(undoChip!=null && undoChip.getParent() instanceof ViewGroup)
+      ((ViewGroup)undoChip.getParent()).removeView(undoChip);
+    undoChip=null;
+  }
+
+  private void offerUndo(String message,Runnable reverse){
+    String revision=lib.previous;
+    FrameLayout host=findViewById(android.R.id.content);
+    Button chip=new Button(this);
+    chip.setText(message+"   ·   Undo");chip.setAllCaps(false);
+    chip.setTextColor(Color.WHITE);
+    style(chip,BLUE);
+    chip.setOnClickListener(v->{
+      if(v!=undoChip)return;
+      clearUndo();
+      if(lib.changed(this)||!Objects.equals(revision,lib.previous)){
+        lib=FamilyLibrary.read(this);render();note("Library changed. Reopen Manage.");return;
+      }
+      reverse.run();
+      if(save())note("Change undone");
+    });
+    undoChip=chip;
+    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+    lp.bottomMargin=dp(8);host.addView(chip,lp);
+    Runnable expire=()->{if(undoChip==chip&&!chip.hasFocus()&&!chip.isPressed())clearUndo();};
+    chip.setOnFocusChangeListener((v,focused)->{if(!focused)v.postDelayed(expire,5000);});
+    chip.postDelayed(expire,5000);
+  }
+
+  void moveShow(int from,int to){
+    if(from==to || from<0 || to<0 || Math.max(from,to)>=lib.shows.length())return;
+    shift(from,to);
+    if(save())offerUndo("Show moved",()->shift(to,from));
+  }
+
+  private void shift(int from,int to){
+    Object moving=lib.shows.opt(from);
+    int step=Integer.signum(to-from);
+    try{
+      for(int i=from;i!=to;i+=step)lib.shows.put(i,lib.shows.get(i+step));
+      lib.shows.put(to,moving);
+    }catch(JSONException invalid){throw new IllegalStateException(invalid);}
+  }
+
   void render() {
+    clearUndo();
     View old=getCurrentFocus();
     focusedShow=old!=null && old.getTag() instanceof String ? (String)old.getTag() : null;
     if(lastTapped==null)targetShelf=shelfNames.get(old);
     if(lastTapped!=null){focusedShow=lastTapped;lastTapped=null;}
     restoredCard=null;
-    body=layout(true); body.setBackgroundColor(INK);
+    body=layout(true); body.setBackgroundColor(tvPage==null?INK:tvPage.bg);
     if(tvPage!=null && !manage) {
       if(filter==1 && lib.active()==null)filter=0;
       body.setBackgroundColor(tvPage.bg);
       tvPage.render();return;
     }
     body.setPadding(dp(12),dp(14),dp(12),dp(20));
-    ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(INK); setContentView(s);
+    ScrollView s=scroll(body); s.setFillViewport(true); s.setBackgroundColor(tvPage==null?INK:tvPage.bg); setContentView(s);
     // The title, viewer picker and shelf must use the same validated snapshot.
     JSONObject activeViewer=lib.active();
     if(activeViewer==null && filter==1) filter=0;
@@ -404,6 +466,31 @@ public final class FamilyActivity extends Activity {
           .setPositiveButton("Open original",(dialog,which)->open.accept(show)).show();
     });
     card.setOnLongClickListener(v->{ options(index); return true; });
+    if(manage){
+      // In-process drag only. No title, link or artwork on the system clipboard.
+      TextView grip=label(card,"⠿  Hold to move",14,tvPage==null?ICE:tvPage.accent);
+      grip.setGravity(Gravity.CENTER);grip.setMinHeight(dp(44));
+      grip.setOnClickListener(v->options(index));
+      grip.setOnLongClickListener(v->v.startDragAndDrop(null,new View.DragShadowBuilder(grip),new ShowDrag(lib,index),0));
+      card.setOnDragListener((v,event)->{
+        if(!(event.getLocalState() instanceof ShowDrag))return false;
+        ShowDrag drag=(ShowDrag)event.getLocalState();
+        if(drag.library!=lib || drag.index==index)return false;
+        switch(event.getAction()){
+          case DragEvent.ACTION_DRAG_ENTERED:v.setForeground(new ColorDrawable(0x4466d5be));break;
+          case DragEvent.ACTION_DRAG_EXITED:
+          case DragEvent.ACTION_DRAG_ENDED:v.setForeground(null);break;
+          case DragEvent.ACTION_DROP:v.setForeground(null);moveShow(drag.index,index);break;
+        }
+        return true;
+      });
+    }
+  }
+
+  private static final class ShowDrag {
+    final FamilyLibrary library;
+    final int index;
+    ShowDrag(FamilyLibrary library,int index){this.library=library;this.index=index;}
   }
 
   void options(int index) {
@@ -419,14 +506,10 @@ public final class FamilyActivity extends Activity {
               .setPositiveButton("Remove",(dialog,k)->{lib.shows.remove(index); save();}).show();
             return;
           }
-          if(w==1) put(item,"hidden",!hidden);
-          else {
-            int next=index+(w==2?-1:1);
-            if(next<0 || next>=lib.shows.length()) return;
-            try { lib.shows.put(index,lib.shows.get(next)); lib.shows.put(next,item); }
-            catch(JSONException e) { throw new IllegalStateException(e); }
-          }
-          save();
+          if(w==1){
+            put(item,"hidden",!hidden);
+            if(save())offerUndo(hidden?"Show restored":"Show hidden",()->put(item,"hidden",hidden));
+          }else moveShow(index,index+(w==2?-1:1));
         }).show();
   }
   void openTv() {

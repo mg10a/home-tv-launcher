@@ -58,6 +58,7 @@ syncForecast();
 info.append(timeLabel,dateLabel,weather);
 top.append(greeting,button('Appearance',()=>edit('look')),info);
 window.haloBanner=()=>({...forecast(),fromRight:body.dataset.homeScreen==='launcher',
+ fromIndex:['launcher','tv','home','family'].indexOf(body.dataset.homeScreen),
  reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
 const head=make('div');
 head.append(make('strong','Highlights'),button('Edit pins',()=>edit('pins')));
@@ -213,8 +214,8 @@ function edit(page,highlight){
  });
  draw();dialog.showModal();
  const target=dialog.querySelector('.hhTarget');
- (target?.disabled?null:target||null)?.focus();
- if(!target||target.disabled)dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
+ if(target&&!target.disabled)target.focus();
+ else dialog.querySelector('.hhRow [aria-pressed=true]')?.focus({preventScroll:true});
  target?.scrollIntoView({block:'nearest'});
 }
 dialog.addEventListener('close',()=>{if(!dialog.open)palette(settings.theme)});

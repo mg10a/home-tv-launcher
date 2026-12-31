@@ -77,6 +77,29 @@ final class TvPage {
     button(nav,"Smart Home",()->go("home"));
     button(nav,width<600?"Organiser":"Family Organiser",()->go("family"));
     nav.setBaselineAligned(false);
+    if(!television){
+      JSONObject banner=prefs.optJSONObject("banner");
+      boolean glide=!a.enteredTv && banner!=null && !banner.optBoolean("reduced") &&
+          android.animation.ValueAnimator.areAnimatorsEnabled();
+      int source=banner==null?1:banner.optInt("fromIndex",banner.optBoolean("fromRight")?0:2);
+      View origin=nav.getChildAt(Math.max(0,Math.min(3,source)));
+      android.graphics.drawable.GradientDrawable mark=new android.graphics.drawable.GradientDrawable();
+      mark.setColor(accent);mark.setCornerRadius(a.dp(2));nav.getOverlay().add(mark);
+      nav.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+        int x=tv.getLeft()+tv.getWidth()*34/100;
+        int y=v.getHeight()-a.dp(2),w=tv.getWidth()*32/100;
+        mark.setBounds(x,y,x+w,v.getHeight());
+        if(glide && or==ol){
+          android.animation.ValueAnimator slide=android.animation.ValueAnimator.ofInt(origin.getLeft()-tv.getLeft(),0);
+          slide.setDuration(185);slide.setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f));
+          slide.addUpdateListener(anim->{
+            int left=x+(int)anim.getAnimatedValue();
+            mark.setBounds(left,y,left+w,y+a.dp(2));
+          });
+          slide.start();
+        }
+      });
+    }
     for(int i=0;i<nav.getChildCount();i++){
       View item=nav.getChildAt(i);
       var params=(LinearLayout.LayoutParams)item.getLayoutParams();
@@ -258,7 +281,8 @@ final class TvPage {
   }
   void render() {
     LinearLayout root=a.layout(true),center=a.layout(false);
-    root.setBackgroundColor(bg);
+    root.setBackground(new android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{panel,bg,bg}));
     int pad=a.dp(compact?1:television?10:3);
     root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
