@@ -115,7 +115,32 @@ public final class MainActivity extends Activity {
     if(data.getBooleanExtra("netflixTv",false))pendingTv=true;
     else if(web!=null && web.getUrl()!=null && isLauncher(android.net.Uri.parse(web.getUrl()))) {
       String dest=data.getStringExtra("destination"), app=data.getStringExtra("webApp");
-      web.evaluateJavascript("window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+")",null);
+      String route="window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+")";
+      if("home".equals(dest)||"family".equals(dest)||"launcher".equals(dest)){
+        // Keep the outgoing activity visible until the WebView has drawn the
+        // destination. Never hold the window indefinitely on a stalled renderer.
+        final WebView view=web;
+        class Gate implements android.view.ViewTreeObserver.OnPreDrawListener,Runnable {
+          boolean waiting=true;
+          public boolean onPreDraw(){return !waiting;}
+          public void run(){
+            if(!waiting)return;
+            waiting=false;
+            if(view.getViewTreeObserver().isAlive())view.getViewTreeObserver().removeOnPreDrawListener(this);
+            view.removeCallbacks(this);
+            view.invalidate();
+          }
+        }
+        Gate gate=new Gate();
+        view.getViewTreeObserver().addOnPreDrawListener(gate);
+        view.postDelayed(gate,250);
+        view.evaluateJavascript(route,ignoredResult->{
+          if(!gate.waiting||!view.isAttachedToWindow()){gate.run();return;}
+          view.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long id){gate.run();}
+          });
+        });
+      }else web.evaluateJavascript(route,null);
     }
   }
 
@@ -247,7 +272,20 @@ public final class MainActivity extends Activity {
           if(!trustedPage() || options==null || options.length()>2048)return;
           String value=options.startsWith("{")?options:null;
           getSharedPreferences("family",0).edit().putString("tvPage",value==null?"":value).apply();
-          if(launch)startTv(value,recent);
+          if(!launch)return;
+          if(value==null){startTv(null,recent);return;}
+          // Temperature is an ephemeral display value. Never store it with preferences.
+          web.evaluateJavascript("typeof window.haloWeather==='string'?window.haloWeather.slice(0,8):''",raw->{
+            if(!trustedPage())return;
+            String payload=value;
+            try {
+              String temp=new org.json.JSONArray("["+raw+"]").optString(0,"");
+              if(temp.matches("-?[0-9]{1,3}([.,][0-9])?°"))
+                payload=new JSONObject(value).put("temperature",temp)
+                  .put("observedAt",System.currentTimeMillis()).toString();
+            } catch(org.json.JSONException ignored){}
+            startTv(payload,recent);
+          });
         });
       });
     }

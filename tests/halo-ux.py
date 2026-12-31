@@ -289,6 +289,69 @@ def snapshots(browser):
         p.locator('dialog').screenshot(path='ux-images/'+label+'-tv.png')
         p.close()
 
+def highlight_return(browser):
+    for pins in [['room','range'],['heat','pets'],['event']]:
+        p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True)
+        p.route('**/*',serve)
+        p.set_default_timeout(4000)
+        import json
+        p.add_init_script("localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:3,pins:"+json.dumps(pins)+"}))")
+        p.goto('https://halo.test/index.html')
+        assert p.locator('#haloCards [data-id=range]').count()==0
+        p.evaluate('haloNativeReady(false)')
+        for key in pins:
+            print('Highlight',key,flush=True)
+            card=p.locator('#haloCards [data-id='+key+']')
+            card.click()
+            assert p.locator('body').get_attribute('data-home-screen')=='launcher'
+            modal=p.locator('dialog[open],#calendarOverlay:not(.hidden),#petOverlay:not(.hidden),#salusOverlay:not(.hidden)').first
+            assert modal.is_visible(),key
+            p.keyboard.press('Escape')
+            modal.wait_for(state='hidden')
+            assert p.locator('body').get_attribute('data-home-screen')=='launcher'
+            assert card.evaluate('b=>document.activeElement===b'),key
+        p.close()
+
+def continuity(browser):
+    p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True,reduced_motion='reduce')
+    p.route('**/*',serve)
+    p.set_default_timeout(4000)
+    p.add_init_script("""localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:2,pins:['tasks','shopping']}))""")
+    p.goto('https://halo.test/index.html')
+    home=p.locator('body')
+    for key in ['tasks','shopping']:
+        card=p.locator('#haloCards [data-id='+key+']')
+        card.click()
+        assert home.get_attribute('data-home-screen')=='launcher'
+        assert p.locator('dialog[open]').is_visible()
+        assert p.locator('dialog[open]').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(33, 29, 24)'
+        p.keyboard.press('Escape')
+        assert card.evaluate('b=>document.activeElement===b')
+    for dest in ['launcher','tv','home','family','home','tv','launcher']:
+        p.locator('#homeScreenNav [data-home-screen='+dest+']').click()
+        assert home.get_attribute('data-home-screen')==dest
+        if dest in ('launcher','tv'):
+            header=p.locator('#haloWelcome button').first
+            assert header.is_visible() and ' · ' in header.inner_text()
+        if dest=='home':
+            for css in ['.kia-placeholder','.home-history-link']:
+                assert p.locator(css).first.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(71, 59, 39)',css
+    p.emulate_media(reduced_motion='no-preference')
+    p.evaluate("""()=>{
+      window.slides=[];
+      const animate=Element.prototype.animate;
+      Element.prototype.animate=function(frames,opts){
+        if(frames[0]?.transform?.startsWith('translateX'))slides.push(frames[0].transform);
+        return animate.call(this,frames,opts);
+      };
+      haloReturn('home');
+      navigateHome('family',false,false,true);
+      navigateHome('home',false,false,true);
+      haloReturn('launcher');
+    }""")
+    assert p.evaluate('slides')==['translateX(10%)','translateX(10%)','translateX(-10%)','translateX(-10%)']
+    p.close()
+
 def editors(browser):
     p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',reduced_motion='reduce')
     p.route('**/*',serve)
@@ -388,6 +451,8 @@ def editors(browser):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+    highlight_return(browser)
+    continuity(browser)
     editors(browser)
     split_layout(browser)
     snapshots(browser)

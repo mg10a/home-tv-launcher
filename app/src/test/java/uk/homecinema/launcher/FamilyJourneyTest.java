@@ -9,6 +9,36 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyJourneyTest {
+  @Test public void tvClockDoesNotShowOldTemperatures() throws Exception {
+    for(boolean stale:new boolean[]{false,true}){
+      var options=new org.json.JSONObject().put("temperature","8°")
+        .put("observedAt",System.currentTimeMillis()-(stale?3600000:0));
+      var intent=new android.content.Intent().putExtra(TvPage.CONFIG,options.toString());
+      try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+        FamilyActivity a=controller.get();
+        var side=a.layout(true);
+        a.tvPage.shortcuts(side);
+        android.widget.TextClock clock=findClock(side);
+        assertNotNull(clock);
+        assertTrue(clock.getFormat24Hour().toString().contains(stale?"—°":"8°"));
+        assertTrue(clock.getFormat24Hour().toString().contains("EEE d MMM"));
+        assertEquals(clock.getFormat24Hour(),clock.getFormat12Hour());
+      }
+    }
+  }
+
+  private android.widget.TextClock findClock(android.view.View view){
+    if(view instanceof android.widget.TextClock)return (android.widget.TextClock)view;
+    if(view instanceof android.view.ViewGroup){
+      android.view.ViewGroup group=(android.view.ViewGroup)view;
+      for(int i=0;i<group.getChildCount();i++){
+        android.widget.TextClock clock=findClock(group.getChildAt(i));
+        if(clock!=null)return clock;
+      }
+    }
+    return null;
+  }
+
   @Test public void existingPlaceholderLoadsOnceWithoutEditingLibrary() throws Exception {
     try(var controller=Robolectric.buildActivity(FamilyActivity.class).setup()) {
       FamilyActivity a=controller.get();
