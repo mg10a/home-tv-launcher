@@ -41,18 +41,97 @@ public final class MainActivity extends Activity {
         """ + "(" + JSONObject.quote(product+" v"+BuildConfig.VERSION_NAME) + ")";
   }
 
+  // The dashboard loads remotely. Keep startup independent of the renderer,
+  // and do not replay requests or clear local storage after a failed load.
+  private LinearLayout opening;
+  private TextView openingText;
+  private Button retry;
+  private String launchUrl;
+  private boolean tvOpening;
+  private final Runnable slowLoad=()->showRetry("The dashboard is taking longer than usual.");
+  private void showRetry(String message){
+    if(opening==null || opening.getVisibility()!=View.VISIBLE)return;
+    openingText.setText(message);
+    retry.setVisibility(View.VISIBLE);
+  }
+  private void openDashboard(){
+    mainHandler.removeCallbacks(slowLoad);
+    opening.setVisibility(View.VISIBLE);
+    openingText.setText("Opening dashboard…");
+    retry.setVisibility(View.GONE);
+    mainHandler.postDelayed(slowLoad,6000);
+    launchUrl=LAUNCHER+"&launch="+UUID.randomUUID();
+    web.loadUrl(launchUrl,Collections.singletonMap("Cache-Control","no-cache"));
+  }
+  private void startupPanel(){
+    opening=new LinearLayout(this);
+    opening.setOrientation(LinearLayout.VERTICAL);
+    opening.setGravity(android.view.Gravity.CENTER);
+    opening.setBackgroundColor(0xff101b2d);
+    opening.setClickable(true);
+    TextView title=new TextView(this);
+    title.setText("Halo");title.setTextColor(0xff66d5be);title.setTextSize(32);
+    opening.addView(title);
+    openingText=new TextView(this);
+    openingText.setTextColor(Color.WHITE);openingText.setTextSize(16);
+    openingText.setGravity(android.view.Gravity.CENTER);
+    openingText.setPadding(24,16,24,24);
+    openingText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    opening.addView(openingText);
+    retry=new Button(this);
+    retry.setText("Retry");
+    retry.setOnClickListener(v->{web.stopLoading();openDashboard();});
+    opening.addView(retry);
+    addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
+  }
+  private void checkDashboard(String url){
+    if(!url.equals(launchUrl)||opening.getVisibility()!=View.VISIBLE||web==null)return;
+    web.evaluateJavascript("!!(window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length)",ready->{
+      if(!url.equals(launchUrl)||isDestroyed()||web==null)return;
+      if("true".equals(ready)){
+        mainHandler.removeCallbacks(slowLoad);
+        opening.setVisibility(View.GONE);
+      }else showRetry("Halo could not finish loading. Check your connection.");
+    });
+  }
+  @Override protected void onDestroy(){
+    mainHandler.removeCallbacks(slowLoad);
+    super.onDestroy();
+  }
+
   @Override public void onCreate(Bundle b){super.onCreate(b);
     web=new WebView(this);setContentView(web);
-    web.setBackgroundColor(Color.BLACK);
+    web.setBackgroundColor(0xff101b2d);
+    startupPanel();
     fitWebViewsToWindow();
     updateSystemBars(getResources().getConfiguration());
     WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setMediaPlaybackRequiresUserGesture(false);
     web.addJavascriptInterface(new Bridge(),"HomeTVNative");
     web.addJavascriptInterface(new LauncherBridge(),"AndroidLauncher");
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
+        if(request.isForMainFrame() && request.getUrl().toString().equals(launchUrl)){
+          mainHandler.removeCallbacks(slowLoad);
+          showRetry("Dashboard unavailable. Check your connection.");
+        }
+      }
+      @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+        if(view!=web)return false;
+        mainHandler.removeCallbacks(slowLoad);
+        if(view.getParent() instanceof android.view.ViewGroup)
+          ((android.view.ViewGroup)view.getParent()).removeView(view);
+        web=null;view.destroy();
+        if(authWeb!=null)closeAuth();
+        if(opening.getParent()==null)setContentView(opening);
+        opening.setVisibility(View.VISIBLE);
+        showRetry("The dashboard stopped. Reopen Halo to continue.");
+        retry.setOnClickListener(v->recreate());
+        return true;
+      }
       @Override public void onPageFinished(WebView view,String url) {
         if(!isLauncher(android.net.Uri.parse(url))) return;
         view.evaluateJavascript(footerScript(),null);
+        checkDashboard(url);
         // Older hosted dashboards also work with this APK.
         view.evaluateJavascript("""
           (() => {
@@ -89,7 +168,7 @@ public final class MainActivity extends Activity {
     });
     // Fetch current HTML on a cold launch without clearing sign-in or album preferences.
     // Versioned CSS/JS can still use the normal resource cache.
-    web.loadUrl(LAUNCHER+"&launch="+UUID.randomUUID(),Collections.singletonMap("Cache-Control","no-cache"));
+    openDashboard();
     if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
       startTv(getSharedPreferences("family",0).getString("tvPage","{}"),false);
   }
@@ -103,6 +182,7 @@ public final class MainActivity extends Activity {
     Intent intent=new Intent(this,FamilyActivity.class);
     if(options!=null && !options.isEmpty())intent.putExtra(TvPage.CONFIG,options).putExtra("recent",recent);
     startActivityForResult(intent,FAMILY_REQUEST);
+    if(intent.hasExtra(TvPage.CONFIG))overridePendingTransition(0,0);
   }
 
   private static final int FAMILY_REQUEST=440;
@@ -111,36 +191,14 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
+    if(request==FAMILY_REQUEST)tvOpening=false;
     if(request!=FAMILY_REQUEST || result!=RESULT_OK || data==null)return;
     if(data.getBooleanExtra("netflixTv",false))pendingTv=true;
     else if(web!=null && web.getUrl()!=null && isLauncher(android.net.Uri.parse(web.getUrl()))) {
       String dest=data.getStringExtra("destination"), app=data.getStringExtra("webApp");
       String route="window.haloReturn?.("+JSONObject.quote(dest)+","+JSONObject.quote(app)+")";
-      if("home".equals(dest)||"family".equals(dest)||"launcher".equals(dest)){
-        // Keep the outgoing activity visible until the WebView has drawn the
-        // destination. Never hold the window indefinitely on a stalled renderer.
-        final WebView view=web;
-        class Gate implements android.view.ViewTreeObserver.OnPreDrawListener,Runnable {
-          boolean waiting=true;
-          public boolean onPreDraw(){return !waiting;}
-          public void run(){
-            if(!waiting)return;
-            waiting=false;
-            if(view.getViewTreeObserver().isAlive())view.getViewTreeObserver().removeOnPreDrawListener(this);
-            view.removeCallbacks(this);
-            view.invalidate();
-          }
-        }
-        Gate gate=new Gate();
-        view.getViewTreeObserver().addOnPreDrawListener(gate);
-        view.postDelayed(gate,250);
-        view.evaluateJavascript(route,ignoredResult->{
-          if(!gate.waiting||!view.isAttachedToWindow()){gate.run();return;}
-          view.postVisualStateCallback(0,new WebView.VisualStateCallback(){
-            @Override public void onComplete(long id){gate.run();}
-          });
-        });
-      }else web.evaluateJavascript(route,null);
+      // Never veto WebView draws while waiting for a renderer callback.
+      web.evaluateJavascript(route,null);
     }
   }
 
@@ -230,6 +288,14 @@ public final class MainActivity extends Activity {
   }
 
   public final class LauncherBridge {
+    @JavascriptInterface public void dashboardReady(){
+      runOnUiThread(()->{
+        if(!trustedPage()||opening.getVisibility()!=View.VISIBLE||!launchUrl.equals(web.getUrl()))return;
+        web.evaluateJavascript(footerScript(),null);
+        web.evaluateJavascript("window.haloNativeReady?.("+((getResources().getConfiguration().uiMode & 15)==4)+")",null);
+        checkDashboard(launchUrl);
+      });
+    }
     @JavascriptInterface public boolean managesViewportInsets(){return true;}
     @JavascriptInterface public void openSamsungFood(String url){runOnUiThread(()->{
       android.net.Uri uri=android.net.Uri.parse(url);
@@ -267,25 +333,29 @@ public final class MainActivity extends Activity {
     // Read a bounded presentation configuration only from the trusted top-level page.
     @JavascriptInterface public void tvPage(boolean launch,boolean recent) {
       runOnUiThread(()->{
-        if(!trustedPage())return;
-        web.evaluateJavascript("window.haloTvOptions?.() || null",options->{
-          if(!trustedPage() || options==null || options.length()>2048)return;
-          String value=options.startsWith("{")?options:null;
-          getSharedPreferences("family",0).edit().putString("tvPage",value==null?"":value).apply();
-          if(!launch)return;
-          if(value==null){startTv(null,recent);return;}
-          // Temperature is an ephemeral display value. Never store it with preferences.
-          web.evaluateJavascript("typeof window.haloWeather==='string'?window.haloWeather.slice(0,8):''",raw->{
-            if(!trustedPage())return;
-            String payload=value;
-            try {
-              String temp=new org.json.JSONArray("["+raw+"]").optString(0,"");
-              if(temp.matches("-?[0-9]{1,3}([.,][0-9])?°"))
-                payload=new JSONObject(value).put("temperature",temp)
-                  .put("observedAt",System.currentTimeMillis()).toString();
-            } catch(org.json.JSONException ignored){}
-            startTv(payload,recent);
-          });
+        if(!trustedPage() || (launch && tvOpening))return;
+        if(launch)tvOpening=true;
+        // One renderer round trip. Only the appearance object may enter storage.
+        String query=launch
+          ? "[window.haloTvOptions?.() || null,window.haloBanner?.() || null]"
+          : "[window.haloTvOptions?.() || null,null]";
+        web.evaluateJavascript(query,raw->{
+          if(!trustedPage()||raw==null||raw.length()>4096){if(launch)tvOpening=false;return;}
+          try{
+            org.json.JSONArray result=new org.json.JSONArray(raw);
+            JSONObject config=result.optJSONObject(0);
+            String value=config==null?"":config.toString();
+            if(value.length()>2048){if(launch)tvOpening=false;return;}
+            if(!launch){
+              getSharedPreferences("family",0).edit().putString("tvPage",value).apply();
+              return;
+            }
+            JSONObject banner=result.optJSONObject(1);
+            if(config!=null && banner!=null && banner.toString().length()<=1024){
+              config.put("banner",banner).put("observedAt",System.currentTimeMillis());
+            }
+            startTv(config==null?null:config.toString(),recent);
+          }catch(org.json.JSONException e){if(launch)tvOpening=false;}
         });
       });
     }
@@ -409,7 +479,7 @@ public final class MainActivity extends Activity {
       &&("/home-tv-launcher/".equals(uri.getPath())||"/home-tv-launcher/index.html".equals(uri.getPath()));
   }
   private void closeAuth(){
-    if(authWeb!=null){WebView old=authWeb;authWeb=null;setContentView(web);old.destroy();updateSystemBars(getResources().getConfiguration());}
+    if(authWeb!=null){WebView old=authWeb;authWeb=null;setContentView(web!=null?web:opening);old.destroy();updateSystemBars(getResources().getConfiguration());}
   }
   private void beginAuth(String url){
     android.net.Uri uri=android.net.Uri.parse(url);
@@ -469,7 +539,7 @@ public final class MainActivity extends Activity {
       });
     }
   }
-  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
+  @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(web==null){finish();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
       web.evaluateJavascript("""
           (() => {
             const tv = document.querySelector('#halo-tv-menu[open]');

@@ -35,7 +35,30 @@ const top=make('section'),summary=make('section'),cards=make('div'),dialog=make(
 top.id='haloWelcome'; summary.id='haloSummary'; cards.id='haloCards';dialog.id='haloAppearance';
 dialog.setAttribute('aria-labelledby','haloTitle');
 const greeting=make('strong'),weather=button('Weather',()=>window.openHomeWeather?.());
-top.append(greeting,weather,button('Appearance',()=>edit('look')));
+const info=make('div'),timeLabel=make('b'),dateLabel=make('span');
+info.className='hhInfo';weather.className='wx-summary';
+const source=document.querySelector('.dash-top-info [data-weather-summary]');
+const dayFormat=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const timeFormat=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value};
+function forecast(){
+ return {brief:source?.firstChild?.textContent?.trim()||'Weather unavailable',
+   sun:source?.querySelector('.wx-sun-summary')?.textContent||''};
+}
+function syncForecast(){
+ const {brief,sun}=forecast();
+ weather.replaceChildren(document.createTextNode(brief));
+ if(sun){
+  const line=make('span',sun);line.className='wx-sun-summary';weather.append(line);
+ }
+ weather.setAttribute('aria-label',source?.getAttribute('aria-label')||brief+'. Open weather details');
+}
+if(source)new MutationObserver(syncForecast).observe(source,{childList:true,subtree:true,characterData:true});
+syncForecast();
+info.append(timeLabel,dateLabel,weather);
+top.append(greeting,button('Appearance',()=>edit('look')),info);
+window.haloBanner=()=>({...forecast(),fromRight:body.dataset.homeScreen==='launcher',
+ reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
 const head=make('div');
 head.append(make('strong','Highlights'),button('Edit pins',()=>edit('pins')));
 summary.append(head,cards);
@@ -276,12 +299,10 @@ function model(){
 }
 window.haloPaint=()=>{
  if(settings.classic||!['launcher','tv'].includes(body.dataset.homeScreen))return;
- greeting.textContent=document.getElementById('greeting').textContent;
+ setText(greeting,document.getElementById('greeting').textContent);
  const now=new Date();
- const date=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
- const time=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
- weather.textContent=time+' · '+date+' · '+(window.haloWeather||'—°');
- weather.setAttribute('aria-label',time+', '+date+', '+(window.haloWeather||'weather unavailable')+'. Open forecast');
+ setText(timeLabel,timeFormat.format(now));
+ setText(dateLabel,dayFormat.format(now));
  if(body.dataset.homeScreen==='tv')return;
  const values=model(),selected=settings.pins.filter(permitted),ids=choose(values,selected);
  const active=document.activeElement?.dataset?.id;
@@ -303,4 +324,5 @@ document.addEventListener('visibilitychange',window.haloQueue);
 window.addEventListener('halo-session-replaced',()=>{cards.replaceChildren();delete cards.dataset.summary;lastFocus=null;window.haloQueue()});
 new MutationObserver(window.haloQueue).observe(document.getElementById('dashTopTime'),{childList:true});
 apply(false);
+window.AndroidLauncher?.dashboardReady?.();
 })();

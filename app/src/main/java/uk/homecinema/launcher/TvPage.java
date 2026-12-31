@@ -93,45 +93,58 @@ final class TvPage {
   }
   // Keep the original launcher artwork available offline. No package scan or
   // request to an icon service is needed when switching tabs or rotating.
+  private static final android.util.LruCache<String,android.graphics.Bitmap> logos=
+    new android.util.LruCache<>(12);
   static final String[] DOMAINS={"netflix.com","nowtv.com","bbc.co.uk","primevideo.com",
     "disneyplus.com","youtube.com","itv.com","tv.apple.com","justwatch.com","spotify.com","sonos.com","yotoplay.com"};
-  void shortcuts(LinearLayout host) {
-    TextView title=a.label(host,television?"On this Chromecast":phone?"On this phone":"On this tablet",compact?12:15,accent);
-    title.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
-    // Keep the device label distinct from the remote control below.
-    TextClock clock=new TextClock(a);
-    String temperature=prefs.optString("temperature","");
+  // The host supplies only display text. No forecast location is written to storage.
+  private TextClock clock(String pattern,int size,int color){
+    TextClock view=new TextClock(a);
+    view.setFormat12Hour(pattern);view.setFormat24Hour(pattern);
+    view.setTextSize(size);view.setTextColor(color);
+    view.setIncludeFontPadding(false);
+    return view;
+  }
+  void banner(LinearLayout root){
+    LinearLayout bar=a.layout(false);
+    bar.setGravity(Gravity.CENTER_VERTICAL);
+    bar.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
+    root.addView(bar);
+    TextView title=new TextView(a);
+    title.setText(television?"On this Chromecast":phone?"On this phone":"On this tablet");
+    title.setTextSize(compact?12:14);title.setTextColor(accent);
+    LinearLayout dates=a.layout(!wide);
+    if(wide)bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    else dates.addView(title);
+    TextClock time=clock("HH:mm",compact?15:18,Color.WHITE);
+    time.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    dates.addView(time);
+    TextClock date=clock("EEEE d MMMM",compact?10:12,0xffd7e2f2);
+    date.setPadding(wide?a.dp(8):0,0,a.dp(8),0);
+    dates.addView(date);
+    bar.addView(dates);
+    JSONObject data=prefs.optJSONObject("banner");
     long observed=prefs.optLong("observedAt",0);
     long age=System.currentTimeMillis()-observed;
-    boolean fresh=age>=0 && age<1800000 && temperature.matches("-?[0-9]{1,3}([.,][0-9])?°");
-    String pattern="HH:mm  EEE d MMM";
-    clock.setTextSize(compact?11:13);
-    clock.setTextColor(accent);
-    clock.setMaxLines(2);
-    clock.setGravity(Gravity.CENTER_VERTICAL);
-    clock.setPadding(a.dp(5),a.dp(2),0,a.dp(2));
-
-    String suffix=fresh?temperature:"—°";
-    clock.setFormat12Hour(pattern+"  '"+suffix+"'");
-    clock.setFormat24Hour(clock.getFormat12Hour());
+    String brief=data==null?prefs.optString("temperature",""):data.optString("brief","");
+    String sun=data==null?"":data.optString("sun","");
+    boolean fresh=age>=0 && age<1800000 && !brief.isEmpty();
+    TextView weather=new TextView(a);
+    weather.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+    weather.setTextSize(compact?10:12);weather.setTextColor(0xffc2d5ed);
+    weather.setIncludeFontPadding(false);
+    weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
+    weather.setText(fresh?brief+(sun.isEmpty()?"":"\n"+sun):"Weather unavailable");
+    bar.addView(weather,new LinearLayout.LayoutParams(wide?-2:0,-2,wide?0:1));
     if(fresh){
-     Runnable expire=()->{
-      clock.setFormat12Hour(pattern+"  '—°'");
-      clock.setFormat24Hour(clock.getFormat12Hour());
-     };
-     clock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-       public void onViewAttachedToWindow(View v){v.postDelayed(expire,Math.max(0,observed+1800000-System.currentTimeMillis()));}
-       public void onViewDetachedFromWindow(View v){v.removeCallbacks(expire);}
-     });
+      Runnable expire=()->weather.setText("Weather unavailable");
+      weather.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+        public void onViewAttachedToWindow(View v){v.postDelayed(expire,Math.max(0,observed+1800000-System.currentTimeMillis()));}
+        public void onViewDetachedFromWindow(View v){v.removeCallbacks(expire);}
+      });
     }
-    if(wide)host.addView(clock);
-    else {
-      host.removeView(title);
-      LinearLayout heading=a.layout(false);
-      heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-      heading.addView(clock,new LinearLayout.LayoutParams(0,-2,1.65f));
-      host.addView(heading);
-    }
+  }
+  void shortcuts(LinearLayout host) {
     Set<String> order=new LinkedHashSet<>();
     JSONArray choices=prefs.optJSONArray("favourites");
     if(choices!=null)for(int i=0;i<choices.length() && order.size()<4;i++) {
@@ -153,8 +166,14 @@ final class TvPage {
       tile.setContentDescription("Open "+name+" on this device");
       tile.setTooltipText(name);
       tile.setOnClickListener(v->openApp(name));
-      try(java.io.InputStream in=a.getAssets().open("brands/"+DOMAINS[slot]+".png")){
-        android.graphics.Bitmap logo=android.graphics.BitmapFactory.decodeStream(in);
+      try{
+        android.graphics.Bitmap logo=logos.get(name);
+        if(logo==null){
+          try(java.io.InputStream in=a.getAssets().open("brands/"+DOMAINS[slot]+".png")){
+            logo=android.graphics.BitmapFactory.decodeStream(in);
+          }
+          if(logo!=null)logos.put(name,logo);
+        }
         if(logo==null)throw new java.io.IOException();
         tile.setImageBitmap(logo);
         var lp=new LinearLayout.LayoutParams(0,a.dp(compact?42:phone?42:television?68:60),1);
@@ -179,7 +198,7 @@ final class TvPage {
     ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,gap,gap,gap);
     card.setPadding(gap,gap,gap,gap);
     View cover=card.getChildAt(0);
-    cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?38:phone?46:64),1));
+    cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?30:phone?46:64),1));
     title.setTextSize(compact?12:phone?14:16);
     provider.setTextSize(compact?10:phone?11:13);
     for(int i=1;i<card.getChildCount();i++){
@@ -243,6 +262,7 @@ final class TvPage {
     int pad=a.dp(compact?1:television?10:3);
     root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
+    banner(root);
     root.addView(center,new LinearLayout.LayoutParams(-1,0,1));
     if(wide){
       LinearLayout side=a.layout(true);
@@ -254,12 +274,26 @@ final class TvPage {
     center.addView(vertical,new LinearLayout.LayoutParams(0,-1,1));
     if(!wide)rail(root);
     a.setContentView(root);
+    JSONObject transition=prefs.optJSONObject("banner");
+    if(!a.enteredTv && transition!=null && !transition.optBoolean("reduced") &&
+       android.animation.ValueAnimator.areAnimatorsEnabled()){
+      float offset=transition.optBoolean("fromRight")?0.10f:-0.10f;
+      center.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+        public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+          v.removeOnLayoutChangeListener(this);
+          v.setTranslationX((r-l)*offset);
+          v.animate().translationX(0).setDuration(185)
+            .setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f)).start();
+        }
+      });
+    }
+    a.enteredTv=true;
     a.body.setPadding(a.dp(4),0,a.dp(4),0);
     LinearLayout tools=a.layout(false); a.body.addView(tools);
     boolean inline=wide && width>=680;
     LinearLayout top=a.layout(false);
     tools.addView(top,new LinearLayout.LayoutParams(inline?a.dp(compact?216:315):-1,-2));
-    Button viewer=button(top,FamilyActivity.viewer(a),()->a.people(false));
+    Button viewer=button(top,FamilyActivity.viewer(a.lib),()->a.people(false));
     viewer.setMaxLines(1);viewer.setEllipsize(android.text.TextUtils.TruncateAt.END);
     button(top,"+ Show",()->a.edit(-1,""));
     button(top,"Manage",()->{a.manage=true;a.render();});

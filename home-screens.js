@@ -13,8 +13,8 @@ window.haloSlide=(from,to)=>{
  motion?.cancel();
  if(from===to||!document.body.classList.contains('haloSplit')||
     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const page=to<2?launcher:dashboard;
- if(!page.animate)return;
+ const page=to<2?launcher.querySelector('.launcher-split'):dashboard.querySelector('.overview-layout');
+ if(!page?.animate)return;
  const shift=from<to?'10%':'-10%';
  motion=page.animate([{transform:'translateX('+shift+')'},{transform:'translateX(0)'}],
     {duration:185,easing:'cubic-bezier(.2,.7,.25,1)'});

@@ -18,7 +18,10 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class FamilyActivity extends Activity {
   static boolean enabled(Context c) { return c.getPackageName().endsWith(".family"); }
   static String viewer(Context c) {
-    JSONObject p=FamilyLibrary.read(c).active();
+    return viewer(FamilyLibrary.read(c));
+  }
+  static String viewer(FamilyLibrary library) {
+    JSONObject p=library.active();
     return p==null ? "Family ▾" : p.optString("name")+" ▾";
   }
 
@@ -36,7 +39,7 @@ public final class FamilyActivity extends Activity {
 
   FamilyLibrary lib;
   TvPage tvPage;
-  boolean recentChanged;
+  boolean recentChanged,enteredTv;
   String lastTapped, targetShelf;
   // Recent and All can contain the same URL. Restore the row as well as the show.
   final Map<View,String> shelfNames=new WeakHashMap<>();

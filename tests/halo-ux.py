@@ -331,8 +331,18 @@ def continuity(browser):
         p.locator('#homeScreenNav [data-home-screen='+dest+']').click()
         assert home.get_attribute('data-home-screen')==dest
         if dest in ('launcher','tv'):
-            header=p.locator('#haloWelcome button').first
-            assert header.is_visible() and ' · ' in header.inner_text()
+            header=p.locator('#haloWelcome .hhInfo')
+            assert header.is_visible()
+            assert header.locator('b').inner_text()==p.locator('#dashTopTime').text_content()
+            assert header.locator(':scope > span').inner_text()==p.locator('#dashTopDate').text_content()
+            p.evaluate('''()=>{
+              const el=document.querySelector('.dash-top-info [data-weather-summary]');
+              el.textContent='Example 6° · Cloudy · 35% rain';
+              const sun=document.createElement('span');sun.className='wx-sun-summary';
+              sun.textContent='🌅 08:05  🌇 16:25';el.append(sun);
+            }''')
+            assert '35% rain' in header.inner_text() and '16:25' in header.inner_text()
+            assert p.evaluate("haloBanner().sun.includes('08:05')")
         if dest=='home':
             for css in ['.kia-placeholder','.home-history-link']:
                 assert p.locator(css).first.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(71, 59, 39)',css

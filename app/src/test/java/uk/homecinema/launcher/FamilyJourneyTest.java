@@ -9,34 +9,43 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FamilyJourneyTest {
-  @Test public void tvClockDoesNotShowOldTemperatures() throws Exception {
+  @Test public void tvBannerIncludesDateAndSunAndExpiresOldWeather() throws Exception {
     for(boolean stale:new boolean[]{false,true}){
-      var options=new org.json.JSONObject().put("temperature","8°")
+      var forecast=new org.json.JSONObject().put("brief","Example 8° · Cloudy · 30% rain")
+        .put("sun","🌅 08:00  🌇 16:00");
+      var options=new org.json.JSONObject().put("banner",forecast)
         .put("observedAt",System.currentTimeMillis()-(stale?3600000:0));
       var intent=new android.content.Intent().putExtra(TvPage.CONFIG,options.toString());
       try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
         FamilyActivity a=controller.get();
-        var side=a.layout(true);
-        a.tvPage.shortcuts(side);
-        android.widget.TextClock clock=findClock(side);
-        assertNotNull(clock);
-        assertTrue(clock.getFormat24Hour().toString().contains(stale?"—°":"8°"));
-        assertTrue(clock.getFormat24Hour().toString().contains("EEE d MMM"));
-        assertEquals(clock.getFormat24Hour(),clock.getFormat12Hour());
+        var host=a.layout(true);
+        a.tvPage.banner(host);
+        var bar=(android.widget.LinearLayout)host.getChildAt(0);
+        var dates=(android.widget.LinearLayout)bar.getChildAt(bar.getChildCount()-2);
+        var time=(android.widget.TextClock)dates.getChildAt(dates.getChildCount()-2);
+        var date=(android.widget.TextClock)dates.getChildAt(dates.getChildCount()-1);
+        assertEquals("HH:mm",time.getFormat24Hour().toString());
+        assertEquals("EEEE d MMMM",date.getFormat24Hour().toString());
+        var weather=(android.widget.TextView)bar.getChildAt(bar.getChildCount()-1);
+        assertEquals(stale?"Weather unavailable":"Example 8° · Cloudy · 30% rain\n🌅 08:00  🌇 16:00",weather.getText().toString());
       }
     }
   }
 
-  private android.widget.TextClock findClock(android.view.View view){
-    if(view instanceof android.widget.TextClock)return (android.widget.TextClock)view;
-    if(view instanceof android.view.ViewGroup){
-      android.view.ViewGroup group=(android.view.ViewGroup)view;
-      for(int i=0;i<group.getChildCount();i++){
-        android.widget.TextClock clock=findClock(group.getChildAt(i));
-        if(clock!=null)return clock;
-      }
+  @Test public void slowDashboardShowsRetryAndKeepsSettings() throws Exception {
+    try(var controller=Robolectric.buildActivity(MainActivity.class).setup()){
+      var activity=controller.get();
+      var content=(android.view.ViewGroup)activity.findViewById(android.R.id.content);
+      var panel=(android.widget.LinearLayout)content.getChildAt(content.getChildCount()-1);
+      var retry=(android.widget.Button)panel.getChildAt(2);
+      assertEquals(android.view.View.GONE,retry.getVisibility());
+      activity.getSharedPreferences("family",0).edit().putString("fixture","keep").apply();
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(7));
+      assertEquals(android.view.View.VISIBLE,retry.getVisibility());
+      retry.performClick();
+      assertEquals(android.view.View.GONE,retry.getVisibility());
+      assertEquals("keep",activity.getSharedPreferences("family",0).getString("fixture",""));
     }
-    return null;
   }
 
   @Test public void existingPlaceholderLoadsOnceWithoutEditingLibrary() throws Exception {
