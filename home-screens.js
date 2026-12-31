@@ -42,18 +42,22 @@ window.haloPaint?.();
 if(animate&&!webOnly)window.haloSlide(previous,index);
 };
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-home-screen]');if(b)window.navigateHome(b.dataset.homeScreen,true,false,true)});
-let start=null,ignoreClickUntil=0;
+let start=null,swipeTarget=null;
 function ownsGesture(target){
 if(modalOpen()||document.fullscreenElement||document.getElementById('photoStage')?.classList.contains('photo-fullscreen'))return true;
 if(target.closest('input,textarea,select,video,audio,[role="slider"],.photo-stage,.week-strip,.cal-grid'))return true;
 for(let el=target;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>el.clientWidth+8&&/auto|scroll/.test(getComputedStyle(el).overflowX))return true}
 return !launcher.getClientRects().length&&!dashboard.getClientRects().length;
 }
-document.addEventListener('touchstart',e=>{if(e.touches.length!==1||ownsGesture(e.target)){start=null;return}const p=e.touches[0];start={x:p.clientX,y:p.clientY,time:Date.now()}},{passive:true});
-document.addEventListener('touchend',e=>{if(!start)return;const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y,elapsed=Date.now()-start.time;start=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5||elapsed>1200||modalOpen())return;const next=Math.max(0,Math.min(keys.length-1,active+(dx<0?1:-1)));if(next!==active){ignoreClickUntil=Date.now()+400;window.navigateHome(keys[next],false,false,true)}},{passive:true});
+document.addEventListener('touchstart',e=>{swipeTarget=null;if(e.touches.length!==1||ownsGesture(e.target)){start=null;return}const p=e.touches[0];start={x:p.clientX,y:p.clientY,time:Date.now()}},{passive:true});
+document.addEventListener('touchend',e=>{if(!start)return;const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y,elapsed=Date.now()-start.time;start=null;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5||elapsed>1200||modalOpen())return;const next=Math.max(0,Math.min(keys.length-1,active+(dx<0?1:-1)));if(next!==active){swipeTarget=e.target;window.navigateHome(keys[next],false,false,true)}},{passive:true});
 document.addEventListener('touchcancel',()=>{start=null},{passive:true});
 window.addEventListener('resize',()=>{start=null});window.addEventListener('orientationchange',()=>{start=null});
-document.addEventListener('click',e=>{if(Date.now()<ignoreClickUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('click',e=>{if(swipeTarget && e.detail>0 && (e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)){
+ const same=swipeTarget===e.target||swipeTarget.contains(e.target);
+ swipeTarget=null;
+ if(same){e.preventDefault();e.stopImmediatePropagation()}
+}},true);
 let restored='launcher';try{const saved=localStorage.getItem('home-active-screen');if(keys.includes(saved))restored=saved}catch{}
 window.navigateHome(restored);
 /* Account management stays on Groobarbs; no customer data is embedded here. */

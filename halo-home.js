@@ -151,7 +151,7 @@ function edit(page){
    }
    try{localStorage.setItem(key,JSON.stringify(draft))}catch{issue.textContent='Could not save on this device. Try again or cancel.';return}
    settings=options(draft);close();apply(true);
-   const target=settings.classic?classic:trigger?.getClientRects().length?trigger:top.lastElementChild;
+   const target=settings.classic?classic:trigger?.getClientRects().length?trigger:top.querySelector('button');
    target.focus({preventScroll:true});
    confirmation.textContent='✓ Preferences saved';
    confirmationTimer=setTimeout(()=>{confirmation.textContent=''},2200);
@@ -181,8 +181,10 @@ function sessionStorageSafe(){
 window.haloTvOptions=()=>settings.classic?null:{theme:settings.theme,favourites:settings.favourites,
  web:apps.filter(name=>launchPreferences()[name]==='web')};
 window.haloNativeReady=tv=>{
+ const available=typeof window.AndroidLauncher?.tvPage==='function';
+ if(native&&available&&shared===!!tv)return;
  shared=!!tv;
- native=typeof window.AndroidLauncher?.tvPage==='function';
+ native=available;
  if(native)AndroidLauncher.tvPage(false,false);
  window.haloPaint();
 };

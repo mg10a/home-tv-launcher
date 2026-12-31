@@ -312,6 +312,47 @@ def highlight_return(browser):
             assert card.evaluate('b=>document.activeElement===b'),key
         p.close()
 
+def startup_and_swipes(browser):
+    p=browser.new_page(viewport=dict(width=695,height=324),has_touch=True,service_workers='block')
+    p.set_default_timeout(5000)
+    held=[]
+    def slow(route):
+        if route.request.url.split('?')[0].endswith('/view-state.js'):
+            held.append(route)
+        else:
+            serve(route)
+    p.route('**/*',slow)
+    p.add_init_script("""localStorage.setItem('home-view-resume-v1',JSON.stringify({
+      at:Date.now(),screen:'launcher',panel:{kind:'appSettings'}}))""")
+    p.goto('https://halo.test/index.html',wait_until='commit')
+    p.wait_for_function("document.body && document.querySelector('#homeScreenNav button') && document.readyState==='loading'")
+    assert p.evaluate("getComputedStyle(document.body).visibility==='visible'")
+    p.wait_for_function("!!document.querySelector('script[src*=\"view-state.js\"]')")
+    assert held
+    serve(held.pop())
+    p.wait_for_load_state('load')
+    p.keyboard.press('Escape')
+    p.evaluate("navigateHome('launcher',false,true)")
+    result=p.evaluate("""()=>{
+      const nav=document.querySelector('#homeScreenNav');
+      const screen=()=>document.body.dataset.homeScreen;
+      const swipe=dx=>{
+        const target=nav.querySelector('[aria-pressed=true]');
+        for(const [name,x] of [['touchstart',300],['touchend',300+dx]]){
+          const finger=new Touch({identifier:1,target,clientX:x,clientY:20});
+          target.dispatchEvent(new TouchEvent(name,{bubbles:true,touches:name==='touchstart'?[finger]:[],changedTouches:[finger]}));
+        }
+        return screen();
+      };
+      const path=[swipe(-120),swipe(-120),swipe(-120),swipe(120)];
+      nav.children[0].click();
+      path.push(screen());
+      return path;
+    }""")
+    assert result==['tv','home','family','home','launcher'],result
+    print('Visible pending restore, rapid swipes, reversal and immediate tab selection passed',flush=True)
+    p.close()
+
 def continuity(browser):
     p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True,reduced_motion='reduce')
     p.route('**/*',serve)
@@ -462,6 +503,7 @@ def editors(browser):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     highlight_return(browser)
+    startup_and_swipes(browser)
     continuity(browser)
     editors(browser)
     split_layout(browser)

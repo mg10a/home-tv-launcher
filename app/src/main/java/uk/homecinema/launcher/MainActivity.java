@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
     addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
   }
   private void checkDashboard(String url){
-    if(!url.equals(launchUrl)||opening.getVisibility()!=View.VISIBLE||web==null)return;
+    if(url==null||!url.equals(launchUrl)||opening.getVisibility()!=View.VISIBLE||web==null)return;
     web.evaluateJavascript("!!(window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length)",ready->{
       if(!url.equals(launchUrl)||isDestroyed()||web==null)return;
       if("true".equals(ready)){
@@ -129,6 +129,7 @@ public final class MainActivity extends Activity {
         return true;
       }
       @Override public void onPageFinished(WebView view,String url) {
+        if(view!=web||url==null)return;
         if(!isLauncher(android.net.Uri.parse(url))) return;
         view.evaluateJavascript(footerScript(),null);
         checkDashboard(url);
@@ -221,8 +222,17 @@ public final class MainActivity extends Activity {
           who.textContent='Viewer';
           return;
         }
-        who.textContent=
-      """ + JSONObject.quote(FamilyActivity.viewer(this)) + ";})()",null);
+        return true;
+      })()
+      """,classic->{
+        if(!"true".equals(classic)||web==null||isDestroyed()||web.getUrl()==null||
+            !isLauncher(android.net.Uri.parse(web.getUrl())))return;
+        // Only Classic displays a viewer name. Avoid reparsing the library
+        // on every return to the four-tab launcher.
+        String label=JSONObject.quote(FamilyActivity.viewer(this));
+        web.evaluateJavascript("(()=>{const b=document.getElementById('halo-who');"+
+          "if(b&&!document.body.classList.contains('haloSplit'))b.textContent="+label+"})()",null);
+      });
     if(tvMenu==null) {
       try(InputStream in=getAssets().open("netflix-tv.js");
           Scanner reader=new Scanner(in,"UTF-8")) {
@@ -290,7 +300,7 @@ public final class MainActivity extends Activity {
   public final class LauncherBridge {
     @JavascriptInterface public void dashboardReady(){
       runOnUiThread(()->{
-        if(!trustedPage()||opening.getVisibility()!=View.VISIBLE||!launchUrl.equals(web.getUrl()))return;
+        if(!trustedPage()||opening.getVisibility()!=View.VISIBLE||launchUrl==null||!launchUrl.equals(web.getUrl()))return;
         web.evaluateJavascript(footerScript(),null);
         web.evaluateJavascript("window.haloNativeReady?.("+((getResources().getConfiguration().uiMode & 15)==4)+")",null);
         checkDashboard(launchUrl);
@@ -365,14 +375,14 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void chooseViewer() {
       runOnUiThread(()->{
-        if(FamilyActivity.enabled(MainActivity.this) && web.getUrl()!=null &&
+        if(FamilyActivity.enabled(MainActivity.this) && web!=null && web.getUrl()!=null &&
             isLauncher(android.net.Uri.parse(web.getUrl())))
           startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class).putExtra("choose",true), FAMILY_REQUEST);
       });
     }
     @JavascriptInterface public void showProgrammes() {
       runOnUiThread(() -> {
-        if(isFinishing() || isDestroyed() || web.getUrl()==null ||
+        if(isFinishing() || isDestroyed() || web==null || web.getUrl()==null ||
             !isLauncher(android.net.Uri.parse(web.getUrl()))) return;
         if(FamilyActivity.enabled(MainActivity.this)) {
           startActivityForResult(new Intent(MainActivity.this,FamilyActivity.class), FAMILY_REQUEST);
@@ -503,7 +513,7 @@ public final class MainActivity extends Activity {
           // The launcher is detached during login: View.post waits for reattachment.
           // Use the main looper so this callback can reattach it in the first place.
           mainHandler.post(()->{
-            if(authWeb!=view)return;
+            if(authWeb!=view||web==null)return;
             closeAuth();web.loadUrl(callback);
           });return true;
         }
@@ -535,7 +545,7 @@ public final class MainActivity extends Activity {
           c.disconnect();
         }catch(Exception e){data=Base64.encodeToString(("{\"error\":"+JSONObject.quote(e.toString())+"}").getBytes(),Base64.NO_WRAP);}
         final String js="window.HomeTVNativeResponse("+JSONObject.quote(id)+","+status+","+JSONObject.quote(data)+")";
-        runOnUiThread(()->web.evaluateJavascript(js,null));
+        runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript(js,null);});
       });
     }
   }
@@ -557,5 +567,5 @@ public final class MainActivity extends Activity {
           """,
         closed->{if(!"true".equals(closed) && !isDestroyed() && !isFinishing()) backFromDashboard();});
     } else backFromDashboard();}
-  private void backFromDashboard(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+  private void backFromDashboard(){if(web!=null && web.canGoBack())web.goBack();else super.onBackPressed();}
 }
