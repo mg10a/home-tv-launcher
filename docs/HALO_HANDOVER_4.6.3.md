@@ -1,3 +1,5 @@
+> Superseded by [Halo 4.6.4 and Web 4.2.5](HALO_HANDOVER_4.6.4.md). The startup preview described below has since been promoted.
+
 # Halo 4.6.3 / Web 4.2.4 · 31 December 2026
 
 **Expected installed footer · Halo v4.6.3 · Web v4.2.4**. A browser displays Halo Web v4.2.4. The Android version is supplied by the installed app. A new Web number alone does not confirm the Android update.
