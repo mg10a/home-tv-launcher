@@ -52,7 +52,7 @@ test('shared minute, midnight, wake and stationary landscape banner',async()=>{
   await p.clock.setSystemTime(new Date('2027-01-01T08:13:10Z'));
   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.deepEqual((await clocks()).slice(0,2),['08:13','08:13']);
-  for(const [width,height] of [[695,324],[744,360],[800,400],[1280,800],[960,540],[1920,1080]]){
+  for(const [width,height] of [[360,800],[800,1280],[695,324],[744,360],[800,400],[1280,800],[960,540],[1920,1080]]){
    await p.setViewportSize({width,height});
    const boxes=await p.evaluate(()=>['launcher','tv','home','family'].map(key=>{
     navigateHome(key,false,true);

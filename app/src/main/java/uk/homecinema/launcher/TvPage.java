@@ -116,7 +116,7 @@ final class TvPage {
   void rail(LinearLayout root) {
     LinearLayout nav=a.layout(false);
     railView=nav;
-    root.addView(nav,new LinearLayout.LayoutParams(-1,compact?a.dp(41):-2));
+    root.addView(nav,new LinearLayout.LayoutParams(-1,wide?a.dp(compact?41:television?48:55):-2));
     button(nav,"Home",()->go("launcher"));
     Button tv=button(nav,"TV",()->{a.filter=0; a.render();});
     a.style(tv,accent); tv.setPadding(a.dp(3),0,a.dp(3),0); fitButton(tv); tv.setTextColor(Color.BLACK); tv.setSelected(true);
@@ -179,24 +179,42 @@ final class TvPage {
     LinearLayout bar=a.layout(false);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
-    boolean aligned=compact && width>=600;
-    if(aligned)bar.setPadding(a.dp(6),0,a.dp(11),0);
-    root.addView(bar,new LinearLayout.LayoutParams(-1,aligned?a.dp(50):-2));
+    boolean aligned=width>=600;
+    int pad=compact?1:television?10:3;
+    int height=a.getResources().getConfiguration().screenHeightDp;
+    float font=compact?10:Math.max(10,Math.min(16,width*.011f));
+    float digits=compact?15:Math.max(15,Math.min(24,width*.0165f));
+    int row=compact?38:Math.max(38,Math.min(64,Math.round(height*.05f)));
+    bar.setBaselineAligned(false);
+    if(aligned)bar.setPadding(a.dp(6),0,a.dp(12-pad),0);
+    else if(!wide)bar.setPadding(a.dp(8-pad),0,a.dp(8-pad),0);
+
     TextView title=new TextView(a);
     title.setText(television?"On this Chromecast":phone?"On this phone":"On this tablet");
     title.setTextSize(compact?12:14);title.setTextColor(accent);
-    LinearLayout dates=a.layout(!wide);
-    if(wide)bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-    else dates.addView(title);
+    LinearLayout dates=a.layout(!wide&&!aligned);
+    if(aligned||wide)bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    else {
+      title.setPadding(a.dp(5),0,0,0);
+      title.setGravity(Gravity.CENTER_VERTICAL);
+      root.addView(title,new LinearLayout.LayoutParams(-1,a.dp(43)));
+    }
+    root.addView(bar,new LinearLayout.LayoutParams(-1,aligned?a.dp(row+12):wide?-2:a.dp(38)));
     TextClock time=clock("HH:mm",compact?15:18,Color.WHITE);
     time.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-    dates.addView(time,new LinearLayout.LayoutParams(aligned?a.dp(40):-2,-2));
+    if(aligned)time.setTextSize(digits);
+    else if(!wide)time.setTextSize(15);
+    dates.addView(time,new LinearLayout.LayoutParams(aligned?a.dp(Math.round(4*font)):-2,-2));
     TextClock date=clock("EEEE d MMMM",compact?10:12,a.tint(bg,195,255));
-    date.setPadding(wide?a.dp(8):0,0,a.dp(8),0);
+    if(aligned)date.setTextSize(font);
+    else if(!wide)date.setTextSize(10);
+    int gap=a.dp(Math.round(.8f*font));
+    date.setPadding(aligned||wide?gap:0,0,gap,0);
     dates.setBaselineAligned(false);
     dates.setGravity(Gravity.CENTER_VERTICAL);
-    dates.addView(date,new LinearLayout.LayoutParams(aligned?a.dp(126):-2,-2));
-    bar.addView(dates);
+    dates.addView(date,new LinearLayout.LayoutParams(aligned?a.dp(Math.round(12.6f*font)):-2,-2));
+    if(!aligned&&!wide)bar.addView(dates,new LinearLayout.LayoutParams(0,-2,.36f));
+    else bar.addView(dates);
     JSONObject data=prefs.optJSONObject("banner");
     long observed=prefs.optLong("observedAt",0);
     long age=System.currentTimeMillis()-observed;
@@ -205,9 +223,9 @@ final class TvPage {
     boolean fresh=age>=0 && age<1800000 && !brief.isEmpty();
     TextView weather=new TextView(a);
     weather.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-    weather.setTextSize(compact?10:12);weather.setTextColor(a.tint(bg,183,255));
+    weather.setTextSize(aligned?font:10);weather.setTextColor(a.tint(bg,183,255));
     weather.setIncludeFontPadding(false);
-    weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
+    if(aligned||wide)weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
     weather.setText(fresh?brief+(sun.isEmpty()?"":"\n"+sun):"Weather unavailable");
     if(aligned){
       weather.setMaxLines(2);
@@ -218,7 +236,7 @@ final class TvPage {
         weather.setText(lines);
       }
     }
-    bar.addView(weather,new LinearLayout.LayoutParams(aligned?a.dp(180):wide?-2:0,-2,wide?0:1));
+    bar.addView(weather,new LinearLayout.LayoutParams(aligned?a.dp(Math.round(18*font)):wide?-2:0,-2,aligned||wide?0:.64f));
     if(fresh){
       Runnable expire=()->weather.setText("Weather unavailable");
       weather.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
