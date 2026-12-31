@@ -1,3 +1,5 @@
+> Archived preview. See the [4.6.6 release handover](HALO_HANDOVER_4.6.6.md) for current status.
+
 # Halo 4.6.6 and Web 4.2.7 · review build · 31 December 2026
 
 **Unpromoted.** [Halo 4.6.5 and Web 4.2.6](HALO_HANDOVER_4.6.5.md) are still the release baseline. The owner reported jumpy TV → Home and TV → Smart Home on the phone and navy surfaces in Golden Hour, particularly Family Organiser.

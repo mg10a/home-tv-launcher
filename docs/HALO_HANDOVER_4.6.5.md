@@ -1,4 +1,4 @@
-[Next review · TV returns and theme coverage](HALO_HANDOVER_4.6.6_PREVIEW.md)
+[Next release · Halo 4.6.6 and Web 4.2.7](HALO_HANDOVER_4.6.6.md)
 
 # Halo 4.6.5 / Web 4.2.6 · 31 December 2026
 
