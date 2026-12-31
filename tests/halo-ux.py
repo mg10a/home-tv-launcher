@@ -289,6 +289,27 @@ def snapshots(browser):
         p.locator('dialog').screenshot(path='ux-images/'+label+'-tv.png')
         p.close()
 
+def highlight_return(browser):
+    for pins in [['room','range'],['heat','pets'],['event']]:
+        p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True)
+        p.route('**/*',serve)
+        p.set_default_timeout(4000)
+        import json
+        p.add_init_script("localStorage.setItem('halo-appearance-v1',JSON.stringify({theme:3,pins:"+json.dumps(pins)+"}))")
+        p.goto('https://halo.test/index.html')
+        for key in pins:
+            print('Highlight',key,flush=True)
+            card=p.locator('#haloCards [data-id='+key+']')
+            card.click()
+            assert p.locator('body').get_attribute('data-home-screen')=='launcher'
+            modal=p.locator('dialog[open],#calendarOverlay:not(.hidden),#petOverlay:not(.hidden),#salusOverlay:not(.hidden)').first
+            assert modal.is_visible(),key
+            p.keyboard.press('Escape')
+            modal.wait_for(state='hidden')
+            assert p.locator('body').get_attribute('data-home-screen')=='launcher'
+            assert card.evaluate('b=>document.activeElement===b'),key
+        p.close()
+
 def continuity(browser):
     p=browser.new_page(viewport=dict(width=695,height=324),service_workers='block',has_touch=True,reduced_motion='reduce')
     p.route('**/*',serve)
@@ -428,6 +449,7 @@ def editors(browser):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+    highlight_return(browser)
     continuity(browser)
     editors(browser)
     split_layout(browser)

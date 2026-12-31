@@ -160,12 +160,12 @@ body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-ac
 #haloAppearance .hhFoot button:last-child:enabled{background:var(--hh-accent);color:var(--hh-base)}
 
 /* Extend the selected palette without overriding warning and pending states. */
-body[data-palette]:not([data-palette="0"]) :is(dialog,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
+body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
  background:var(--hh-base)!important;color:#f5f7ff;border-color:var(--hh-accent)!important}
 body[data-palette]:not([data-palette="0"]) #dashboardPage :is(.kia-placeholder,.home-history-link),
 body[data-palette]:not([data-palette="0"]) :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog) > header{
  background:var(--hh-panel)!important;color:#f5f7ff}
-body[data-palette]:not([data-palette="0"]) :is(dialog,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
+body[data-palette]:not([data-palette="0"]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
  color:var(--hh-accent)!important}
 .hhDetail{background:var(--hh-base);color:white;max-width:min(90vw,440px);border:1px solid var(--hh-accent);border-radius:16px}
 .hhDetail::backdrop{background:#020817cc}

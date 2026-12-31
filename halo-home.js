@@ -270,7 +270,7 @@ function model(){
  if(battery)add('pets','Pet care · '+battery,'Flap battery',actions.pets,true);
  if(!car?.count&&!cal?.count&&!due&&!count){
   const ready=car?.age!=null&&car.age<=30&&cal&&due!=null&&count!=null;
-  add('quiet',ready?'All caught up':'Some updates unavailable',ready?'No reported alerts or tasks due':'Review Smart Home',()=>summaryDialog('Home status','No further details are available here. Open Smart Home to check individual devices.'));
+  add('quiet',ready?'All caught up':'Some updates unavailable',ready?'No reported alerts or tasks due':'Check update status',()=>summaryDialog('Home status',shared?(ready?'No reported alerts or tasks due.':'Some devices have not reported. Check Smart Home for details.'):[car?.age!=null?'Vehicle report · '+car.age+' min ago':'Vehicle report unavailable',cal?'Calendar · '+cal.count+' today':'Calendar unavailable',due!=null?'Tasks due · '+due:'Tasks unavailable',count!=null?'Shopping · '+count:'Shopping unavailable'].join(' · ')));
  }
  return result;
 }

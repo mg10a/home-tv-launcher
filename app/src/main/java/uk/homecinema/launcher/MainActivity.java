@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
         Gate gate=new Gate();
         view.getViewTreeObserver().addOnPreDrawListener(gate);
         view.postDelayed(gate,250);
-        view.evaluateJavascript(route,result->{
+        view.evaluateJavascript(route,ignoredResult->{
           if(!gate.waiting||!view.isAttachedToWindow()){gate.run();return;}
           view.postVisualStateCallback(0,new WebView.VisualStateCallback(){
             @Override public void onComplete(long id){gate.run();}
