@@ -296,8 +296,13 @@ final class TvPage {
 
   void fitCard(LinearLayout card,TextView title,TextView provider) {
     int gap=a.dp(compact?2:4);
-    ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,compact?a.dp(1):gap,gap,compact?a.dp(1):gap);
-    card.setPadding(gap,compact?0:gap,gap,compact?0:gap);
+    // Spend the portrait space on the shared header, keeping three rows
+    // of artwork and the original paging and button hit areas.
+    boolean stacked=!wide&&width<600;
+    int margin=compact?a.dp(1):stacked?a.dp(2):gap;
+    int inset=compact||stacked?0:gap;
+    ((LinearLayout.LayoutParams)card.getLayoutParams()).setMargins(gap,margin,gap,margin);
+    card.setPadding(gap,inset,gap,inset);
     View cover=card.getChildAt(0);
     cover.setLayoutParams(new LinearLayout.LayoutParams(-1,a.dp(compact?34:phone?46:64),1));
     title.setTextSize(compact?12:phone?14:16);
