@@ -228,3 +228,57 @@ test('all six balanced themes reach the detached camera and recording recovery s
    commands:['eufy_viewer/watch','eufy_viewer/ack','unsubscribe_events']});
  }finally{await browser.close()}
 });
+
+test('HA restores through a transient failure before a slow image finishes loading',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.HALO_CHROMIUM,args:['--no-sandbox']});
+ let release;
+ const held=new Promise(resolve=>{release=resolve});
+ try{
+  const p=await browser.newPage({viewport:{width:744,height:360},serviceWorkers:'block'});
+  p.setDefaultTimeout(8000);
+  await p.route('**/*',async route=>{
+   const url=new URL(route.request().url()),file=url.pathname.slice(1);
+   if(url.origin!=='https://halo.test')return route.abort();
+   if(file==='held.png'){await held;return route.abort()}
+   if(file==='index.html')return route.fulfill({contentType:'text/html',body:
+    fs.readFileSync(file,'utf8').replace('</body>','<img src="./held.png" alt=""></body>')});
+   if(/^[\w.-]+\.(js|css)$/.test(file)&&fs.existsSync(file))return route.fulfill({path:file});
+   return route.abort();
+  });
+  await p.addInitScript(()=>{
+   const base='https://synthetic.ui.nabu.casa';
+   localStorage.setItem('home-tv-ha-base-url',base);
+   localStorage.setItem('ha-oauth-session',JSON.stringify({base,refresh:'test'}));
+   window.stats={attempts:0,sockets:0,types:[],loaded:false};
+   window.addEventListener('load',()=>stats.loaded=true);
+   window.fetch=async url=>{
+    if(url!==base+'/auth/token')throw Error('external request blocked');
+    if(++stats.attempts===1)throw Error('offline');
+    return Response.json({access_token:'test'});
+   };
+   window.WebSocket=class extends EventTarget{
+    static OPEN=1;
+    constructor(){super();stats.sockets++;this.readyState=1;this.reply({type:'auth_required'})}
+    reply(msg){setTimeout(()=>this.onmessage?.({data:JSON.stringify(msg)}),0)}
+    send(raw){
+     const {id,type}=JSON.parse(raw);stats.types.push(type);
+     if(type==='auth')this.reply({type:'auth_ok'});
+     if(type==='ping')this.reply({type:'pong',id});
+     if(type==='subscribe_events'||type==='get_states')this.reply({id,type:'result',success:true,result:[]});
+    }
+    close(){this.readyState=3}
+   };
+  });
+  await p.goto('https://halo.test/index.html',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>stats.attempts===1);
+  await p.evaluate(()=>{for(let i=0;i<10;i++)window.dispatchEvent(new Event('online'))});
+  await p.waitForFunction(()=>haStatesReady);
+  const stats=await p.evaluate(()=>window.stats);
+  assert.equal(stats.loaded,false);
+  assert.equal(stats.attempts,2);assert.equal(stats.sockets,1);
+  assert.equal(stats.types.filter(t=>t==='subscribe_events').length,1);
+  assert.equal(stats.types.filter(t=>t==='get_states').length,1);
+  release();await p.waitForLoadState('load');
+  assert.equal(await p.evaluate(()=>window.stats.attempts),2);
+ }finally{release();await browser.close()}
+});
