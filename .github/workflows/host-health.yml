@@ -1,0 +1,42 @@
+name: Check installed public dashboard once
+on:
+  push:
+    branches: [review/halo-469-host-health]
+    paths: [.github/workflows/host-health.yml]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+            try{
+              const p=await browser.newPage({viewport:{width:744,height:360},serviceWorkers:'block'});
+              const root='https://mg10a.github.io/home-tv-launcher/';
+              const assets=new Map();
+              await p.route('**/*',r=>r.request().url().startsWith(root)?r.continue():r.abort());
+              p.on('response',r=>{
+                if(!r.url().startsWith(root))return;
+                const f=new URL(r.url()).pathname.split('/').pop();
+                if(/^[\w.-]+\.(js|css)$/.test(f))assets.set(f,r);
+              });
+              const res=await p.goto(root+'?v=4.6.9&launch='+require('node:crypto').randomUUID(),{timeout:45000});
+              console.log('Status',res.status(),'scripts/styles',assets.size);
+              assert(res.ok()&&(await res.body()).equals(fs.readFileSync('index.html')));
+              assert.equal(assets.size,39);
+              for(const [name,r] of assets)assert(r.ok()&&(await r.body()).equals(fs.readFileSync(name)),name);
+              assert.equal(await p.locator('[data-web-version]').textContent(),'Halo Web v4.2.11');
+              assert(await p.evaluate(()=>!!(window.haloPaint&&document.querySelector('#homeScreenNav button')&&document.body.getClientRects().length)));
+              console.log('Current production source matched. Dashboard ready.');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e.message.slice(0,100));process.exitCode=1});
+          JS
