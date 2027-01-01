@@ -1935,14 +1935,15 @@ async function eufySelectRecording(){
 let eufyWaitingForStates=false;
 window.addEventListener('home-states-updated',()=>{
  const overlayOpen=!document.getElementById('eufyOverlay').classList.contains('hidden');
- if(!overlayOpen||document.hidden)return;
- if(!haVerified&&eufyMode==='recordings'){
+ if(!overlayOpen)return;
+ if(!haVerified&&eufyMode==='recordings'&&!eufyWaitingForStates){
   eufyAbort?.abort();++eufyPreviewRequest;closeEufyPlayer();eufyClearThumbs();
   eufyRecords=[];eufyRenderClips();eufyWaitingForStates=true;
   document.getElementById('eufyRecordingPreview').classList.add('hidden');
   document.getElementById('eufyRecordingNote').textContent='Waiting for Home Assistant to reconnect…';
   return;
  }
+ if(document.hidden)return;
  if(eufyLiveAwaitingStates&&eufyMode==='live'&&haVerified&&haStatesReady
     &&haSocket?.readyState===WebSocket.OPEN&&eufyCameraEntity()){
    eufyLiveAwaitingStates=false;eufyStartLive();
@@ -1958,6 +1959,7 @@ async function loadEufyRecordings(){
  const grid=document.getElementById('eufyRecordingGrid'),note=document.getElementById('eufyRecordingNote');grid.replaceChildren();eufyRenderClips(0);
  ++eufyPreviewRequest;
  document.getElementById('eufyRecordingPreview').classList.add('hidden');
+ document.getElementById('eufyPreviewNote').classList.remove('hidden');
  document.getElementById('eufyPreviewNote').textContent='Select a recording';
  const camera=eufyRecordingCamera(),date=document.getElementById('eufyDate').value;
  if(!haVerified||!haStatesReady){eufyWaitingForStates=true;note.textContent='Reconnecting to Home Assistant · waiting for camera…';return}
@@ -2026,11 +2028,22 @@ async function playEufyRecording(index){
    return response.json();
   });eufyPrepareQueue=task;
   const data=await task;if(!data)return;
-  if(signal?.aborted||request!==eufyPlaybackRequest){eufyReleasePlayback(data.path||(data.url||'').split('?')[0]);return}
-  eufyPlaybackPath=data.path||(data.url||'').split('?')[0];
-  const relative=data.url||data.playback_url||data.path;
-  if(typeof relative!=='string'||!relative.startsWith('/api/eufy_viewer/playback/'))throw Error('Playback URL unavailable');
-  const video=document.getElementById('eufyPlayer');video.dataset.recordedAt=record.start||'';if(window.HomeTVNative)video.removeAttribute('crossorigin');video.src=haStoredUrl()+relative;
+  // Some Viewer versions return a signed playback_url alongside a bare
+  // lease path. Keep the query for playback only and reject other origins.
+  const base=new URL(haStoredUrl());
+  const urls=[data.url,data.playback_url,data.path].flatMap(value=>{
+   if(typeof value!=='string')return [];
+   try{
+    const url=new URL(value,base);
+    return url.origin===base.origin&&!url.username&&!url.password&&
+     url.pathname.startsWith('/api/eufy_viewer/playback/')?[url]:[];
+   }catch{return []}
+  });
+  const media=urls.find(url=>url.search)||urls[0];
+  if(!media)throw Error('Playback URL unavailable');
+  if(signal?.aborted||request!==eufyPlaybackRequest){eufyReleasePlayback(media.pathname);return}
+  eufyPlaybackPath=media.pathname;
+  const video=document.getElementById('eufyPlayer');video.dataset.recordedAt=record.start||'';if(window.HomeTVNative)video.removeAttribute('crossorigin');video.src=media.href;
   document.getElementById('eufyPlayerWrap').classList.remove('hidden');
   const active=()=>!signal?.aborted&&request===eufyPlaybackRequest;
   video.onerror=()=>{if(active())note.textContent='Recording could not play. Check the connection or try a different clip.'};
@@ -2039,7 +2052,7 @@ async function playEufyRecording(index){
   }).catch(err=>{
    if(active())note.textContent=err.name==='NotAllowedError'?'Press Play to start the recording.':'Recording could not play. Check the connection or try a different clip.';
   });
- }catch(err){if(!signal?.aborted&&request===eufyPlaybackRequest)note.textContent='Recording playback unavailable: '+await eufyRecordingError(err)}
+ }catch(err){if(signal?.aborted||request!==eufyPlaybackRequest)return;const message=await eufyRecordingError(err);if(!signal?.aborted&&request===eufyPlaybackRequest)note.textContent='Recording playback unavailable: '+message}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('eufyOverlay').classList.contains('hidden')){e.preventDefault();e.stopImmediatePropagation();closeEufyOverlay()}},true);
 document.getElementById('eufyOverlay').addEventListener('click',e=>{if(e.target.id==='eufyOverlay')closeEufyOverlay()});

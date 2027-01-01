@@ -407,3 +407,6 @@ body[data-balanced] :is(.birthday-today,.groo-allowance,.groo-tile.is-swapped){
 body[data-balanced] :is(.birthday-today small,.birthday-group-today h3,.calendar-day-body .birthday-today-anchor){
  color:var(--hh-accent)}
 body[data-balanced] :is(.groobarbs-summary,.groo-tile small,.groo-review small){color:var(--hh-muted)}
+/* The segmented tabs have no outside border. Show the accent on the face. */
+html > #eufyOverlay .eufy-dialog-head [role=group] :is(#eufyLiveTab,#eufyRecordTab)[aria-pressed=true]{
+ background:var(--hh-accent);color:var(--hh-on-accent);transition:none}

@@ -9,8 +9,9 @@ const eufyWsPending=new Map();function eufyWsCommand(command,timeoutMs=30000){re
    supported. Its own fallback retains the existing authenticated JPEG path.
    All media is lease-bound, acknowledged only when presented, and stopped
    when the overlay closes. Never start a separate P2P session for a fallback. */
-let eufyAlternateOnce=false;
+
 let eufyLiveSubscription=null,eufyLiveGuard=null,eufyLiveRetryTimer=null;
+let eufyAlternateOnce=false;
 let eufyLiveActive=false,eufyLiveLastFrame=0,eufyLiveFrames=0,eufyLiveLastSequence=-1,eufyLiveRetries=0,eufyLiveMode='jpeg';
 // On a server-initiated fallback, briefly wait for JPEG; restart a fresh
 // camera lease only when that fallback cannot deliver a single frame.

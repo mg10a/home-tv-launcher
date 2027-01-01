@@ -160,9 +160,9 @@ test('all six balanced themes reach the detached camera and recording recovery s
    const result=await p.evaluate(()=>{
     openEufyOverlay({deferLoad:true});
     const colour=(q,prop='backgroundColor')=>getComputedStyle(document.querySelector(q))[prop];
-    const c=[colour('.eufy-dialog'),colour('#eufyClose'),colour('#eufyLiveTab','borderTopColor')];
+    const c=[colour('.eufy-dialog'),colour('#eufyClose'),colour('#eufyLiveTab')];
     eufySetMode('recordings',true);
-    c.push(colour('#eufyDate'),colour('#eufyRecordTab','borderTopColor'));
+    c.push(colour('#eufyDate'),colour('#eufyRecordTab'));
     closeEufyOverlay();return c;
    });
    const [,base,panel,accent]=require('../halo-home.js').scheme(theme,true);

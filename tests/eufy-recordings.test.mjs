@@ -70,10 +70,10 @@ const grid={children:[],replaceChildren(){this.children=[]},append(child){this.c
 const note={textContent:''};
 const date={value:'2026-10-25'};
 const recDocument={
- getElementById(id){return {eufyRecordingGrid:grid,eufyRecordingNote:note,eufyDate:date}[id]},
+ getElementById(id){return {eufyRecordingPreview:{classList:classList()},eufyPreviewNote:{classList:classList()},eufyRecordingGrid:grid,eufyRecordingNote:note,eufyDate:date}[id]},
  createElement(tag){return {tagName:tag,className:'',type:'',textContent:'',children:[],append(...c){this.children.push(...c)}}}
 };
-const rec={haVerified:true,haStatesReady:true,eufyWaitingForStates:false,document:recDocument,eufyAbort:null,eufyRecords:[],eufyStopLive(){},closeEufyPlayer(){},
+const rec={haSocket:ws,eufyPreviewRequest:0,haVerified:true,haStatesReady:true,eufyWaitingForStates:false,document:recDocument,eufyAbort:null,eufyRecords:[],eufyStopLive(){},closeEufyPlayer(){},
  eufyClearThumbs(){},eufyRecordingCamera:()=> 'camera.front_door',eufyThumbUrls:[],
  AbortController,Error,Array,URLSearchParams,encodeURIComponent,
  eufyRecordingError:e=>e.message,
