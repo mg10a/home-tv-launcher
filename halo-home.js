@@ -103,7 +103,12 @@ function palette(i,balanced){
   line:mix(panel,accent,.43),text:mix('#ffffff',accent,.06),
   muted:mix('#ffffff',panel,.21),'on-accent':'#131313',
   scrim:mix(base,'#000000',.68)+'ab',veil:base+'e8'};
- for(const [name,value] of Object.entries(colours))body.style.setProperty('--hh-'+name,value);
+ // The camera is portalled directly under html to escape WebView clipping.
+ // Publish the tokens there too, including during preview, cancel and undo.
+ for(const [name,value] of Object.entries(colours)){
+  document.documentElement.style.setProperty('--hh-'+name,value);
+  body.style.setProperty('--hh-'+name,value);
+ }
  body.dataset.palette=String(i);
 }
 function permitted(k){return !(shared&&['recent','range'].includes(k))&&(k!=='recent'||native)}

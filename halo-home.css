@@ -392,3 +392,18 @@ body[data-balanced] #haloAppearance[data-page=look] .hhGrid button::after{
  #haloAppearance[data-page=look] .hhLayout{grid-column:2;grid-row:1;margin:0}
  #haloAppearance[data-page=look] .hhMode{grid-column:1;grid-row:1}
 }
+
+/* Eufy is a sibling of body while open. Keep video pixels unfiltered. */
+html > #eufyOverlay{accent-color:var(--hh-accent)}
+html > #eufyOverlay .eufy-dialog{
+ background:linear-gradient(135deg,#ffffff12,transparent 42%),var(--hh-base);
+ border-color:var(--hh-line)}
+html > #eufyOverlay :is(button,input,select):focus-visible{outline:2px solid var(--hh-accent)!important}
+html > #eufyOverlay :is(button[aria-pressed=true]:not(.eufy-hour),#eufyConnectionCheck){
+ border-color:var(--hh-accent);color:var(--hh-text);background:var(--hh-selected)}
+html > #eufyOverlay :is(.eufy-dialog-head strong,h3){color:var(--hh-accent)}
+body[data-balanced] :is(.birthday-today,.groo-allowance,.groo-tile.is-swapped){
+ background:var(--hh-selected);border-color:var(--hh-accent);color:var(--hh-text)}
+body[data-balanced] :is(.birthday-today small,.birthday-group-today h3,.calendar-day-body .birthday-today-anchor){
+ color:var(--hh-accent)}
+body[data-balanced] :is(.groobarbs-summary,.groo-tile small,.groo-review small){color:var(--hh-muted)}

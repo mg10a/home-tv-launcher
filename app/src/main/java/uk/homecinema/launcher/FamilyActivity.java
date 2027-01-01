@@ -423,7 +423,7 @@ public final class FamilyActivity extends Activity {
       TextView cover=label(card,show.title.substring(0,show.title.offsetByCodePoints(0,1)),34,Color.WHITE);
       cover.setGravity(Gravity.CENTER); cover.setHeight(shortPane?coverHeight:dp(94));
       cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-        new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],INK}));
+        new int[]{colors[Arrays.asList(ShowLinks.SERVICES).indexOf(show.service)],tvPage==null?INK:tvPage.bg}));
     }
     if(FamilyLibrary.automaticArtwork(item,builtIn)) {
       // The image overlays the old fallback without moving the card or focus.

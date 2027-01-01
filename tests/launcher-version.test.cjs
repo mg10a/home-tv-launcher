@@ -136,3 +136,70 @@ test('one local colour switch previews six schemes, cancels, persists and undoes
   assert.deepEqual(await colours(),original);
  }finally{await browser.close()}
 });
+
+test('all six balanced themes reach the detached camera and recording recovery stays read-only',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.HALO_CHROMIUM,args:['--no-sandbox']});
+ try{
+  const p=await browser.newPage({viewport:{width:744,height:360},serviceWorkers:'block'});
+  p.setDefaultTimeout(5000);
+  await p.route('**/*',route=>{
+   const url=new URL(route.request().url()),file=url.pathname.slice(1);
+   return url.origin==='https://halo.test'&&/^[\w.-]+\.(js|css|html)$/.test(file)&&fs.existsSync(file)
+     ?route.fulfill({path:file}):route.abort();
+  });
+  await p.goto('https://halo.test/index.html');
+  for(const theme of [3,0,1,2,4,5]){
+   await p.evaluate(theme=>localStorage.setItem('halo-appearance-v1',JSON.stringify({theme,balanced:true})),theme);
+   await p.reload();
+   for(const tab of ['launcher','tv','home','family']){
+    await p.locator('#homeScreenNav [data-home-screen="'+tab+'"]').click();
+    assert.equal(await p.locator('body').getAttribute('data-home-screen'),tab);
+    assert.equal(await p.locator('#homeScreenNav button[aria-pressed=true]').evaluate(b=>getComputedStyle(b).backgroundColor),
+     await p.evaluate(()=>{const n=document.createElement('span');document.body.append(n);n.style.color='var(--hh-accent)';const v=getComputedStyle(n).color;n.remove();return v}));
+   }
+   const result=await p.evaluate(()=>{
+    openEufyOverlay({deferLoad:true});
+    const colour=(q,prop='backgroundColor')=>getComputedStyle(document.querySelector(q))[prop];
+    const c=[colour('.eufy-dialog'),colour('#eufyClose'),colour('#eufyLiveTab','borderTopColor')];
+    eufySetMode('recordings',true);
+    c.push(colour('#eufyDate'),colour('#eufyRecordTab','borderTopColor'));
+    closeEufyOverlay();return c;
+   });
+   const [,base,panel,accent]=require('../halo-home.js').scheme(theme,true);
+   const rgb=h=>'rgb('+h.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+   assert.deepEqual(result,[base,panel,accent,panel,accent].map(rgb));
+  }
+  const recovery=await p.evaluate(async()=>{
+   openEufyOverlay({mode:'recordings',deferLoad:true});
+   const calls=[],camera='camera.doorbell',id='a'.repeat(32);
+   haSocket={readyState:1};haVerified=haStatesReady=true;
+   haStates={[camera]:{state:'idle',attributes:{viewer_card:true}}};
+   eufyWsCommand=async cmd=>{
+    if(cmd.type.endsWith('launcher_events'))throw new DOMException('timeout','TimeoutError');
+    return {success:false,error:{code:'no_preview'}};
+   };
+   const reply={complete:true,recordings:[{entity_id:camera,id,start:'2026-01-01T10:00:00Z'}]};
+   eufyApi=async(path,options)=>{
+    calls.push(options.method||'GET');
+    return Response.json(options.method==='POST'?{path:'/api/eufy_viewer/playback/'+id,playback_url:'/api/eufy_viewer/playback/'+id+'?signed=1'}:reply);
+   };
+   await loadEufyRecordings();
+   const count=eufyRecords.length;
+   haStoredUrl=()=>location.origin;
+   const player=document.getElementById('eufyPlayer');
+   player.play=async()=>{};
+   await playEufyRecording(0);
+   const signed=player.src.endsWith('?signed=1');
+   closeEufyPlayer();await eufyReleaseQueue;
+   eufyWsCommand=async()=>({success:false,error:{code:'unauthorized',message:'Denied'}});
+   await loadEufyRecordings();
+   const denied=eufyRecords.length;
+   let finish;
+   eufyWsCommand=()=>new Promise(resolve=>finish=resolve);
+   const pending=loadEufyRecordings();
+   closeEufyOverlay();finish({success:true,result:reply});await pending;
+   return {calls,count,signed,denied,late:eufyRecords.length};
+  });
+  assert.deepEqual(recovery,{calls:['GET','POST','DELETE'],count:1,signed:true,denied:0,late:0});
+ }finally{await browser.close()}
+});

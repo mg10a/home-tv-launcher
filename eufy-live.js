@@ -3,14 +3,15 @@ let eufyJpegSubscription=null,eufyJpegResolve=null,eufyJpegReject=null,eufyJpegT
 function eufyJpegEvent(data){const ev=data.event;if(ev?.type==='frame'&&typeof ev.jpeg==='string'&&eufyJpegResolve){const resolve=eufyJpegResolve;eufyJpegResolve=null;eufyJpegReject=null;clearTimeout(eufyJpegTimer);resolve('data:image/jpeg;base64,'+ev.jpeg);eufyStopJpeg()}else if(ev?.type==='ended'&&eufyJpegReject){const reject=eufyJpegReject;eufyJpegResolve=null;eufyJpegReject=null;clearTimeout(eufyJpegTimer);reject(Error('Viewer ended before receiving a frame'));eufyStopJpeg()}}
 function eufyStopJpeg(){const id=eufyJpegSubscription;eufyJpegSubscription=null;if(id===null)return;eufyWsPending.delete(id);clearTimeout(eufyJpegTimer);if(eufyJpegReject){const reject=eufyJpegReject;eufyJpegResolve=null;eufyJpegReject=null;reject(Error('JPEG request cancelled'))}if(haSocket?.readyState===WebSocket.OPEN)haSocket.send(JSON.stringify({id:haRequestId++,type:'unsubscribe_events',subscription:id}))}
 async function eufyJpegFirstFrame(entity){eufyStopJpeg();const id=haRequestId++;eufyJpegSubscription=id;return new Promise((resolve,reject)=>{eufyJpegResolve=resolve;eufyJpegReject=reject;eufyJpegTimer=setTimeout(()=>{eufyJpegResolve=null;eufyJpegReject=null;eufyStopJpeg();reject(Error('JPEG viewer timed out'))},16000);eufyWsPending.set(id,data=>{if(!data.success){clearTimeout(eufyJpegTimer);eufyJpegResolve=null;eufyJpegReject=null;eufyStopJpeg();reject(Error(data.error?.message||'Eufy viewer rejected request'))}});haSocket.send(JSON.stringify({id,type:'eufy_viewer/watch',entity_id:entity,transport:'jpeg'}))})}
-const eufyWsPending=new Map();function eufyWsCommand(command,timeoutMs=30000){return new Promise((resolve,reject)=>{if(haSocket?.readyState!==WebSocket.OPEN)return reject(Error('Home Assistant disconnected'));const id=haRequestId++;const timeout=setTimeout(()=>{eufyWsPending.delete(id);reject(Error('Eufy request timed out'))},timeoutMs);eufyWsPending.set(id,result=>{clearTimeout(timeout);resolve(result)});try{haSocket.send(JSON.stringify({id,...command}))}catch(err){clearTimeout(timeout);eufyWsPending.delete(id);reject(err)}})}
+const eufyWsPending=new Map();function eufyWsCommand(command,timeoutMs=30000){return new Promise((resolve,reject)=>{if(haSocket?.readyState!==WebSocket.OPEN)return reject(Error('Home Assistant disconnected'));const id=haRequestId++;const timeout=setTimeout(()=>{eufyWsPending.delete(id);reject(Object.assign(Error('Eufy request timed out'),{name:'TimeoutError'}))},timeoutMs);eufyWsPending.set(id,result=>{clearTimeout(timeout);resolve(result)});try{haSocket.send(JSON.stringify({id,...command}))}catch(err){clearTimeout(timeout);eufyWsPending.delete(id);reject(err)}})}
 
 /* DEV live view: use the Eufy Viewer's existing WebRTC signaling first when
    supported. Its own fallback retains the existing authenticated JPEG path.
    All media is lease-bound, acknowledged only when presented, and stopped
    when the overlay closes. Never start a separate P2P session for a fallback. */
+let eufyAlternateOnce=false;
 let eufyLiveSubscription=null,eufyLiveGuard=null,eufyLiveRetryTimer=null;
-let eufyLiveActive=false,eufyLiveLastFrame=0,eufyLiveFrames=0,eufyLiveLastSequence=0,eufyLiveRetries=0,eufyLiveMode='jpeg';
+let eufyLiveActive=false,eufyLiveLastFrame=0,eufyLiveFrames=0,eufyLiveLastSequence=-1,eufyLiveRetries=0,eufyLiveMode='jpeg';
 // On a server-initiated fallback, briefly wait for JPEG; restart a fresh
 // camera lease only when that fallback cannot deliver a single frame.
 let eufyLiveFallbackAt=0,eufyLiveFallbackJpegFrames=0;
@@ -67,7 +68,7 @@ function eufyRtcPaint(id,pc){
   if(eufyLiveFrames===0){video.classList.remove('hidden');document.getElementById('eufyStill').classList.add('hidden')}
   eufyLivePainted('WebRTC');
   const tick=eufyRtcTick;eufyRtcTick=null;
-  if(tick)eufyWsCommand({type:'eufy_viewer/ack',subscription:id,sequence:tick})
+  if(tick!==null)eufyWsCommand({type:'eufy_viewer/ack',subscription:id,sequence:tick})
     .then(result=>{if(eufyLiveSubscription===id&&(!result.success||!result.result?.accepted))eufyRtcFallback('playback_error',id)})
     .catch(()=>{if(eufyLiveSubscription===id)eufyRtcFallback('playback_error',id)});
   eufyRtcPaint(id,pc);
@@ -148,7 +149,7 @@ function eufyLiveEvent(data){
  if(ev.type==='ended'){eufyLiveRestart(ev.reason||'session ended');return}
  if(ev.type==='fallback'){
   eufyRtcClose();eufyLiveMode='jpeg';eufyRtcFallbackRequested=false;
-  eufyLiveFallbackAt=Date.now();eufyLiveFallbackJpegFrames=0;eufyLiveLastFrame=eufyLiveFallbackAt;
+  eufyLiveLastSequence=-1;eufyLiveFallbackAt=Date.now();eufyLiveFallbackJpegFrames=0;eufyLiveLastFrame=eufyLiveFallbackAt;
   document.getElementById('eufyMeta').textContent='WebRTC switched to JPEG. Waiting briefly for frames; a stalled fallback will trigger a bounded reconnect…';
   return;
  }

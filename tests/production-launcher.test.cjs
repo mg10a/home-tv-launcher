@@ -29,7 +29,7 @@ test('recordings use installed authenticated WebSocket metadata and HTTP signed 
 });
 
 
-function harness(dev=false,entity='camera.driveway',friendly_name,statesReady=true){
+function harness(dev=false,entity='camera.driveway',friendly_name,statesReady=true,viewer_card=false){
  const sent=[],elements={};
  let now=100000,heartbeat=null,retryTimer=null;
  class Clock extends Date{static now(){return now}}
@@ -46,7 +46,7 @@ function harness(dev=false,entity='camera.driveway',friendly_name,statesReady=tr
  const events={};const win={addEventListener(name,fn){events[name]=fn}};
  const haSocket={readyState:1,send(s){sent.push(JSON.parse(s))}};
  const WebSocket={OPEN:1};
- const haStates={[entity]:{attributes:{viewer_webrtc:true,viewer_dev_bridge:dev,friendly_name}}};
+ const haStates={[entity]:{attributes:{viewer_webrtc:true,viewer_dev_bridge:dev,friendly_name,viewer_card}}};
  class Peer{constructor(){this.connectionState='new';Peer.last=this}addTransceiver(){}
   async createOffer(){return {sdp:'offer-test'}}
   async setLocalDescription(x){this.localDescription=x}
@@ -178,7 +178,7 @@ test('dashboard can choose a second HA Eufy camera without changing the original
  assert.equal(restarted,1,'switch initiates only the chosen camera session');
 });
 
-test('regular doorbell stays on JPEG even when it advertises WebRTC',()=>{
+test('doorbell without a viewer card stays on JPEG',()=>{
  for(const [entity,name] of [['camera.doorbell'],['camera.front_door'],['camera.entry','Doorbell']]){
   const {api,sent,advance,fireRetry}=harness(false,entity,name);
   api.start();
@@ -205,4 +205,26 @@ test('one physical doorbell hides duplicate while a future camera restores selec
 test('single-step connection keeps PKCE and uses isolated native login when available',()=>{
  assert.ok(!html.includes('Verify live thermostat'));assert.ok(!html.includes('onclick="saveHaAddress()"'));
  assert.ok(html.includes('localStorage.setItem(HA_URL_KEY,base)'));assert.ok(html.includes('window.AndroidLauncher.openAuth(u.href)'));assert.ok(html.includes("code_challenge_method:'S256'"));
+});
+
+test('advertised doorbell can recover from zero JPEG frames on one alternate lease',()=>{
+ const {api,sent,advance,fireRetry}=harness(false,'camera.doorbell','Doorbell',true,true);
+ api.start();
+ advance(25001);fireRetry();
+ assert.deepEqual(sent.map(s=>s.type),['eufy_viewer/watch','unsubscribe_events','eufy_viewer/watch']);
+ assert.equal(sent[1].subscription,sent[0].id);
+ assert.equal(sent[2].transport,'webrtc');
+ api.event({event:{type:'ended'}});
+ fireRetry();
+ assert.equal(sent.at(-1).transport,'jpeg');
+ api.stop();
+});
+
+test('zero-based JPEG sequence is presented and acknowledged once',()=>{
+ const {api,sent,elements}=harness(true);
+ api.start();
+ const event={event:{type:'frame',jpeg:'/9j/',sequence:0}};
+ api.event(event);elements.eufyStill.onload();api.event(event);
+ assert.equal(sent.filter(s=>s.type==='eufy_viewer/ack'&&s.sequence===0).length,1);
+ api.stop();
 });
