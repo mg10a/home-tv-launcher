@@ -13,6 +13,14 @@ import org.robolectric.annotation.Config;
 @Config(sdk=28)
 public class DashboardAssetsTest {
     private static final String ROOT="https://mg10a.github.io/home-tv-launcher/";
+    @Test public void retryRequiresAStallOrAnOverallDeadline(){
+        assertFalse(MainActivity.offerRetry(6000,6000));
+        assertTrue(MainActivity.offerRetry(9000,9000));
+        assertFalse(MainActivity.offerRetry(9000,500));
+        assertFalse(MainActivity.offerRetry(15000,5900));
+        assertTrue(MainActivity.offerRetry(15000,6000));
+        assertTrue(MainActivity.offerRetry(16000,1));
+    }
     @Test public void exactStaticUrlsOnly() throws Exception {
         AssetManager assets=RuntimeEnvironment.getApplication().getAssets();
         String[] files=assets.list("halo-static");

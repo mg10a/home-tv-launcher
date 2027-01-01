@@ -50,12 +50,26 @@ public final class MainActivity extends Activity {
   private boolean tvOpening;
   private volatile boolean loadingAssets;
   private boolean startupRetried, awaitingFrame, loadFailed;
-  private final Runnable slowLoad=()->{
-    if(web==null||opening.getVisibility()!=View.VISIBLE||loadFailed)return;
+  private long launchStarted;
+  private volatile long lastProgress;
+  // A slow but advancing renderer should not invite restarting a healthy load.
+  // Keep the manual escape bounded even if a subresource never finishes.
+  static boolean offerRetry(long elapsed,long idle){
+    return elapsed>=16000||(elapsed>=9000&&idle>=6000);
+  }
+  private final Runnable slowLoad=this::showStartupProgress;
+  private void showStartupProgress(){
+    if(web==null||opening.getVisibility()!=View.VISIBLE||loadFailed||isDestroyed())return;
+    long now=android.os.SystemClock.elapsedRealtime();
     String stage=awaitingFrame?"Waiting for the first screen":loadingAssets?
         "Preparing dashboard controls":"Waiting for the dashboard page";
-    showRetry(stage+"… You can keep waiting or retry.");
-  };
+    if(offerRetry(now-launchStarted,now-lastProgress)){
+      showRetry(stage+"… You can keep waiting or retry.");
+      return;
+    }
+    openingText.setText(stage+"…");
+    mainHandler.postDelayed(slowLoad,1000);
+  }
   private static final java.util.regex.Pattern STATIC_URL=java.util.regex.Pattern.compile(
       "https://mg10a[.]github[.]io/home-tv-launcher/([A-Za-z0-9_-]+[.](js|css))[?]v=([A-Za-z0-9_-]+)");
   static WebResourceResponse packagedResource(android.content.res.AssetManager assets,String url){
@@ -103,7 +117,8 @@ public final class MainActivity extends Activity {
     opening.setVisibility(View.VISIBLE);
     openingText.setText("Opening dashboard…");
     retry.setVisibility(View.GONE);
-    mainHandler.postDelayed(slowLoad,6000);
+    launchStarted=lastProgress=android.os.SystemClock.elapsedRealtime();
+    mainHandler.postDelayed(slowLoad,3000);
     launchUrl=LAUNCHER+"&launch="+UUID.randomUUID();
     web.loadUrl(launchUrl,Collections.singletonMap("Cache-Control","no-cache"));
   }
@@ -136,7 +151,7 @@ public final class MainActivity extends Activity {
     web.evaluateJavascript("window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length ? 1 : (!document.body?.childElementCount ? 0 : -1)",ready->{
       if(loadFailed||awaitingFrame||!url.equals(launchUrl)||isDestroyed()||web==null)return;
       if("1".equals(ready)){
-        awaitingFrame=true;
+        awaitingFrame=true;lastProgress=android.os.SystemClock.elapsedRealtime();
         WebView current=web;
         current.postVisualStateCallback(0,new WebView.VisualStateCallback(){
           @Override public void onComplete(long ignored){
@@ -264,7 +279,7 @@ public final class MainActivity extends Activity {
         String url=r.getUrl().toString();
         if(!r.isForMainFrame()&&"GET".equals(r.getMethod())&&url.startsWith("https://mg10a.github.io/home-tv-launcher/")){
           WebResourceResponse local=packagedResource(getAssets(),url);
-          if(local!=null){loadingAssets=true;return local;}
+          if(local!=null){loadingAssets=true;lastProgress=android.os.SystemClock.elapsedRealtime();return local;}
         }
         if(!url.contains("/api/eufy_viewer/playback/"))return null;
         String base=webBase,token=webToken;
