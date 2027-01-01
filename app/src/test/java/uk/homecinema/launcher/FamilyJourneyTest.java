@@ -49,6 +49,11 @@ public class FamilyJourneyTest {
       assertEquals(android.view.View.GONE,retry.getVisibility());
       activity.getSharedPreferences("family",0).edit().putString("fixture","keep").apply();
       Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(7));
+      // A slow page can still be healthy. Show the stage first, then offer
+      // manual recovery once the idle threshold is reached.
+      assertEquals(android.view.View.GONE,retry.getVisibility());
+      assertTrue(((android.widget.TextView)panel.getChildAt(1)).getText().toString().contains("Waiting for the dashboard page"));
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
       assertEquals(android.view.View.VISIBLE,retry.getVisibility());
       retry.performClick();
       assertEquals(android.view.View.GONE,retry.getVisibility());
