@@ -410,3 +410,12 @@ body[data-balanced] :is(.groobarbs-summary,.groo-tile small,.groo-review small){
 /* The segmented tabs have no outside border. Show the accent on the face. */
 html > #eufyOverlay .eufy-dialog-head [role=group] :is(#eufyLiveTab,#eufyRecordTab)[aria-pressed=true]{
  background:var(--hh-accent);color:var(--hh-on-accent);transition:none}
+/* The optional remote shortcut is injected with an inline gradient. */
+body[data-balanced] #halo-tv{
+ background:var(--hh-panel)!important;color:var(--hh-accent)!important;border-color:var(--hh-line)}
+body[data-balanced] #weatherModal :is(.wx-kicker,summary,a,.wx-peer){color:var(--hh-accent)}
+body[data-balanced] #weatherModal :is(.wx-comparison,button[aria-selected=true],button[aria-pressed=true]){
+ border-color:var(--hh-accent)}
+body[data-balanced] #weatherModal :is(.wx-body,.wx-hours){scrollbar-color:var(--hh-line) var(--hh-well)}
+body[data-balanced] :is(.wx-summary,#weatherModal summary):focus-visible{outline-color:var(--hh-accent)}
+body[data-balanced] #dashboardPage .groobarbs-card .groobarbs-status{color:var(--hh-muted)}

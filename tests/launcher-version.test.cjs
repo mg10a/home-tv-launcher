@@ -169,6 +169,11 @@ test('all six balanced themes reach the detached camera and recording recovery s
    const rgb=h=>'rgb('+h.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
    assert.deepEqual(result,[base,panel,accent,panel,accent].map(rgb));
   }
+  // A synthetic 32x24 solid colour WebM lets Chromium decode the selected clip.
+  // ffmpeg -f lavfi -i color=c=green:s=32x24:r=4:d=1 -c:v libvpx -threads 1 -an sample.webm
+  const clip=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJGEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIw7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAj0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIhMDNzjadNHGcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gRiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIhMDNzjadNHFnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjAwMDAwMDAwMAAfQ7Z1QIfngQCjvYEAAIAQAwCdASogABgAAEcIhYWIhYSIAgICdaoD+AP6AghZDL0A/v1u8//itYdZxf+K3//TZPFXjP/piwCjlYEA+gCxAQAFEKwAGAAYWC/0AAhwAKOVgQH0ALEBAAUQrAAYABhYL/QACHAAo5WBAu4AsQEABRCsABgAGFgv9AAIcAAcU7trkbuPs4EAt4r3gQHxggGj8IED','base64');
+  await p.route('https://halo.test/api/eufy_viewer/playback/**',route=>
+    route.fulfill({body:clip,contentType:'video/webm'}));
   const recovery=await p.evaluate(async()=>{
    openEufyOverlay({mode:'recordings',deferLoad:true});
    const calls=[],camera='camera.doorbell',id='a'.repeat(32);
@@ -187,8 +192,13 @@ test('all six balanced themes reach the detached camera and recording recovery s
    const count=eufyRecords.length;
    haStoredUrl=()=>location.origin;
    const player=document.getElementById('eufyPlayer');
-   player.play=async()=>{};
+   player.muted=true;
+   const played=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('No decoded recording')),5000);
+    player.addEventListener('playing',()=>{clearTimeout(timer);resolve(player.videoWidth)},{once:true});
+   });
    await playEufyRecording(0);
+   const width=await played;
    const signed=player.src.endsWith('?signed=1');
    closeEufyPlayer();await eufyReleaseQueue;
    eufyWsCommand=async()=>({success:false,error:{code:'unauthorized',message:'Denied'}});
@@ -198,8 +208,22 @@ test('all six balanced themes reach the detached camera and recording recovery s
    eufyWsCommand=()=>new Promise(resolve=>finish=resolve);
    const pending=loadEufyRecordings();
    closeEufyOverlay();finish({success:true,result:reply});await pending;
-   return {calls,count,signed,denied,late:eufyRecords.length};
+   const late=eufyRecords.length;
+   const sent=[];
+   haSocket.send=message=>sent.push(JSON.parse(message));
+   eufyWsCommand=async cmd=>{sent.push(cmd);return {success:true,result:{accepted:true}}};
+   openEufyOverlay();
+   const jpeg=document.createElement('canvas').toDataURL('image/jpeg').split(',')[1];
+   const image=document.getElementById('eufyStill');
+   const frame=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('No decoded JPEG')),5000);
+    image.addEventListener('load',()=>{clearTimeout(timer);resolve()},{once:true});
+   });
+   eufyLiveEvent({event:{type:'frame',sequence:0,jpeg}});
+   await frame;closeEufyOverlay();
+   return {calls,count,signed,denied,late,width,commands:sent.map(cmd=>cmd.type)};
   });
-  assert.deepEqual(recovery,{calls:['GET','POST','DELETE'],count:1,signed:true,denied:0,late:0});
+  assert.deepEqual(recovery,{calls:['GET','POST','DELETE'],count:1,signed:true,denied:0,late:0,width:32,
+   commands:['eufy_viewer/watch','eufy_viewer/ack','unsubscribe_events']});
  }finally{await browser.close()}
 });
