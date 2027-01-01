@@ -7,7 +7,7 @@ function harness(){
  const timeouts=new Map(),intervals=new Map(),events={},elements=new Map();let timer=0;
  const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
  const node=id=>{if(!elements.has(id))elements.set(id,{value:'https://example.ui.nabu.casa',classList:{contains:()=>true,toggle(){}},textContent:''});return elements.get(id)};
- const c={URL,URLSearchParams,TextEncoder,Uint8Array,crypto:webcrypto,btoa:s=>Buffer.from(s,'binary').toString('base64'),Date,Map,JSON,
+ const c={AbortController,URL,URLSearchParams,TextEncoder,Uint8Array,crypto:webcrypto,btoa:s=>Buffer.from(s,'binary').toString('base64'),Date,Map,JSON,
  localStorage:storage(),sessionStorage:storage(),location:{href:'https://example.test/',assign:u=>c.redirect=u},history:{replaceState:(...a)=>c.cleaned=a[2]},
  HA_URL_KEY:'base',HA_CLIENT_ID:'https://example.test/',HA_REDIRECT:'https://example.test/',
  document:{hidden:false,getElementById:node,querySelector:()=>node('query'),querySelectorAll:()=>[],addEventListener:(k,f)=>events[k]=f},
@@ -132,4 +132,90 @@ test('late refresh cannot replace a new session',async()=>{
  await pending;
  assert.equal(c.haSocket,null);
  assert.equal(JSON.parse(c.localStorage.getItem(key)).refresh,'replacement');
+});
+
+function savedSession(c){
+ c.haAccessToken=null;
+ c.localStorage.setItem('ha-oauth-session',JSON.stringify({base:c.haStoredUrl(),refresh:'sample'}));
+}
+test('offline launch recovers online without reopening, sharing one restore across a burst',async()=>{
+ const {c,events}=harness();savedSession(c);
+ let calls=0;
+ c.fetch=async()=>{if(++calls===1)throw Error('offline');return {ok:true,json:async()=>({access_token:'restored'})}};
+ await c.resumeHaSession();
+ for(let n=0;n<10;n++){events.online();events.visibilitychange()}
+ await new Promise(setImmediate);
+ assert.equal(calls,2);assert.ok(c.haSocket);
+});
+test('parallel cold restores share the same request and socket',async()=>{
+ const {c}=harness();savedSession(c);
+ let calls=0;
+ c.fetch=async()=>{calls++;return {ok:true,json:async()=>({access_token:'restored'})}};
+ await Promise.all(Array.from({length:10},()=>c.resumeHaSession()));
+ assert.equal(calls,1);assert.ok(c.haSocket);
+});
+test('a current subscription update during a delayed wake pong keeps the socket',()=>{
+ const {c,connect,events,timeouts}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});
+ ws.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[]});
+ events.online();const timer=[...timeouts.values()].find(x=>x.ms===15000);
+ ws.message({type:'event',id:ws.sent[0].id,event:{event_type:'state_changed',data:{entity_id:'sensor.test',new_state:{state:'1'}}}});
+ timer.f();assert.equal(c.haDisconnectCount,0);
+});
+test('sensor burst updates state and observers immediately but batches display work',()=>{
+ const {c,connect}=harness(),ws=connect();const frames=[];
+ c.requestAnimationFrame=fn=>frames.push(fn);
+ ws.message({type:'auth_ok'});
+ ws.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[]});
+ let observed=0,room=0,pets=0,gauge=0,tile=0;
+ c.petObserveChange=()=>observed++;c.refreshRoomClimate=()=>room++;c.renderPets=()=>pets++;c.salusRender=()=>gauge++;c.eufyTileUpdate=()=>tile++;
+ const send=i=>ws.message({type:'event',id:ws.sent[0].id,event:{event_type:'state_changed',data:{entity_id:'sensor.test',new_state:{state:String(i)}}}});
+ for(let i=0;i<40;i++)send(i);
+ assert.equal(c.haStates['sensor.test'].state,'39');assert.equal(observed,40);
+ while(frames.length)frames.shift()();
+ console.log('40 sensor events', {room,pets,gauge,tile});
+ assert.deepEqual([room,pets,gauge,tile],[1,1,1,1]);
+ send(40);while(frames.length)frames.shift()();
+ assert.equal(room,2);
+});
+test('hung saved login times out and can retry, without deleting the login',async()=>{
+ const {c,timeouts}=harness();savedSession(c);
+ c.fetch=(_,o)=>new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(Error('timeout'))));
+ const first=c.resumeHaSession();
+ [...timeouts.values()].find(x=>x.ms===15000).f();await first;
+ assert.match(c.haTransportSummary(),/timed out/);
+ c.fetch=async()=>({ok:true,json:async()=>({access_token:'restored'})});
+ [...timeouts.values()].find(x=>x.ms===2000).f();await new Promise(setImmediate);
+ assert.ok(c.haSocket);
+});
+test('rejected refresh and server backoff survive online and visibility bursts',async()=>{
+ for(const status of [400,401,403,429,503]){
+  const {c,events}=harness();savedSession(c);let calls=0;
+  c.fetch=async()=>{calls++;return {ok:false,status,headers:{get:()=> '60'}}};
+  await c.resumeHaSession();
+  for(let i=0;i<20;i++){events.online();events.visibilitychange()}
+  assert.equal(calls,1);assert.equal(c.haSocket,null);
+ }
+});
+test('hidden retry and replaced session never restore the obsolete login',async()=>{
+ const {c,timeouts,events}=harness();savedSession(c);let calls=0;
+ c.fetch=async()=>{calls++;throw Error('offline')};
+ await c.resumeHaSession();c.document.hidden=true;
+ [...timeouts.values()].find(x=>x.ms===2000).f();events.online();
+ c.localStorage.removeItem('ha-oauth-session');c.document.hidden=false;events.visibilitychange();
+ assert.equal(calls,1);assert.equal(c.haSocket,null);
+});
+test('failed ping send retires exactly one socket and does not replay a command',()=>{
+ const {c,connect,events,timeouts}=harness(),ws=connect();
+ ws.message({type:'auth_ok'});ws.send=()=>{throw Error('transport stopped')};events.online();ws.onclose({code:1006});
+ assert.equal(c.haDisconnectCount,1);assert.equal(c.haSocket,null);
+ assert.equal([...timeouts.values()].filter(x=>x.ms===1500).length,1);
+});
+test('foreground burst shares an outstanding snapshot and drops old queued paint',()=>{
+ const {c,connect,events}=harness(),ws=connect();const frames=[];
+ c.requestAnimationFrame=fn=>frames.push(fn);
+ ws.message({type:'auth_ok'});for(let n=0;n<10;n++)events.online();
+ assert.equal(ws.sent.filter(x=>x.type==='get_states').length,1);
+ ws.message({type:'event',id:ws.sent[0].id,event:{event_type:'state_changed',data:{entity_id:'sensor.test',new_state:{state:'1'}}}});
+ connect();c.renderPets=()=>assert.fail('stale frame');frames[0]();
 });

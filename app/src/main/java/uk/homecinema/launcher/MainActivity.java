@@ -54,8 +54,35 @@ public final class MainActivity extends Activity {
     openingText.setText(message);
     retry.setVisibility(View.VISIBLE);
   }
-  private void openDashboard(){
+  // One retry per cold launch. Only the initial dashboard GET is eligible.
+  // Never replay OAuth callbacks, media, subresources or a working page.
+  private boolean startupRetried, awaitingFrame, loadFailed;
+  private final Runnable retryStartup=()->{
+    if(web==null||isDestroyed()||isFinishing()||opening.getVisibility()!=View.VISIBLE||!loadFailed)return;
+    if(authWeb!=null||!hasWindowFocus()){
+      showRetry("Dashboard unavailable. Tap Retry to reconnect.");
+      return;
+    }
+    openDashboard();
+  };
+  private void startupFailure(String message,boolean transientFailure){
+    if(opening.getVisibility()!=View.VISIBLE||loadFailed||awaitingFrame)return;
+    loadFailed=true;
     mainHandler.removeCallbacks(slowLoad);
+    if(!startupRetried&&transientFailure){
+      startupRetried=true;
+      openingText.setText("Reconnecting to dashboard…");
+      retry.setVisibility(View.GONE);
+      mainHandler.postDelayed(retryStartup,1200);
+    }else showRetry(message);
+  }
+  private void cancelStartupTimers(){
+    mainHandler.removeCallbacks(slowLoad);
+    mainHandler.removeCallbacks(retryStartup);
+  }
+  private void openDashboard(){
+    cancelStartupTimers();
+    loadFailed=false;awaitingFrame=false;
     opening.setVisibility(View.VISIBLE);
     openingText.setText("Opening dashboard…");
     retry.setVisibility(View.GONE);
@@ -82,15 +109,16 @@ public final class MainActivity extends Activity {
     retry.setText("Retry");
     retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette[2]));
     retry.setTextColor(Color.BLACK);
-    retry.setOnClickListener(v->{web.stopLoading();openDashboard();});
+    retry.setOnClickListener(v->{if(web!=null){web.stopLoading();openDashboard();}});
     opening.addView(retry);
     addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
   }
   private void checkDashboard(String url){
-    if(url==null||!url.equals(launchUrl)||opening.getVisibility()!=View.VISIBLE||web==null)return;
-    web.evaluateJavascript("!!(window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length)",ready->{
-      if(!url.equals(launchUrl)||isDestroyed()||web==null)return;
-      if("true".equals(ready)){
+    if(loadFailed||awaitingFrame||url==null||!url.equals(launchUrl)||opening.getVisibility()!=View.VISIBLE||web==null)return;
+    web.evaluateJavascript("window.haloPaint && document.querySelector('#homeScreenNav button') && document.body.getClientRects().length ? 1 : (!document.body?.childElementCount ? 0 : -1)",ready->{
+      if(loadFailed||awaitingFrame||!url.equals(launchUrl)||isDestroyed()||web==null)return;
+      if("1".equals(ready)){
+        awaitingFrame=true;
         WebView current=web;
         current.postVisualStateCallback(0,new WebView.VisualStateCallback(){
           @Override public void onComplete(long ignored){
@@ -99,7 +127,7 @@ public final class MainActivity extends Activity {
             opening.setVisibility(View.GONE);
           }
         });
-      }else showRetry("Halo could not finish loading. Check your connection.");
+      }else startupFailure("Halo could not finish loading. Check your connection.","0".equals(ready));
     });
   }
   // Render the last native layout over the stale WebView frame, without
@@ -149,7 +177,7 @@ public final class MainActivity extends Activity {
 
   @Override protected void onDestroy(){
     revealReturn(returnId);
-    mainHandler.removeCallbacks(slowLoad);
+    cancelStartupTimers();
     super.onDestroy();
   }
 
@@ -166,14 +194,21 @@ public final class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient(){
       @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
         if(request.isForMainFrame() && request.getUrl().toString().equals(launchUrl)){
-          mainHandler.removeCallbacks(slowLoad);
-          showRetry("Dashboard unavailable. Check your connection.");
+          int code=error.getErrorCode();
+          startupFailure("Dashboard unavailable. Check your connection.",
+              code==ERROR_HOST_LOOKUP||code==ERROR_CONNECT||code==ERROR_IO||code==ERROR_TIMEOUT);
+        }
+      }
+      @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
+        if(view==web&&request.isForMainFrame()&&request.getUrl().toString().equals(launchUrl)){
+          int status=response.getStatusCode();
+          startupFailure("Dashboard unavailable (HTTP "+status+").",status==502||status==503||status==504);
         }
       }
       @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
         if(view!=web)return false;
         returnCover=null;mainHandler.removeCallbacks(expireCover);
-        mainHandler.removeCallbacks(slowLoad);
+        cancelStartupTimers();
         if(view.getParent() instanceof android.view.ViewGroup)
           ((android.view.ViewGroup)view.getParent()).removeView(view);
         web=null;view.destroy();

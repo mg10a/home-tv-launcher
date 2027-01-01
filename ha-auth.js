@@ -1,6 +1,7 @@
 // Extracted without behaviour changes; synchronous classic script using existing dashboard globals.
 function haRandom(){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
 async function startHaOAuth(){
+ stopHaRestore();
  const base=validHaUrl(document.getElementById('haBaseUrl').value);
  if(!base){haProgress('Enter a valid HTTPS Nabu Casa address.');return}
  if(!window.crypto?.subtle){haProgress('Secure sign-in needs a modern HTTPS browser.');return}
@@ -16,6 +17,7 @@ async function startHaOAuth(){
  }catch{haProgress('Could not start secure sign-in. Please try again.')}
 }
 async function finishHaOAuth(){
+ stopHaRestore();
  const url=new URL(location.href);const code=url.searchParams.get('code'),state=url.searchParams.get('state'),error=url.searchParams.get('error');
  if(!code&&!error)return;
  url.searchParams.delete('code');url.searchParams.delete('state');url.searchParams.delete('error');url.searchParams.delete('error_description');history.replaceState(null,'',url.pathname+url.search+url.hash);
@@ -32,15 +34,86 @@ async function finishHaOAuth(){
  openHaSetup();haProgress('Signed in ✓ · Connecting to Home Assistant live data…');connectHaSocket(pending.base);
  }catch(err){openHaSetup();haProgress('Sign-in could not finish: '+err.message+'. Check browser privacy settings and try again.')}
 }
-async function resumeHaSession(){
- const session=JSON.parse(localStorage.getItem('ha-oauth-session')||sessionStorage.getItem('ha-oauth-session')||'null');
- if(!session||!validHaUrl(session.base)){if(haStoredUrl())haProgress('Saved address found, but no saved sign-in in this browser profile.');return}haProgress('Restoring saved Home Assistant connection…');
- try{const response=await fetch(session.base+'/auth/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:session.refresh,client_id:HA_CLIENT_ID})});
- if(!response.ok)throw Error('Session expired');
- const data=await response.json();
- // A new sign-in can finish while an old refresh is in flight.
- const current=JSON.parse(localStorage.getItem('ha-oauth-session')||sessionStorage.getItem('ha-oauth-session')||'null');
- if(current?.base!==session.base||current.refresh!==session.refresh)return;
- haAccessToken=data.access_token;window.dispatchEvent(new Event('halo-session-replaced'));if(data.refresh_token){localStorage.setItem('ha-oauth-session',JSON.stringify({base:session.base,refresh:data.refresh_token}))}else if(!localStorage.getItem('ha-oauth-session'))localStorage.setItem('ha-oauth-session',JSON.stringify(session));haSetStage('haStepAuth','② Sign in securely — completed ✓');connectHaSocket(session.base);
- }catch(err){haProgress('Saved connection could not be restored ('+(err?.message||'network error')+'). Retry by reopening the page; sign in again only if the session expired.');}
+// Only refresh the saved login. OAuth callback exchanges and device commands
+// never enter this retry path. Nothing here persists access tokens or errors.
+let haRestoring=null,haRestoreTimer=null,haRestoreFailures=0,haRestoreStatus='';
+let haRetrySession=null,haRetryAfter=0;
+function haSavedSession(){
+ try{return JSON.parse(localStorage.getItem('ha-oauth-session')||sessionStorage.getItem('ha-oauth-session')||'null')}
+ catch{return null}
+}
+function sameHaSession(a,b){
+ return !!a&&!!b&&a.base===b.base&&a.refresh===b.refresh;
+}
+function stopHaRestore(){
+ clearTimeout(haRestoreTimer);haRestoreTimer=null;haRetrySession=null;haRetryAfter=0;
+ haRestoreFailures=0;haRestoreStatus='';
+ const old=haRestoring;haRestoring=null;old?.controller.abort();
+}
+function retryHaRestore(){
+ if(!haRetrySession||document.hidden||haAccessToken||haSocket||haRestoring||Date.now()<haRetryAfter)return;
+ if(!sameHaSession(haSavedSession(),haRetrySession)){stopHaRestore();return}
+ resumeHaSession();
+}
+function resumeHaSession(){
+ const session=haSavedSession();
+ if(!session?.refresh||!validHaUrl(session.base)||session.base!==haStoredUrl()){
+  stopHaRestore();
+  if(haStoredUrl())haProgress('No matching saved Home Assistant sign-in. Please reconnect.');
+  return;
+ }
+ if(sameHaSession(haRestoring?.session,session))return haRestoring.promise;
+ if(haRestoring||!sameHaSession(haRetrySession,session))stopHaRestore();
+ if(Date.now()<haRetryAfter)return;
+ clearTimeout(haRestoreTimer);haRestoreTimer=null;
+ const task={session,controller:new AbortController()};
+ haRestoring=task;
+ task.promise=restoreHaToken(task);
+ return task.promise;
+}
+async function restoreHaToken(task){
+ const {controller,session}=task;
+ const current=()=>haRestoring===task&&haStoredUrl()===session.base&&sameHaSession(haSavedSession(),session);
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ let status=0;
+ haRestoreStatus='Restoring saved connection';haProgress(haRestoreStatus+'…');
+ try{
+  const response=await fetch(session.base+'/auth/token',{method:'POST',signal:controller.signal,
+   body:new URLSearchParams({grant_type:'refresh_token',refresh_token:session.refresh,client_id:HA_CLIENT_ID})});
+  if(!current())return;
+  status=response.status||0;
+  if(!response.ok){
+   if(status!==408&&status!==429&&status<500){
+    haRestoreStatus='Saved sign-in rejected. Please reconnect.';
+    haRetrySession=null;haProgress(haRestoreStatus);return;
+   }
+   const wait=response.headers?.get('Retry-After');
+   if(wait){
+    const until=/^\d+$/.test(wait)?Date.now()+Number(wait)*1000:Date.parse(wait);
+    if(Number.isFinite(until))haRetryAfter=Math.max(haRetryAfter,until);
+   }
+   throw Error('temporary');
+  }
+  const data=await response.json();
+  if(!current()||controller.signal.aborted)return;
+  if(typeof data.access_token!=='string'||!data.access_token)throw Error('missing token');
+  if(data.refresh_token||!localStorage.getItem('ha-oauth-session')){
+   localStorage.setItem('ha-oauth-session',JSON.stringify({base:session.base,refresh:data.refresh_token||session.refresh}));
+  }
+  haAccessToken=data.access_token;haRetrySession=null;haRestoreFailures=0;haRetryAfter=0;haRestoreStatus='';
+  window.dispatchEvent(new Event('halo-session-replaced'));
+  haSetStage('haStepAuth','② Sign in securely — completed ✓');
+  connectHaSocket(session.base);
+ }catch{
+  if(!current())return;
+  haRetrySession=session;
+  const delay=Math.max(haRetryAfter-Date.now(),Math.min(60000,2000*2**Math.min(haRestoreFailures++,5)));
+  haRestoreStatus=controller.signal.aborted?'Sign-in request timed out':status?'Sign-in service unavailable':'Network offline or unavailable';
+  if(haAccessToken){haRetrySession=null;haProgress(haRestoreStatus);return}
+  haProgress(haRestoreStatus+' · will retry automatically.');
+  haRestoreTimer=setTimeout(()=>{haRestoreTimer=null;retryHaRestore()},Math.min(delay,2147483647));
+ }finally{
+  clearTimeout(timeout);
+  if(haRestoring===task)haRestoring=null;
+ }
 }
