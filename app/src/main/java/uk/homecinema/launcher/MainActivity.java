@@ -48,7 +48,25 @@ public final class MainActivity extends Activity {
   private Button retry;
   private String launchUrl;
   private boolean tvOpening;
-  private final Runnable slowLoad=()->showRetry("The dashboard is taking longer than usual.");
+  private volatile boolean loadingAssets;
+  private boolean startupRetried, awaitingFrame, loadFailed;
+  private final Runnable slowLoad=()->{
+    if(web==null||opening.getVisibility()!=View.VISIBLE||loadFailed)return;
+    String stage=awaitingFrame?"Waiting for the first screen":loadingAssets?
+        "Preparing dashboard controls":"Waiting for the dashboard page";
+    showRetry(stage+"… You can keep waiting or retry.");
+  };
+  private static final java.util.regex.Pattern STATIC_URL=java.util.regex.Pattern.compile(
+      "https://mg10a[.]github[.]io/home-tv-launcher/([A-Za-z0-9_-]+[.](js|css))[?]v=([A-Za-z0-9_-]+)");
+  static WebResourceResponse packagedResource(android.content.res.AssetManager assets,String url){
+    java.util.regex.Matcher m=STATIC_URL.matcher(url);
+    if(!m.matches())return null;
+    try{
+      InputStream in=assets.open("halo-static/"+m.group(1)+"."+m.group(3));
+      return new WebResourceResponse("js".equals(m.group(2))?"application/javascript":"text/css",
+          "UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),in);
+    }catch(IOException missing){return null;}
+  }
   private void showRetry(String message){
     if(opening==null || opening.getVisibility()!=View.VISIBLE)return;
     openingText.setText(message);
@@ -56,7 +74,6 @@ public final class MainActivity extends Activity {
   }
   // One retry per cold launch. Only the initial dashboard GET is eligible.
   // Never replay OAuth callbacks, media, subresources or a working page.
-  private boolean startupRetried, awaitingFrame, loadFailed;
   private final Runnable retryStartup=()->{
     if(web==null||isDestroyed()||isFinishing()||opening.getVisibility()!=View.VISIBLE||!loadFailed)return;
     if(authWeb!=null||!hasWindowFocus()){
@@ -82,7 +99,7 @@ public final class MainActivity extends Activity {
   }
   private void openDashboard(){
     cancelStartupTimers();
-    loadFailed=false;awaitingFrame=false;
+    loadFailed=false;awaitingFrame=false;loadingAssets=false;
     opening.setVisibility(View.VISIBLE);
     openingText.setText("Opening dashboard…");
     retry.setVisibility(View.GONE);
@@ -98,6 +115,7 @@ public final class MainActivity extends Activity {
     opening.setClickable(true);
     TextView title=new TextView(this);
     title.setText("Halo");title.setTextColor(palette[2]);title.setTextSize(32);
+    title.setGravity(android.view.Gravity.CENTER);
     opening.addView(title);
     openingText=new TextView(this);
     openingText.setTextColor(Color.WHITE);openingText.setTextSize(16);
@@ -110,7 +128,7 @@ public final class MainActivity extends Activity {
     retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette[2]));
     retry.setTextColor(Color.BLACK);
     retry.setOnClickListener(v->{if(web!=null){web.stopLoading();openDashboard();}});
-    opening.addView(retry);
+    opening.addView(retry,new LinearLayout.LayoutParams(-2,-2));
     addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
   }
   private void checkDashboard(String url){
@@ -244,6 +262,10 @@ public final class MainActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
         String url=r.getUrl().toString();
+        if(!r.isForMainFrame()&&"GET".equals(r.getMethod())&&url.startsWith("https://mg10a.github.io/home-tv-launcher/")){
+          WebResourceResponse local=packagedResource(getAssets(),url);
+          if(local!=null){loadingAssets=true;return local;}
+        }
         if(!url.contains("/api/eufy_viewer/playback/"))return null;
         String base=webBase,token=webToken;
         if(base==null||token==null||!url.startsWith(base+"/api/eufy_viewer/playback/"))return null;

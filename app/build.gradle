@@ -22,3 +22,26 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
 }
+
+// Bundle only the public, versioned scripts and styles used by the hosted page.
+// A later web release selects new URLs, which fall through to normal HTTPS.
+def haloStaticDir = layout.buildDirectory.dir("generated/haloStatic")
+def haloIndex = rootProject.file("index.html")
+def haloVersions = [:]
+(haloIndex.getText('UTF-8') =~ /(?:src|href)="\.\/([A-Za-z0-9_-]+\.(?:css|js))\?v=([A-Za-z0-9_-]+)"/).each { match, name, revision ->
+    haloVersions[name] = revision
+}
+def bundleHaloStatic = tasks.register("bundleHaloStatic", Sync) {
+    inputs.file(haloIndex)
+    from(rootProject.projectDir) {
+        include(haloVersions.keySet())
+        rename { name -> name + "." + haloVersions[name] }
+    }
+    into haloStaticDir.map { it.dir("halo-static") }
+    doFirst {
+        if (haloVersions.isEmpty() || !haloVersions.keySet().every { rootProject.file(it).isFile() })
+            throw new GradleException("Incomplete dashboard asset list")
+    }
+}
+android.sourceSets.main.assets.srcDir(haloStaticDir)
+tasks.named("preBuild").configure { dependsOn(bundleHaloStatic) }
