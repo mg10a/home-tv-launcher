@@ -215,11 +215,12 @@ test('all six balanced themes reach the detached camera and recording recovery s
    openEufyOverlay();
    const jpeg=document.createElement('canvas').toDataURL('image/jpeg').split(',')[1];
    const image=document.getElementById('eufyStill');
+   // Register the observer after Halo installs its own onload handler.
+   eufyLiveEvent({event:{type:'frame',sequence:0,jpeg}});
    const frame=new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error('No decoded JPEG')),5000);
     image.addEventListener('load',()=>{clearTimeout(timer);resolve()},{once:true});
    });
-   eufyLiveEvent({event:{type:'frame',sequence:0,jpeg}});
    await frame;closeEufyOverlay();
    return {calls,count,signed,denied,late,width,commands:sent.map(cmd=>cmd.type)};
   });
