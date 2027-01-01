@@ -1,5 +1,7 @@
 # Halo 4.7.0 (470) and Web 4.2.12 · startup and HA review · 1 January 2027
 
+> **Historical review.** This candidate was promoted. Use the [4.7.0 production handover](HALO_HANDOVER_4.7.0.md) for current status. The following notes describe the pre-release test conditions.
+
 Review only on review/halo-470-startup-recovery. [Production 4.6.9 / 4.2.11](HALO_HANDOVER_4.6.9.md) stays installed. See [release instructions](../AGENTS.md) and [Family signing](HALO_FAMILY_SIGNING.md). The last release changed the camera, palettes and native placeholder. The startup and HA transport files were unchanged from 4.6.8. The S26 slow-opening report is consistent with the native six-second timer. It does not identify a failed request or establish that HA caused it.
 
 ## Changes and boundaries
