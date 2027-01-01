@@ -219,3 +219,39 @@ test('foreground burst shares an outstanding snapshot and drops old queued paint
  ws.message({type:'event',id:ws.sent[0].id,event:{event_type:'state_changed',data:{entity_id:'sensor.test',new_state:{state:'1'}}}});
  connect();c.renderPets=()=>assert.fail('stale frame');frames[0]();
 });
+
+test('50 foreground cycles and ten silent wakes keep one heartbeat and recover once per loss',{timeout:5000},()=>{
+ const {c,connect,events,timeouts,intervals}=harness();
+ let ws=connect(),totalWatches=0;
+ function load(){
+  ws.message({type:'auth_ok'});
+  ws.message({type:'result',id:c.haGetStatesRequestId,success:true,result:[]});
+  assert.equal(intervals.size,1);
+  assert.equal(ws.sent.filter(m=>m.type==='subscribe_events').length,1);
+  totalWatches++;
+ }
+ load();
+ for(let i=1;i<=50;i++){
+  c.document.hidden=true;events.visibilitychange();
+  c.document.hidden=false;
+  const before=ws.sent.length;
+  for(let burst=0;burst<10;burst++){events.visibilitychange();events.online()}
+  assert.deepEqual(ws.sent.slice(before).map(m=>m.type),['ping']);
+  if(i%5){
+   ws.message({type:'pong',id:c.haHeartbeatPending});
+  }else{
+   const old=ws;
+   const runTimer=ms=>{
+    const candidates=[...timeouts].filter(([,timer])=>timer.ms===ms);
+    assert.equal(candidates.length,1);const [id,timer]=candidates[0];
+    timeouts.delete(id);timer.f();
+   };
+   runTimer(15000);assert.equal(c.haStatesReady,false);assert.equal(intervals.size,0);
+   runTimer(1500);ws=c.haSocket;assert.notEqual(ws,old);
+   load();old.onclose({code:1006});assert.equal(c.haSocket,ws);
+  }
+  assert.equal(c.haStatesReady,true);
+  assert.equal(intervals.size,1);
+ }
+ assert.equal(c.haDisconnectCount,10);assert.equal(totalWatches,11);
+});
