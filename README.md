@@ -3,9 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Review only · [Halo 4.6.9 and Web 4.2.11 camera and palette checks](docs/HALO_HANDOVER_4.6.9_PREVIEW.md).
+Production · [Halo 4.6.9 and Web 4.2.11 release handover](docs/HALO_HANDOVER_4.6.9.md).
 
-Production · [Halo 4.6.8 and Web 4.2.10 release handover](docs/HALO_HANDOVER_4.6.8.md).
+Previous · [Halo 4.6.8 and Web 4.2.10 release handover](docs/HALO_HANDOVER_4.6.8.md).
 
 Previous · [Halo 4.6.7 and Web 4.2.9 release handover](docs/HALO_WEB_4.2.9.md).
 
