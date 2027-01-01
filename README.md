@@ -3,6 +3,8 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
+Review only · [Halo 4.7.0 and Web 4.2.12 startup and HA recovery](docs/HALO_HANDOVER_4.7.0_PREVIEW.md).
+
 Production · [Halo 4.6.9 and Web 4.2.11 release handover](docs/HALO_HANDOVER_4.6.9.md).
 
 Previous · [Halo 4.6.8 and Web 4.2.10 release handover](docs/HALO_HANDOVER_4.6.8.md).
