@@ -1208,7 +1208,6 @@ function petRegistryResult(data){
 function showPetDetails(){document.getElementById('petOverlay').classList.remove('hidden');window.petTimeline?.reset();petLoadHistory();renderPetDetails();document.querySelector('#petOverlay header button').focus()}
 function closePetDetails(){document.getElementById('petOverlay').classList.add('hidden');document.querySelector('.compact-pets')?.focus()}
 setInterval(()=>{if(typeof haStates!=='undefined')renderPets()},30000);
-const salusIndicators=['binary_sensor.brereton_ds_heating','binary_sensor.brereton_ds_boost','sensor.brereton_ds_boost_remaining','binary_sensor.brereton_ds_frost_protection','binary_sensor.brereton_ds_gateway_online','sensor.brereton_ds_last_report'];
 function salusRender(){
  const e=haStates['climate.brereton_ds']??{state:'unavailable',attributes:{}};
  const mode=e.state,usable=haVerified&&!['unknown','unavailable'].includes(mode);
@@ -1277,6 +1276,7 @@ function salusRender(){
  }
  if(haPendingTarget!=null&&Number(target)===haPendingTarget){haPendingTarget=null;salusNotice('Target confirmed ✓',3000);salusRender()}
 }
+const salusIndicators=['binary_sensor.brereton_ds_heating','binary_sensor.brereton_ds_boost','sensor.brereton_ds_boost_remaining','binary_sensor.brereton_ds_frost_protection','binary_sensor.brereton_ds_gateway_online','sensor.brereton_ds_last_report'];
 let salusDraftTarget=null,salusDebounceTimer=null,salusTargetSequence=0,salusDragPointer=null,salusTargetRequests=new Map();
 function salusStageTarget(value){
  const e=haStates['climate.brereton_ds'];

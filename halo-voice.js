@@ -79,6 +79,7 @@
  window.haloVoiceBack=()=>{if(panel.hidden&&!listening&&!job&&!local&&!player)return false;leave();return true};
  window.haloVoiceResult=(token,text,code)=>{
    if(!listening||document.hidden||token!==key)return;
+   if(!bubble.getClientRects().length){close();return}
    clearTimeout(watchdog);listening=false;phase('idle');
    if(code==='ok'&&text?.trim()&&text.length<=500){submit(text.trim());return}
    typing(({granted:'Tap the mic again to speak.',denied:'Microphone permission is off. You can still type.',
@@ -87,7 +88,7 @@
  };
  function say(words){
    notice(words,16000);
-   if(!HaloSpeech.say)return;
+   if(!HaloSpeech.say||words.length>350)return;
    local=true;phase('speaking');
    try{HaloSpeech.say(key,words)}catch{window.haloSpoken(key,false)}
  }
@@ -177,7 +178,7 @@
    }
    if(!connected()){notice('Connect Home Assistant first.');return}
    let text=raw;
-   const camera=/\b(door ?bell|front door|cameras?|eufy|footage|recordings?|who.s at the door)\b/.test(words);
+   const camera=/\b(door ?bell|front door|cameras?|eufy|footage|recordings?|who(?:.s| is) at (?:the )?door|door ?cam|security cam|video clips?)\b/.test(words);
    const tv=/\b(tv|television|chrome ?cast|netflix|media player)\b/.test(words);
    if(camera||tv||/\b(heating|boost|thermostat|salus)\b/.test(words)){
      conversation=null;
@@ -196,7 +197,7 @@
          end_time:new Date().toISOString(),entity_ids:[id],include_start_time_state:true,minimal_response:false,no_attributes:true});
        return;
      }
-     if(/^(?:boost(?: the)? heating|(?:turn|switch|put) on (?:the )?(?:heating )?boost|(?:turn|switch|put) (?:the )?(?:heating )?boost on|put (?:the )?heating on (?:to )?boost|start (?:the )?(?:heating )?boost|boost for (?:an|one|1) hour)(?: for (?:an|one|1) hour)?$/.test(words))text='Boost the heating for one hour';
+     if(/^(?:boost(?: the)? heating|(?:turn|switch|put) on (?:the )?(?:heating )?boost|(?:turn|switch|put) (?:the )?(?:heating )?boost on|put (?:the )?heating on (?:to )?boost|start (?:the )?(?:heating )?boost|boost(?= for ))(?: for (?:an|one|1) hour)?$/.test(words))text='Boost the heating for one hour';
      else if(/^(?:(?:cancel|stop|turn off|switch off) (?:the )?(?:heating )?boost|(?:turn|switch) (?:the )?(?:heating )?boost off)$/.test(words))text='Cancel the heating boost';
      else if(/^(?:check (?:the )?(?:heating )?boost status|is (?:the )?(?:heating )?boost (?:on|active))$/.test(words))text='Check heating boost status';
      else{say('Try boost the heating for one hour, cancel the heating boost, or ask when the heating was last on.');return}
@@ -214,9 +215,10 @@
  function playback(path){
    const base=validHaUrl(haStoredUrl());
    if(!base||typeof path!=='string'||!/^\/api\/tts_proxy\/[a-zA-Z0-9_.-]+$/.test(path))return;
+   job.audio=true;
    silence();
    const audio=player=new Audio(base+path);
-   const failed=()=>{if(player===audio){player=null;phase('idle');notice(status.textContent+' · Audio unavailable.')}};
+   const failed=()=>{if(player===audio){player=null;phase('idle');say(status.textContent||'Audio unavailable.')}};
    phase('speaking');clearTimeout(idle);idle=setTimeout(close,60000);
    audio.onended=()=>{if(player===audio){player=null;phase('idle');notice(status.textContent,3500)}};
    audio.onerror=failed;
@@ -250,11 +252,14 @@
        const result=data?.intent_output;
        conversation=result?.conversation_id||null;expires=Date.now()+60000;
        const answer=result?.response?.speech?.plain?.speech;
-       job.answered=!!answer;
-       notice(answer||'No spoken reply. Check the result in Home Assistant.');
+       job.answered=!!answer;job.answer=answer;
+       notice(answer||'No spoken reply. Check the result in Home Assistant.',35000);
      }else if(type==='tts-end')playback(data?.tts_output?.url);
-     else if(type==='error')finish(job.answered?null:'Assist could not finish. Check the result before trying again.');
-     else if(type==='run-end')finish(job.answered?null:'No reply. Check the result in Home Assistant.');
+     else if(type==='error'||type==='run-end'){
+       const {answer,audio}=job;
+       finish(answer?null:'No reply. Check the result in Home Assistant.');
+       if(answer&&!audio)say(answer);
+     }
    }
    return true;
  };

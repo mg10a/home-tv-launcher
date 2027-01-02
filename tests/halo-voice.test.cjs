@@ -15,6 +15,8 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  });
  await p.routeWebSocket(/.*/,ws=>ws.close());
  await p.addInitScript(()=>{
+   // Isolate voice from unrelated periodic dashboard work on the same socket.
+   window.setInterval=()=>0;
    window.started=0;window.stopped=0;window.sent=[];
    window.HaloSpeech={listen(){started++},cancel(){stopped++}};
  });
@@ -119,11 +121,35 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await p.click('#hvConfirm');assert.equal(await p.evaluate(()=>window.shown),'recordings');
  await speak('Pause the TV');
  await p.evaluate(()=>haStates['media_player.mock_chromecast_remote'].state='paused');
- await p.click('#hvConfirm');assert.equal((await sent()).length,n+2);
+ await p.click('#hvConfirm');assert.deepEqual((await sent()).slice(n).map(m=>m.type),[h.type,h.type]);
  await p.evaluate(()=>haStates['media_player.mock_chromecast_remote'].state='playing');
  await speak('Pause the TV');await p.click('#hvConfirm');
  assert.equal((await sent()).at(-1).service,'media_pause');
  assert.equal((await sent()).length,n+3);
+ await reply({type:'result',success:true});
+ await p.evaluate(()=>{
+   HaloSpeech.say=(token,words)=>window.spoken=words;
+   window.Audio=class {constructor(url){window.audioUrl=url} play(){return Promise.resolve()} pause(){window.paused=true} load(){} removeAttribute(){}};
+   window.haStoredUrl=()=> 'https://fixture.ui.nabu.casa';
+ });
+ await speak('When was heating last on');
+ await reply({type:'result',success:true,result:{}});
+ assert.match(await p.evaluate(()=>spoken),/couldn’t confirm/);
+ await p.evaluate(()=>haloSpoken('synthetic',true));
+ await speak('Turn on boost');
+ assert.equal((await sent()).at(-1).input.text,'Boost the heating for one hour');
+ await reply({type:'event',event:{type:'intent-end',data:{intent_output:{response:{speech:{plain:{speech:'Test audio'}}}}}}});
+ await reply({type:'event',event:{type:'tts-end',data:{tts_output:{url:'/api/tts_proxy/example.mp3'}}}});
+ await reply({type:'event',event:{type:'run-end'}});
+ assert.equal(await p.evaluate(()=>audioUrl),'https://fixture.ui.nabu.casa/api/tts_proxy/example.mp3');
+ assert.equal(await p.getAttribute('#haloMic','data-phase'),'speaking');
+ await p.click('#haloMic');assert.equal(await p.evaluate(()=>window.paused),true);
+ await speak('Cancel boost');
+ assert.equal((await sent()).at(-1).input.text,'Cancel the heating boost');
+ await reply({type:'event',event:{type:'intent-end',data:{intent_output:{response:{speech:{plain:{speech:'Local fallback'}}}}}}});
+ await reply({type:'event',event:{type:'tts-end',data:{tts_output:{url:'https://example.invalid/bad'}}}});
+ await reply({type:'event',event:{type:'run-end'}});
+ assert.equal(await p.evaluate(()=>spoken),'Local fallback');
 });
 
 test('Private calendar is display only, honours visibility, and fails closed when stale',()=>{
