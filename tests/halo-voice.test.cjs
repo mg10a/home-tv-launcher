@@ -15,17 +15,23 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  });
  await p.routeWebSocket(/.*/,ws=>ws.close());
  await p.addInitScript(()=>{
-   // Isolate voice from unrelated periodic dashboard work on the same socket.
-   window.setInterval=()=>0;
    window.started=0;window.stopped=0;window.sent=[];
    window.HaloSpeech={listen(){started++},cancel(){stopped++}};
  });
+ p.on('console',m=>{if(m.text().startsWith('Other dashboard read'))console.log(m.text())});
  await p.goto('https://halo.test/index.html');
  assert.equal(await p.locator('#haloMic').count(),0);
  await p.evaluate(()=>{
    haloVoiceAttach('synthetic');haloVoiceAttach('synthetic');
    window.haloPrivateDay=offset=>['<b>Private fixture '+offset+'</b>'];
-   window.fake=Object.assign(new EventTarget(),{readyState:1,send:m=>sent.push(JSON.parse(m))});
+   window.fake=Object.assign(new EventTarget(),{readyState:1,send:m=>{
+     const message=JSON.parse(m);
+     // Keep every service, subscription and Assist message. Dashboard refresh timers share this transport.
+     if(!new Error().stack.includes('halo-voice.js')&&!/^(call_service|assist_pipeline|unsubscribe_events|camera)/.test(message.type)){
+       console.log('Other dashboard read',message.type);return;
+     }
+     sent.push(message);
+   }});
    haSocket=fake;haVerified=haStatesReady=true;
  });
  for(const [width,height] of [[360,800],[695,324],[890,412],[1280,800],[1920,1080]]){
@@ -125,7 +131,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await p.evaluate(()=>haStates['media_player.mock_chromecast_remote'].state='playing');
  await speak('Pause the TV');await p.click('#hvConfirm');
  assert.equal((await sent()).at(-1).service,'media_pause');
- assert.equal((await sent()).length,n+3);
+ assert.deepEqual((await sent()).slice(n).map(m=>m.type),[h.type,h.type,'call_service']);
  await reply({type:'result',success:true});
  await p.evaluate(()=>{
    HaloSpeech.say=(token,words)=>window.spoken=words;
