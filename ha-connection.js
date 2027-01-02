@@ -76,6 +76,7 @@ function connectHaSocket(base){
  if(haVerified || haStatesReady)haConnectionStatus(false);
  const timeout=setTimeout(()=>{if(haSocket===ws&&!haVerified)fail('Authentication timed out')},20000);
  ws.onmessage=e=>{if(haSocket!==ws||failed)return;haLastMessageAt=Date.now();const data=JSON.parse(e.data);
+ if(window.haloVoiceReceive && window.haloVoiceReceive(ws,data))return;
  
  if(data.type==='auth_required'){
   try{ws.send(JSON.stringify({type:'auth',access_token:haAccessToken}))}

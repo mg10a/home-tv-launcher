@@ -106,6 +106,14 @@ function drawSettings(){
 }
 settings.addEventListener('toggle',()=>{if(settings.open)drawSettings()});
 // Derived only from the displayed account's successful calendar snapshot.
+// Private display only. Never include event data in Assist input or speech output.
+window.haloPrivateDay=offset=>{
+ if(![0,1].includes(offset)||!window.haloCalendarSummary())return null;
+ const day=addDays(dayKey(Date.now()),offset);
+ return allEvents().filter(e=>e.calendar.calendarVisible!==false&&
+  ['agenda','person'].includes(e.calendar.role)&&onDay(e,day))
+  .map(e=>eventTime(e,day)+' · '+(e.summary||'Busy'));
+};
 window.haloCalendarSummary=()=>{
  if(!ready()||socket!==haSocket||busy||!config||errors.size||Date.now()-lastFetch>600000)return null;
  const eligible=c=>c.calendarVisible!==false&&['agenda','person'].includes(c.role);
