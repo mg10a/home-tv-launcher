@@ -1,0 +1,231 @@
+name: Offline startup and tab preview
+on:
+  push:
+    branches: ['review/halo-471-cutout']
+    paths: ['.github/workflows/startup-lab.yml']
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Simulate an empty first response then serve the reviewed files offline
+        run: |
+          set -eu
+          mkdir -p app/src/main/assets/fixture
+          cp index.html *.js *.css app/src/main/assets/fixture/
+          # ServiceWorker navigations bypass the WebViewClient fixture.
+          # Keep the test renderer on the local, intercepted document.
+          sed -i '/navigator[.]serviceWorker[.]register/d' app/src/main/assets/fixture/index.html
+          ! grep -F 'serviceWorker.register' app/src/main/assets/fixture/index.html
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/uk/homecinema/launcher/MainActivity.java')
+          src=p.read_text()
+          marker='String url=r.getUrl().toString();'
+          assert src.count(marker)==1
+          src=src.replace('private WebView web,authWeb;', 'private WebView web,authWeb; private final java.util.concurrent.atomic.AtomicBoolean failFirst=new java.util.concurrent.atomic.AtomicBoolean(true);')
+          src=src.replace(marker,'''if (r!=null) {
+            String name=r.isForMainFrame()?"index.html":r.getUrl().getLastPathSegment();
+            boolean skip=r.isForMainFrame() && failFirst.getAndSet(false);
+            if(r.isForMainFrame())android.util.Log.i("HaloFixture","syntheticEmpty="+skip);
+            if(!skip && "mg10a.github.io".equals(r.getUrl().getHost()) && name!=null && name.matches("[a-zA-Z0-9._-]+")) {
+              String mime=name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":"text/html";
+              try{return new WebResourceResponse(mime,"UTF-8",getAssets().open("fixture/"+name));}catch(IOException ignored){}
+            }
+            return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream(new byte[0]));
+          }
+          '''+marker)
+          src=src.replace('if(cover){','android.util.Log.i("HaloFixture","cover="+cover+" dest="+dest);if(cover){')
+          src=src.replace('onComplete(long ready){revealReturn(ready);','onComplete(long ready){android.util.Log.i("HaloFixture","ready="+(returnCover!=null));revealReturn(ready);')
+          p.write_text(src)
+          tv=p.with_name('TvPage.java')
+          source=tv.read_text()
+          source=source.replace('entry.start();','''entry.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator animation){
+              android.util.Log.i("HaloFixture","slide finished offset="+v.getTranslationX()+" marker="+marker.getBounds().left+" expected="+(railView.getChildAt(1).getLeft()+Math.round(railView.getChildAt(1).getWidth()*.34f)));
+            }
+          });
+          entry.start();''')
+          tv.write_text(source)
+          PY
+          gradle -Pandroid.useAndroidX=true :app:assembleDebug --no-daemon
+      - name: Boot a disposable Android 15 emulator
+        run: |
+          set -eu
+          if ! test -w /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          image="system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$image" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb version
+          adb start-server
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n halotest -k "$image" --device pixel_6 --force --path "$ANDROID_AVD_HOME/halotest.avd"
+          if ! test -s "$ANDROID_AVD_HOME/halotest.ini"; then
+            test -s "$ANDROID_AVD_HOME/halotest.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/halotest.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/halotest.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx halotest
+          "$ANDROID_HOME/emulator/emulator" -avd halotest -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none > emulator.log 2>&1 &
+          pid=$!
+          for attempt in {1..40}; do
+            kill -0 "$pid" || { tail -35 emulator.log; exit 1; }
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 emulator.log; exit 1; }
+          sleep 4
+          adb shell input keyevent 82
+
+
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put global window_animation_scale 1
+          adb shell settings put global transition_animation_scale 1
+          adb shell settings put global animator_duration_scale 1
+      - name: Test release sources with a disposable debug identity
+        run: |
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb install app/build/outputs/apk/debug/app-debug.apk
+      - name: Check isolated Home and native TV in the clean emulator
+        run: |
+          set -eu
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm size 720x1560
+          adb shell wm density 320
+          sleep 12
+          trap 'adb logcat -d -s HaloFixture:I' EXIT
+          python - <<'PYTHON'
+          import re, subprocess as sp, time, xml.etree.ElementTree as ET
+          references=[]
+          pkg='uk.homecinema.launcher.stable.family'
+          def adb(*args):
+              return sp.check_output(['adb','shell',*args],timeout=25)
+          def wait_for(labels, click=None):
+              for _ in range(10):
+                  time.sleep(2)
+                  adb('rm','-f','/sdcard/view.xml')
+                  try:
+                      adb('uiautomator','dump','/sdcard/view.xml')
+                      root=ET.fromstring(adb('cat','/sdcard/view.xml'))
+                  except (sp.CalledProcessError,sp.TimeoutExpired,ET.ParseError):
+                      continue
+                  nodes=[n for n in root.iter('node') if n.get('package')==pkg]
+                  print(root.get('rotation'),[n.get('package') for n in list(root)][:2],list(root)[0].get('bounds') if len(root) else '-',flush=True)
+                  if not nodes and any(n.get('package')=='android' for n in list(root)):
+                      print('Android dialog',[(n.get('resource-id'),n.get('text','')[:50]) for n in root.iter('node') if n.get('package')=='android'],flush=True)
+                      done=next((n for n in root.iter('node') if n.get('package')=='android' and (n.get('text','').lower()=='got it' or n.get('resource-id')=='android:id/ok' or (n.get('resource-id')=='android:id/aerr_close' and any('Pixel Launcher' in d.get('text','') for d in root.iter('node')) ))),None)
+                      if done is not None:
+                          a,b,c,d=map(int,re.findall(r'\d+',done.get('bounds')))
+                          adb('input','tap',str((a+c)//2),str((b+d)//2))
+                          continue
+                  if not nodes:
+                      adb('input','keyevent','KEYCODE_WAKEUP')
+                      adb('wm','dismiss-keyguard')
+                      adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
+                      continue
+                  def match(n,label):
+                      return any(label.casefold()==s.strip().casefold() or (label.startswith('Halo v') and label in s) for s in [n.get('text',''),n.get('content-desc','')])
+                  text=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
+                  print('Node count',len(nodes),'matched',[l for l in labels if any(match(n,l) for n in nodes)],'additional flags',[l for l in ['Halo Web','v4.7.1','v4.2.12','net::ERR','Webpage not available','Family Organiser','Launcher','Home','Smart Home','Open photos fullscreen','Manage','All shows'] if l in text], 'error codes',re.findall('ERR_[A-Z_]+',text),flush=True)
+                  print('Detected versions',re.findall(r'v[0-9]+[.][0-9]+[.][0-9]+',text),flush=True)
+                  if not all(any(match(n,l) for n in nodes) for l in labels):continue
+                  print('Clock bounds',[n.get('bounds') for n in nodes if re.fullmatch(r'\d\d:\d\d',n.get('text',''))],flush=True)
+                  if root.get('rotation')=='1' and any(match(n,'Appearance') for n in nodes) and 'Manage' not in labels:
+                      web=[list(map(int,re.findall(r'\d+',n.get('bounds')))) for n in nodes if n.get('text') in ['Home','TV','Smart Home','Family Organiser'] and int(re.findall(r'\d+',n.get('bounds'))[1])<20]
+                      if len(web)==4: references.append(web)
+                  print('Header',[(n.get('text'),n.get('bounds')) for n in nodes if n.get('text') in ['Home','TV','Smart Home','Family Organiser'] or re.fullmatch(r'\d\d:\d\d',n.get('text',''))],flush=True)
+                  if click:
+                      n=next(n for n in nodes if match(n,click))
+                      a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+                      adb('input','tap',str((a+c)//2),str((b+d)//2))
+                  print('Verified',labels,flush=True)
+                  return
+              raise AssertionError('Expected UI did not appear: '+str(labels))
+          print(adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity'))
+          
+          wait_for(['Appearance','TV','Halo v4.7.1 · Web v4.2.12'])
+          for turn in [1]:
+              adb('wm','set-ignore-orientation-request','true')
+              adb('settings','put','system','accelerometer_rotation','0')
+              adb('settings','put','system','user_rotation','1')
+              adb('wm','user-rotation','lock','1')
+              time.sleep(6)
+              adb('input','keyevent','KEYCODE_WAKEUP')
+              adb('wm','dismiss-keyguard')
+              wait_for(['Appearance','TV','Halo v4.7.1 · Web v4.2.12'],'Appearance')
+              wait_for(['Save','Cancel','Ember Red','Northern Lights'],'Cancel')
+              wait_for(['TV'],'TV')
+              wait_for(['Open Disney+ on this device','Open NOW on this device','Open Netflix on this device','Open Prime Video on this device','On this phone','Manage','+ Show','Recent','All shows'])
+              if turn==1:
+                  def bounds():
+                      root=ET.fromstring(adb('cat','/sdcard/view.xml'))
+                      return next(n.get('bounds') for n in root.iter('node') if n.get('package')==pkg)
+                  tv=bounds()
+                  print('TV bounds',tv,flush=True)
+                  assert tv=='[0,0][1560,720]'
+                  nodes=ET.fromstring(adb('cat','/sdcard/view.xml'))
+                  rail=[list(map(int,re.findall(r'\d+',n.get('bounds')))) for n in nodes.iter('node') if n.get('text') in ['Home','TV','Smart Home','Family Organiser'] and n.get('class')=='android.widget.Button']
+                  print('Native geometry',rail,flush=True)
+                  assert len(rail)==4 and references, (rail,references)
+                  print('Web geometry',references[-1],flush=True)
+                  delta=max(abs(x-y) for a,b in zip(rail,references[-1]) for x,y in zip(a,b))
+                  print('Largest rail edge delta in physical pixels',delta,flush=True)
+                  assert delta<=2
+                  assert all(r[1]==2 and r[3]==82 for r in rail)
+                  assert all(n[0]-r[2]==10 for r,n in zip(rail,rail[1:]))
+                  print('TV rail',[(n.get('text'),n.get('bounds')) for n in nodes.iter('node') if n.get('text') in ['Home','TV','Family Organiser']],flush=True)
+                  assert any(n.get('text')=='Home' and int(re.findall(r'\d+',n.get('bounds'))[1])<20 for n in nodes.iter('node'))
+              adb('input','keyevent','KEYCODE_BACK')
+              wait_for(['Appearance','Edit pins'])
+              if turn==1:
+                  print('Home bounds',bounds(),flush=True)
+                  assert bounds()==tv
+              wait_for(['TV'],'TV')
+              wait_for(['Smart Home','Manage'],'Smart Home')
+              wait_for(['Home','Family Organiser'],'Family Organiser')
+              wait_for(['Home','Smart Home'],'Home')
+              wait_for(['Appearance','Edit pins','Halo v4.7.1 · Web v4.2.12'])
+              def swipe(left):
+                  adb('input','swipe','1090' if left else '450','130','450' if left else '1090','130','240')
+              swipe(True)
+              wait_for(['Manage','All shows'])
+              swipe(True)
+              wait_for(['Smart Home','Family Organiser','📈 Sensor history & comparisons →'])
+              swipe(False)
+              wait_for(['Manage','All shows'])
+              swipe(False)
+              wait_for(['Appearance','Edit pins'])
+              adb('am','force-stop',pkg)
+              adb('am','start','-W','-n',pkg+'/uk.homecinema.launcher.MainActivity')
+              
+              wait_for(['Appearance','Halo v4.7.1 · Web v4.2.12'])
+          PYTHON
+          adb logcat -d -s HaloFixture:I | tee handoff
+          test "$(grep -c 'syntheticEmpty=true' handoff)" -ge 2
+          grep -F 'cover=true dest=launcher' handoff
+          grep -F 'cover=true dest=home' handoff
+          test "$(grep -c 'ready=true' handoff)" -ge 2
+
+          python - <<'PY'
+          import re
+          poses=re.findall(r'slide finished offset=([-.0-9]+) marker=(\d+) expected=(\d+)',open('handoff').read())
+          assert len(poses)>=2 and all(float(x)==0 and m==e for x,m,e in poses),poses
+          PY
