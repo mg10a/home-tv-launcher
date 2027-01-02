@@ -1,0 +1,39 @@
+{
+  "title": "Halo IR",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Custom remote",
+        "description": "Use the exact custom button names from SwitchBot. Leave missing buttons blank to disable them. No commands are sent during setup.",
+        "data": {
+          "remote": "Remote name",
+          "power": "Power toggle",
+          "heat_on": "Heat on",
+          "heat_off": "Heat off",
+          "flames_up": "Flames up",
+          "flames_down": "Flames down"
+        }
+      },
+      "reconfigure": {
+        "title": "Custom remote",
+        "description": "Use the exact custom button names from SwitchBot. Leave missing buttons blank to disable them. No commands are sent during setup.",
+        "data": {
+          "remote": "Remote name",
+          "power": "Power toggle",
+          "heat_on": "Heat on",
+          "heat_off": "Heat off",
+          "flames_up": "Flames up",
+          "flames_down": "Flames down"
+        }
+      }
+    },
+    "error": {
+      "invalid_labels": "Use distinct button labels and one remote name.",
+      "cannot_connect": "Check SwitchBot Cloud and the exact name of one Others remote attached to a Hub 2."
+    },
+    "abort": {
+      "single_instance_allowed": "Only one remote may be configured.",
+      "reconfigure_successful": "Mapping updated."
+    }
+  }
+}

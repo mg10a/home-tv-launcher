@@ -1,0 +1,14 @@
+{
+  "domain": "halo_fire",
+  "name": "Halo IR",
+  "version": "1.0.0",
+  "config_flow": true,
+  "dependencies": [
+    "websocket_api"
+  ],
+  "after_dependencies": [
+    "switchbot_cloud"
+  ],
+  "codeowners": [],
+  "iot_class": "cloud_push"
+}
