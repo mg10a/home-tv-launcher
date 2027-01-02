@@ -1,0 +1,32 @@
+name: Check deployed Halo 4.2.15
+on:
+  push:
+    branches: ['review/halo-474-hosted']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          from urllib.request import urlopen
+          from pathlib import Path
+          import re,time
+          def get(path):
+              return urlopen('https://mg10a.github.io/home-tv-launcher/'+path,timeout=20).read()
+          for n in range(8):
+              html=get('?verify=474-'+str(n))
+              if html==Path('index.html').read_bytes():break
+              time.sleep(20)
+          assert html==Path('index.html').read_bytes()
+          assert b'data-web-version="4.2.15">Halo Web v4.2.15' in html
+          assets=re.findall(r'(?:src|href)="\./([\w.-]+\.(?:css|js))\?v=([\w.-]+)"',html.decode())
+          assert len(assets)==43
+          for name,version in assets:
+              assert get(name+'?v='+version)==Path(name).read_bytes(),name
+          print('Public HTML and 43 assets match release')
+          PY
