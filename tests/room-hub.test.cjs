@@ -13,3 +13,21 @@ test('Living room uses one Hub 2 pair, preserving offline and ambiguous readings
  ctx.haStates={...old,...hub,'sensor.living_room_hub_2_second_humidity':{state:55}};assert.match(read(),/—.*—/);
  ctx.haStates={};assert.match(read(),/—.*—/);
 });
+
+test('Meter pairs select the preferred feed without mixing history and fallback',()=>{
+ const html=require('fs').readFileSync('index.html','utf8'),ctx={haStates:{}};
+ vm.runInNewContext(html.slice(html.indexOf('let roomSnapshot,'),html.indexOf('function refreshRoomClimate()')),ctx);
+ for(const [room,stem,suffix,backup] of [['Kitchen','kitchen','_2','kitchen'],['Spare Bedroom','guest_room','','spare_bedroom']]){
+   const read=()=>ctx.roomClimateText(room);
+   const set=(base,end,temp,hum)=>{
+     ctx.haStates['sensor.'+base+'_temperature'+end]={state:temp};
+     ctx.haStates['sensor.'+base+'_humidity'+end]={state:hum};
+   };
+   set(backup,'','unavailable','70');set(stem,suffix,'19','42');
+   assert.match(read(),/19.0°C.*42%/);
+   set(stem,suffix,'20','unknown');assert.match(read(),/20.0°C.*—/);
+   set(backup,'','17','70');assert.match(read(),/17.0°C.*70%/);
+   set(stem,suffix,'21','43');assert.match(read(),/21.0°C.*43%/);
+   ctx.haStates={};assert.match(read(),/—.*—/);
+ }
+});

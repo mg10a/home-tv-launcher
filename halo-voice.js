@@ -147,7 +147,23 @@
    }
    return 'I couldn’t confirm a completed heating cycle in the last seven days.';
  }
- function offer(label,action){
+ let lastWake=-Infinity;
+ function offerWake(){
+   const id=salusIndicators[5].replace(/^sensor\./,'button.').replace(/_last_report$/,'_refresh');
+   const allowed=()=>haStates[salusIndicators[4]]?.state==='on'&&
+     id.startsWith('button.')&&id.endsWith('_refresh')&&haStates[id]&&
+     haStates[id].state!=='unavailable'&&!freshReport()&&now()-lastWake>60000;
+   if(!allowed())return false;
+   offer('Refresh thermostat only',()=>{
+     if(!allowed()){say('Check the latest heating readings.');return}
+     lastWake=now();marks.submit=lastWake;
+     notice('Requesting a fresh report…',0);
+     transmit(haSocket,{type:'call_service',domain:'button',service:'press',target:{entity_id:id}});
+     if(job)job.wake=true;
+   },'The thermostat report is stale. Tap to refresh it. This will not start heating.');
+   return true;
+ }
+ function offer(label,action,prompt='Tap to confirm on this device.'){
    const ws=haSocket;
    confirm.textContent=label;confirm.hidden=false;
    confirm.onclick=e=>{
@@ -156,7 +172,7 @@
      if(!connected()||haSocket!==ws||!haStatesReady){say('Check the Home Assistant connection.');return}
      action();
    };
-   say('Tap to confirm on this device.');
+   say(prompt);
  }
  function media(cmd){
    const pause=cmd==='pause',flag=pause?1:16384;
@@ -229,10 +245,12 @@
      else if(/^(?:(?:cancel|stop|turn off|switch off) (?:the )?(?:heating )?boost|(?:turn|switch) (?:the )?(?:heating )?boost off)$/.test(words))text='Cancel the heating boost';
      else if(/^(?:check (?:the )?(?:heating )?boost status|is (?:the )?(?:heating )?boost (?:on|active))$/.test(words)){
        const state=boostState();
+       if(!state&&offerWake())return;
        say(state?'Heating boost is '+state+'.':'I can’t confirm boost status from a fresh heating report.');return;
      }
      else{say('Try boost the heating for one hour, cancel the heating boost, or ask when the heating was last on.');return}
    }
+   if(text==='Boost the heating for one hour'&&!freshReport()&&offerWake())return;
    if(socket!==haSocket||Date.now()>expires)conversation=null;
    if(socket===haSocket&&pipeline&&Date.now()-verifiedAt<60000){run(pipeline,text);return}
    pipeline=null;socket=haSocket;
@@ -267,6 +285,11 @@
    if(document.hidden||ws!==haSocket){close();return true}
    if(msg.type==='result'){
      if(job.kind==='history/history_during_period'||job.kind==='call_service'){
+       if(job.wake){
+         marks.reply=now();renderTimes();finish();
+         say(msg.success?'Refresh requested. Check boost status again shortly. No boost was sent.':'Refresh failed. Check the thermostat connection.');
+         return true;
+       }
        const history=job.kind==='history/history_during_period';
        marks.reply=now();renderTimes();
        finish();

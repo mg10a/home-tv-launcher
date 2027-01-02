@@ -15,7 +15,7 @@ function aliases(name){return (typeof lightRoomAliases!=='undefined'&&lightRoomA
 function belongs(s,name){const a=aliases(name),r=registry?.entities.get(s.entity_id),d=registry?.devices.get(r?.device_id),area=registry?.areas.get(r?.area_id||d?.area_id);if(area)return a.includes(norm(area.name));return [s.attributes?.friendly_name,s.entity_id.split('.').slice(1).join('.')].some(label=>a.some(x=>norm(label)===x||norm(label).startsWith(x+' ')))}
 function entities(name,domains){return Object.values(stateMap()).filter(s=>domains.includes(s.entity_id.split('.')[0])&&belongs(s,name))}
 function btn(text,action){const b=el('button',text);b.type='button';b.onclick=action;return b}
-function readings(name){const fixed=typeof roomClimateEntities!=='undefined'?roomClimateEntities[name]:null;const sensors=entities(name,['sensor']);return ['temperature','humidity'].map((kind,i)=>name==='Living Room'&&fixed?stateMap()[fixed[i]]:stateMap()[fixed?.[i]]||sensors.find(s=>s.attributes?.device_class===kind))}
+function readings(name){const fixed=typeof roomClimateEntities!=='undefined'?roomClimateEntities[name]:null;const sensors=entities(name,['sensor']);return ['temperature','humidity'].map((kind,i)=>['Living Room','Kitchen','Spare Bedroom'].includes(name)&&fixed?stateMap()[fixed[i]]:stateMap()[fixed?.[i]]||sensors.find(s=>s.attributes?.device_class===kind))}
 function value(s){return !s||['unknown','unavailable'].includes(s.state)?'Unavailable':s.state+' '+(s.attributes?.unit_of_measurement||'')}
 async function call(b,domain,service,id,extra={}){if(!roomReady())return;b.disabled=true;const status=dialog.querySelector('.room-command-status');status.textContent='Sending…';try{await request({type:'call_service',domain,service,target:{entity_id:id},service_data:extra});status.textContent='Command sent. Waiting for updated state.'}catch(e){status.textContent=e.message}finally{b.disabled=false}}
 function shortName(s){const name=s.attributes?.friendly_name||s.entity_id;return name.replace(new RegExp('^'+room.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[ ·_-]*','i'),'')||name}
@@ -28,6 +28,54 @@ function picker(trigger,title,choices,selected,onChoose){
 function sceneControl(host){const scenes=entities(room,['scene']),selectors=entities(room,['select']).filter(s=>/scene/i.test(s.entity_id+' '+s.attributes?.friendly_name));if(!scenes.length&&!selectors.length)return;const choices=[];for(const s of selectors)for(const name of s.attributes?.options||[])choices.push({label:name,value:s.entity_id+':'+name,domain:'select',id:s.entity_id,extra:{option:name}});for(const s of scenes)if(s.state!=='unavailable'&&!choices.some(c=>norm(c.label)===norm(shortName(s))))choices.push({label:shortName(s),value:s.entity_id,domain:'scene',id:s.entity_id});choices.sort((a,b)=>a.label.localeCompare(b.label,'en-GB',{numeric:true,sensitivity:'base'}));const label=el('div',null,'room-scene-control');label.append(el('span','Hue scene'));const active=choices.find(c=>c.domain==='select'&&stateMap()[c.id]?.state===c.extra.option),choose=btn((active?.label||'Choose scene')+' ▾',()=>picker(choose,'Hue scene',choices,active?.value,c=>call(choose,c.domain,c.domain==='scene'?'turn_on':'select_option',c.id,c.extra)));choose.setAttribute('aria-label','Choose Hue scene');choose.setAttribute('aria-haspopup','dialog');choose.disabled=!connected();label.append(choose);host.append(label)}
 function roomReady(){
  return connected() && (typeof haStatesReady==='undefined'||haStatesReady);
+}
+// Fixed, server-side single-action scripts only. IR has no reliable state feedback.
+const fireActions=[['Power toggle','power'],['Heat on','heat_on'],['Heat off','heat_off'],['Flames up','flames_up'],['Flames down','flames_down']];
+let fireBusy=false,fireLast=-Infinity;
+function firePanel(trigger){
+ if(!dialog.open||room!=='Living Room'||!roomReady())return;
+ const ws=haSocket,opened=opening;
+ const panel=el('section',null,'room-picker fire-panel');
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Optimyst fire');
+ function close(){panel.remove();if(trigger.isConnected)trigger.focus()}
+ const head=el('header'),exit=btn('Close',close);head.append(el('strong','Optimyst fire'),exit);
+ const status=el('p','Check the fire in person. Infrared cannot confirm its state.');
+ status.setAttribute('role','status');
+ const list=el('div',null,'room-picker-options');
+ panel.append(head,status,list);
+ const ready=id=>dialog.open&&panel.isConnected&&!document.hidden&&room==='Living Room'&&
+   opened===opening&&roomReady()&&haSocket===ws&&ws?.readyState===1&&stateMap()[id]?.state==='off';
+ function options(){
+   list.replaceChildren();
+   let pending=false;
+   for(const [label,action] of fireActions){
+     const id='script.halo_optimyst_'+action;
+     const control=btn(label,e=>{
+       if(!e.isTrusted||!ready(id)||fireBusy)return;
+       status.textContent='Confirm '+label.toLowerCase()+' while you can see the fire.';
+       const expires=performance.now()+10000;
+       const cancel=btn('Cancel',()=>{status.textContent='Cancelled.';options();exit.focus()});
+       const send=btn('Confirm '+label,async e=>{
+         if(!e.isTrusted||!send.isConnected||fireBusy)return;
+         if(!ready(id)||performance.now()>expires||performance.now()-fireLast<1800){
+           status.textContent='Not sent. Check the connection and select again.';options();return;
+         }
+         fireBusy=true;fireLast=performance.now();send.disabled=cancel.disabled=true;
+         status.textContent='Sending once…';
+         try{
+           await request({type:'call_service',domain:'script',service:'turn_on',target:{entity_id:id},service_data:{}});
+           status.textContent='Request sent. Check the fire.';
+         }catch{status.textContent='Outcome unknown. Check the fire before retrying.'}
+         finally{fireBusy=false;if(panel.isConnected){options();exit.focus()}}
+       });
+       list.replaceChildren(cancel,send);cancel.focus();
+     });
+     control.disabled=!ready(id)||fireBusy;pending||=control.disabled;list.append(control);
+   }
+   if(pending&&!fireBusy)status.textContent='Unavailable buttons need their Home Assistant scripts.';
+ }
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
+ dialog.append(panel);options();exit.focus();
 }
 function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
 if(!roomReady()){
@@ -44,7 +92,9 @@ if(room==='Living Room'){
  const pair=typeof roomClimateEntities!=='undefined'&&roomClimateEntities[room];
  const hub=pair?.[0]?.includes('_hub_2_');
  const label=hub?'Hub 2 · Temperature and humidity':pair?.length===0?'Multiple Hub 2 sensors · Check room assignment':'Room sensor';
- host.append(el('small',label+' · Optimyst controls pending','room-fire-note'));
+ const fire=btn('Optimyst fire',e=>{if(e.isTrusted)firePanel(fire)});
+ fire.setAttribute('aria-haspopup','dialog');
+ host.append(el('small',label,'room-fire-note'),fire);
 }
 }
 const periods={'24h':'24 hours',week:'Week',month:'Month','6month':'6 months',year:'Year'};
