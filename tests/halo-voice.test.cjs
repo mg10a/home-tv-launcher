@@ -222,6 +222,22 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  assert.equal(await panel.locator('button:disabled').count(),5);
  await openFire(keys);
  assert.equal(await panel.locator('button:enabled').count(),5);
+ await p.setViewportSize({width:695,height:324});
+ await p.evaluate(()=>{
+   document.body.dataset.palette='3';
+   document.body.dataset.balanced='';
+   for(const id of ['light.living_room_3','light.living_room_4'])delete haStates[id];
+   const entity_id='scene.living_room_scene';
+   haStates[entity_id]={entity_id,state:'on',attributes:{friendly_name:'Living Room Example scene'}};
+ });
+ await openFire(keys);
+ const fit=await p.evaluate(()=>{
+   const live=document.querySelector('.room-live'),header=document.querySelector('.room-detail>header');
+   const lights=live.querySelectorAll('.room-light-row');
+   return {scroll:live.scrollHeight-live.clientHeight,rows:lights.length,header:getComputedStyle(header).backgroundColor,
+     label:live.textContent.includes('Hub 2'),scene:!!live.querySelector('.room-scene-control')};
+ });
+ assert.deepEqual(fit,{scroll:0,rows:2,header:'rgba(0, 0, 0, 0)',label:false,scene:true});
  for(const [width,height] of [[695,324],[360,800],[890,412],[1280,800],[1920,1080]]){
    await p.setViewportSize({width,height});
    const layout=await p.evaluate(()=>{

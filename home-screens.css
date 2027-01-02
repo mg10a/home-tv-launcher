@@ -212,7 +212,7 @@ body[data-home-screen="family"] #dashboardPage:not(.hidden),body[data-home-scree
 .room-detail button,.room-detail select{font:inherit;padding:7px 10px;min-height:32px;max-width:100%}.room-detail .room-live{display:flex;flex-direction:column;min-height:0;gap:6px;overflow:hidden}.room-climate-now{margin:0;color:var(--hh-muted,#d0e3f6);font-size:1.05em;line-height:1.3}
 .room-light-heading,.room-pager{display:flex;align-items:center;justify-content:space-between;gap:8px}.room-pager{justify-content:center;font-size:12px}.room-pager button{padding:4px 10px}
 .room-light-list{min-height:0;flex:1;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:4px}.room-control-row{min-width:0;min-height:0;padding:3px 0;gap:8px;font-size:inherit}.room-control-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.room-control-row>button{padding:5px 10px;font-size:12px;min-width:65px}
-.room-detail label{margin:0;gap:8px;font-size:12px;flex-shrink:0}.room-detail select{max-width:72%;min-width:0}.room-fire-note{font-size:11px;color:var(--hh-muted,#bdcfe3)}
+.room-detail label{margin:0;gap:8px;font-size:12px;flex-shrink:0}.room-detail select{max-width:72%;min-width:0}
 .room-history{display:flex;flex-direction:column;min-height:0;gap:8px}.room-history-chart{display:flex;flex-direction:column;flex:1;min-height:0;justify-content:center}.room-history-chart svg{width:100%;height:100%;min-height:0;max-height:100%;flex:1}.room-history-chart small{font-size:10px}.room-command-status{grid-column:1/-1;grid-row:3;margin:0;min-height:1em;font-size:11px;color:var(--hh-muted,#c9d9e8)}
 .coffee-detail{box-sizing:border-box;width:min(650px,94vw);height:min(550px,94dvh);max-height:94dvh;overflow:hidden;background:var(--hh-inset,#192d43);color:var(--hh-text,#eef5ff);border:1px solid var(--hh-line,#607b98);border-radius:14px;padding:14px;font-size:14px}.coffee-detail[open]{display:flex;flex-direction:column;gap:10px}.coffee-detail::backdrop{background:#000a}.coffee-detail header{display:flex;align-items:center;justify-content:space-between}.coffee-detail h2{font-size:20px;margin:0}.coffee-detail button{padding:7px 12px;border-radius:8px}.coffee-data{flex:1;min-height:0;display:grid;grid-template-rows:repeat(6,minmax(0,1fr))}.coffee-data strong{font-size:12px;text-align:right;max-width:45%;overflow-wrap:anywhere}
 @media(orientation:portrait){.room-detail[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr) auto;gap:9px}.room-detail .room-command-status{grid-row:4}.room-detail .room-history{grid-row:3}.room-detail .room-live{grid-row:2}.room-detail{font-size:14px}.room-detail h2{font-size:21px}.room-detail .room-history-chart svg{max-height:100%}.coffee-card{padding:7px;gap:4px}.coffee-card button{font-size:11px}.kia-placeholder{font-size:12px}}
@@ -413,3 +413,21 @@ body[data-home-screen="family"] #dashboardPage:not(.hidden),body[data-home-scree
 .fire-buttons{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .room-fire .fire-buttons button{min-height:44px;min-width:0;padding:3px 1px;line-height:1.15;font-size:clamp(12px,1.6vw,15px);white-space:normal;text-wrap:balance}
 .room-fire button:disabled{opacity:.5}
+
+@media(orientation:landscape) and (max-height:400px){
+ .room-living .room-live{gap:2px}
+ .room-living .room-scene-control{min-height:44px}
+ .room-living .room-light-list{gap:0}
+ .room-living .room-light-row{border:0}
+ .room-living{gap:3px}
+ .room-living .room-fire{padding-top:3px;row-gap:3px}
+}
+@media(orientation:landscape) and (max-height:370px){
+ .room-living .room-live:has(.room-climate-now):not(:has(.room-pager,.sensor-refresh-control)){
+   display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"scene scene" "title climate" "lights lights";align-content:start
+ }
+ .room-living .room-scene-control{grid-area:scene}
+ .room-living .room-light-heading{grid-area:title}
+ .room-living .room-climate-now{grid-area:climate;text-align:right}
+ .room-living .room-light-list{grid-area:lights}
+}

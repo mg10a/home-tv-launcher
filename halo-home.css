@@ -162,8 +162,7 @@ body.haloSplit #homeScreenNav button:focus-visible{outline:2px solid var(--hh-ac
 /* Extend the selected palette without overriding warning and pending states. */
 body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage){
  background:var(--hh-base)!important;color:var(--hh-text,#f5f7ff);border-color:var(--hh-accent)!important}
-body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) #dashboardPage :is(.kia-placeholder,.home-history-link),
-body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog) > header{
+body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) #dashboardPage :is(.kia-placeholder,.home-history-link){
  background:var(--hh-panel)!important;color:var(--hh-text,#f5f7ff)}
 body[data-palette]:is(:not([data-palette="0"]),[data-balanced]) :is(dialog,.ha-setup-panel,.pet-dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,#historyPage) :is(h2,.panel-kicker,.halo-close){
  color:var(--hh-accent)!important}
@@ -419,3 +418,7 @@ body[data-balanced] #weatherModal :is(.wx-comparison,button[aria-selected=true],
 body[data-balanced] #weatherModal :is(.wx-body,.wx-hours){scrollbar-color:var(--hh-line) var(--hh-well)}
 body[data-balanced] :is(.wx-summary,#weatherModal summary):focus-visible{outline-color:var(--hh-accent)}
 body[data-balanced] #dashboardPage .groobarbs-card .groobarbs-status{color:var(--hh-muted)}
+
+/* Keep modal headings on the same surface as the content in every theme. */
+body[data-palette] :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog,.ha-setup-panel) > header{background:transparent!important;color:var(--hh-text,#f5f7ff)}
+body[data-palette][data-home-screen] :is(dialog,.calendar-dialog,.salus-dialog,.eufy-dialog,.pet-dialog,.ha-setup-panel) > header :is(h2,h3,strong){color:var(--hh-text,#f5f7ff)!important}
