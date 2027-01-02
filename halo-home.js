@@ -308,6 +308,9 @@ window.haloNativeReady=tv=>{
 };
 window.haloLaunchTv=(recent=false)=>{
  if(!native||settings.classic)return false;
+ if(window.haloSharedTv?.enabled()){
+  window.haloSharedTv.open(recent);return true;
+ }
  AndroidLauncher.tvPage(true,recent);return true;
 };
 window.haloReturn=(screen,app,hold)=>{
@@ -322,7 +325,7 @@ window.haloReturn=(screen,app,hold)=>{
  if(screen==='launcher'&&lastFocus)cards.querySelector('[data-id="'+lastFocus+'"]')?.focus();
 };
 window.haloRemoteReturn=()=>{
- if(settings.classic||!native)return;
+ if(settings.classic||!native||window.haloSharedTv?.enabled())return;
  const remote=document.getElementById('halo-tv-menu');
  remote?.addEventListener('close',()=>setTimeout(()=>{
    if(!window.HaloTVRemoteModalOpen?.()&&!document.querySelector('dialog[open],#haSetup:not(.hidden)'))window.haloLaunchTv();
@@ -330,6 +333,7 @@ window.haloRemoteReturn=()=>{
 };
 window.haloBack=()=>{
  if(settings.classic||window.HaloTVRemoteModalOpen?.())return false;
+ if(document.getElementById('launchSettings')?.open){document.getElementById('launchSettings').close();return true}
  if(document.querySelector('#roomsPage:not(.hidden),#historyPage:not(.hidden),#cameraPage:not(.hidden)')){
   navigateHome('home',true);return true;
  }
@@ -337,7 +341,7 @@ window.haloBack=()=>{
  window.haloReturn('launcher');return true;
 };
 document.getElementById('launchSettings')?.addEventListener('close',()=>{
- if(native&&!settings.classic&&body.dataset.homeScreen==='tv')window.haloLaunchTv();
+ if(native&&!settings.classic&&!window.haloSharedTv?.enabled()&&body.dataset.homeScreen==='tv')window.haloLaunchTv();
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&body.dataset.homeScreen==='tv'&&!document.querySelector('dialog[open]')&&window.haloBack())e.preventDefault();
@@ -456,5 +460,5 @@ document.addEventListener('visibilitychange',window.haloQueue);
 window.addEventListener('halo-session-replaced',()=>{cards.replaceChildren();delete cards.dataset.summary;lastFocus=null;window.haloQueue()});
 window.addEventListener('pageshow',window.haloQueue);
 apply(false);
-window.AndroidLauncher?.dashboardReady?.();
+document.addEventListener('DOMContentLoaded',()=>window.AndroidLauncher?.dashboardReady?.(),{once:true});
 })();

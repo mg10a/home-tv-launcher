@@ -102,10 +102,12 @@ public final class FamilyActivity extends Activity {
   String focusedShow;
   View restoredCard;
   @Override public void onBackPressed() {
+    if(sharedEditor()){finish();return;}
     if(manage) { manage=false; render(); }
     else if(tvPage!=null)tvPage.go("launcher");
     else super.onBackPressed();
   }
+  private boolean sharedEditor(){return getIntent().hasExtra("sharedEditor");}
   int filter;
   final String[] sections={"All","Mine","Family","Kids","Recent"};
   @Override public void onConfigurationChanged(android.content.res.Configuration config) {
@@ -148,7 +150,18 @@ public final class FamilyActivity extends Activity {
     }
     if(tvPage!=null)MainActivity.applyScreenBars(this,getResources().getConfiguration(),true);
     lib=FamilyLibrary.read(this);
+    String command=getIntent().getStringExtra("sharedEditor");
+    manage="manage".equals(command)||"options".equals(command);
+    if(sharedEditor()&&!manage){
+      getWindow().getDecorView().setBackgroundColor(tvPage==null?INK:tvPage.bg);
+      if("viewer".equals(command))people(true);
+      else if("add".equals(command))edit(-1,"");
+      else finish();
+      return;
+    }
     render();
+    int target=getIntent().getIntExtra("target",-1);
+    if("options".equals(command)&&target>=0&&target<lib.shows.length())options(target);
     if(getIntent().getBooleanExtra("choose",false)) people(true);
     String share=getIntent().getStringExtra("share");
     if(share!=null) edit(-1,share);
@@ -327,7 +340,7 @@ public final class FamilyActivity extends Activity {
     LinearLayout top=layout(false); body.addView(top);
     action(top,viewer+" ▾",()->people(false));
     action(top,"+ Show",()->edit(-1,""));
-    action(top,manage?"Done":"Manage",()->{ manage=!manage; render(); });
+    action(top,manage?"Done":"Manage",()->{ if(sharedEditor()){finish();return;} manage=!manage; render(); });
     if(!manage && getCallingActivity()!=null && enabled(this))
       action(body,"Netflix TV  ·  Choose a living room profile",this::openTv);
     if(!manage) sectionTabs();
@@ -384,7 +397,8 @@ public final class FamilyActivity extends Activity {
     });
   }
 
-  String reminder(String service) {
+  String reminder(String service) { return reminder(lib,service); }
+  static String reminder(FamilyLibrary lib,String service) {
     JSONObject person=lib.active();
     if(person==null) return "";
     String target=person.optString(service);
@@ -709,7 +723,7 @@ public final class FamilyActivity extends Activity {
     }
     AlertDialog dialog=dialogBuilder(this).setTitle(index<0?"Add show":"Edit show")
       .setView(scroll(form)).setNegativeButton("Cancel",null).setPositiveButton("Save",null)
-      .setOnDismissListener(d->{ names.revision++; artwork=null; if(getIntent().hasExtra("share")) finish(); }).show();
+      .setOnDismissListener(d->{ names.revision++; artwork=null; if(getIntent().hasExtra("share")||"add".equals(getIntent().getStringExtra("sharedEditor"))) finish(); }).show();
     dialog.getButton(-1).setOnClickListener(v->{
       if(lib.changed(this) || !Objects.equals(openedVersion,lib.previous)) {
         note("The library changed. Reopen this editor before saving.");

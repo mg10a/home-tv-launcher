@@ -23,6 +23,40 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
   private WebView web,authWeb;
+  private SharedTv sharedTv;
+  private boolean showsFirst,connecting;
+  private int documentId;
+
+  boolean currentTv(SharedTv session){
+    return session==sharedTv && new LauncherBridge().trustedPage();
+  }
+  private void detachTv(){
+    documentId++;
+    connecting=false;
+    if(sharedTv!=null){sharedTv.close();sharedTv=null;}
+  }
+  void tvEditor(String command,int target){
+    if(tvOpening)return;
+    tvOpening=true;
+    String config=getSharedPreferences("family",0).getString("tvPage","{}");
+    if("native".equals(command)){startTv(config,false);return;}
+    Intent editor=new Intent(this,FamilyActivity.class).putExtra(TvPage.CONFIG,config)
+      .putExtra("sharedEditor",command).putExtra("target",target);
+    startActivityForResult(editor,FAMILY_REQUEST);
+  }
+  private void connectTv(){
+    if(connecting||sharedTv!=null||!new LauncherBridge().trustedPage())return;
+    int id=documentId;
+    connecting=true;
+    String nonce=UUID.randomUUID().toString();
+    web.evaluateJavascript("!!window.haloAcceptTv?.("+JSONObject.quote(nonce)+")",ok->{
+      if(id!=documentId||!new LauncherBridge().trustedPage())return;
+      connecting=false;
+      if("true".equals(ok))sharedTv=new SharedTv(this,web,nonce,showsFirst);
+      else if(showsFirst)startTv(getSharedPreferences("family",0).getString("tvPage","{}"),false);
+      showsFirst=false;
+    });
+  }
   private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
   private final ExecutorService pool=Executors.newFixedThreadPool(3);
   private static final String LAUNCHER="https://mg10a.github.io/home-tv-launcher/?v="+BuildConfig.VERSION_NAME;
@@ -211,6 +245,7 @@ public final class MainActivity extends Activity {
   @Override protected void onDestroy(){
     revealReturn(returnId);
     cancelStartupTimers();
+    detachTv();
     super.onDestroy();
   }
 
@@ -225,6 +260,7 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(),"HomeTVNative");
     web.addJavascriptInterface(new LauncherBridge(),"AndroidLauncher");
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){detachTv();}
       @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
         if(request.isForMainFrame() && request.getUrl().toString().equals(launchUrl)){
           int code=error.getErrorCode();
@@ -244,7 +280,7 @@ public final class MainActivity extends Activity {
         cancelStartupTimers();
         if(view.getParent() instanceof android.view.ViewGroup)
           ((android.view.ViewGroup)view.getParent()).removeView(view);
-        web=null;view.destroy();
+        detachTv();web=null;view.destroy();
         if(authWeb!=null)closeAuth();
         if(opening.getParent()==null)setContentView(opening);
         opening.setVisibility(View.VISIBLE);
@@ -273,6 +309,7 @@ public final class MainActivity extends Activity {
         refreshFamily();
         boolean shared=(getResources().getConfiguration().uiMode & 15)==4;
         view.evaluateJavascript("window.haloNativeReady?.("+shared+")",null);
+        connectTv();
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.isForMainFrame() && isSamsungFood(r.getUrl())){new LauncherBridge().openSamsungFood(r.getUrl().toString());return true;}if(r.isForMainFrame() && isGroobarbs(r.getUrl())){new LauncherBridge().openGroobarbs();return true;}return !isLauncher(r.getUrl());}
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
@@ -298,13 +335,13 @@ public final class MainActivity extends Activity {
     // Fetch current HTML on a cold launch without clearing sign-in or album preferences.
     // Versioned CSS/JS can still use the normal resource cache.
     openDashboard();
-    if(b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false))
-      startTv(getSharedPreferences("family",0).getString("tvPage","{}"),false);
+    showsFirst=b==null && FamilyActivity.enabled(this) && getSharedPreferences("family",0).getBoolean("showsFirst",false);
   }
 
   @Override protected void onResume() {
     super.onResume();
     if(returnCover==null)refreshFamily();
+    if(sharedTv!=null)sharedTv.resume();
   }
 
   private void startTv(String options,boolean recent) {
@@ -443,6 +480,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript(footerScript(),null);
         web.evaluateJavascript("window.haloNativeReady?.("+((getResources().getConfiguration().uiMode & 15)==4)+")",null);
         checkDashboard(launchUrl);
+        connectTv();
       });
     }
     @JavascriptInterface public boolean managesViewportInsets(){return true;}

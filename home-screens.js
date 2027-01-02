@@ -48,7 +48,7 @@ window.haloLayout=function(modern){
 };
 window.navigateHome=function(screen,focus=false,webOnly=false,animate=false){
 if(held){clearTimeout(releaseTimer);held=null;motion?.cancel();glint?.cancel()}
-if(screen==='tv'&&!webOnly&&window.haloLaunchTv?.())return;
+if(screen==='tv'&&!webOnly&&!window.haloSharedTv?.enabled()&&window.haloLaunchTv?.())return;
 const detail=screen==='home'||screen==='family';
 const index=keys.indexOf(screen);if(index<0)return;
 if(typeof hideDetailPages==='function')hideDetailPages();
@@ -60,6 +60,7 @@ nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',Stri
 document.querySelector('.home-panel').setAttribute('aria-hidden',String(screen!=='home'));
 document.querySelector('.family-panel').setAttribute('aria-hidden',String(screen!=='family'));
 if(focus)nav.children[index].focus();
+window.haloSharedTv?.screen(screen);
 window.haloPaint?.();
 if(animate&&!webOnly)window.haloSlide(previous,index);
 };

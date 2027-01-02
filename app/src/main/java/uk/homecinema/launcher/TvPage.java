@@ -15,7 +15,7 @@ final class TvPage {
   final boolean wide, television, phone, compact;
   private final int width;
   private final JSONObject prefs;
-  private static final String[] APPS={"Netflix","NOW","BBC iPlayer","Prime Video","Disney+","YouTube","ITVX","Apple TV","JustWatch","Spotify","Sonos","Yoto"};
+  static final String[] APPS={"Netflix","NOW","BBC iPlayer","Prime Video","Disney+","YouTube","ITVX","Apple TV","JustWatch","Spotify","Sonos","Yoto"};
   static final String CONFIG="tvOptions";
   static final int[][] PALETTES={
     {0xff101b2d,0xff213851,0xff66d5be},
