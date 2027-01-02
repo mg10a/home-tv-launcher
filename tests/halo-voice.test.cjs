@@ -250,8 +250,36 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    assert.equal(await panel.locator('button:disabled').count(),5);
  }
  assert.match(await panel.innerText(),/Outcome unknown/);
- await p.evaluate(()=>{openRoomDetails('Kitchen')});
- assert.equal(await panel.count(),0);
+ const infoCount=(await sent()).filter(m=>m.type==='halo_fire/info').length;
+ for(const [width,height] of [[360,800],[695,324],[1280,800],[1920,1080]]){
+   await p.setViewportSize({width,height});
+   const failures=await p.evaluate(()=>{
+     const failed=[];
+     for(const name of Object.keys(lightRoomAliases).filter(n=>n!=='Living Room')){
+       haStates={};
+       for(let i=0;i<5;i++){
+         const entity_id='light.fixture_'+i;
+         haStates[entity_id]={entity_id,state:i===1?'off':'on',attributes:{
+           friendly_name:name+' Lamp '+i,...(i===1?{}:{brightness:255})}};
+       }
+       openRoomDetails(name);
+       const dialog=document.querySelector('.room-detail');
+       const rows=[...dialog.querySelectorAll('.room-light-row')];
+       const aligned=row=>{
+         const [a,b,c]=['button','input,small','output'].map(q=>row.querySelector(q).getBoundingClientRect());
+         return row.offsetHeight<60&&a.height>=44&&b.width>0&&a.right<=b.left&&b.right<=c.left&&
+           Math.abs(a.y+a.height/2-b.y-b.height/2)<2&&Math.abs(a.y+a.height/2-c.y-c.height/2)<2;
+       };
+       if(rows.length!==4||!rows.every(aligned)||dialog.querySelector('.room-fire'))failed.push(name);
+       dialog.querySelector('[aria-label="Next lights"]').click();
+       const last=dialog.querySelectorAll('.room-light-row');
+       if(last.length!==1||!aligned(last[0]))failed.push(name+' page 2');
+     }
+     return failed;
+   });
+   assert.deepEqual(failures,[],width+'x'+height+' '+failures.join(', '));
+ }
+ assert.equal((await sent()).filter(m=>m.type==='halo_fire/info').length,infoCount);
 
 });
 

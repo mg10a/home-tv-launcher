@@ -2,9 +2,9 @@
 
 Continue from [Web 4.2.18](HALO_WEB_4.2.18.md). Follow the [release rules](../AGENTS.md) and [Family signing guide](HALO_FAMILY_SIGNING.md). This is a hosted dashboard update. Keep the installed APK, signing branch, HA configuration, bridge and mappings unchanged.
 
-## Living Room
+## Room controls
 
-The previous working controls took extra steps. In this revision the light name, brightness slider and percentage share a row. The Fire section stays below the scrolling lights in the same room dialog as climate history. Other rooms retain their previous layout.
+The previous working controls took extra steps. In this revision the light name, brightness slider and percentage share a row. The Fire section stays below the scrolling lights in the same room dialog as climate history. All room dialogs use the same compact lighting rows, including on/off lights and extra pages. Only Living Room shows fire controls.
 
 Each available button sends immediately on one deliberate tap, including power toggle and heat on. There is no second panel or confirmation. Use within sight of the appliance. A sent request cannot establish physical power or heat state. Check the appliance if the outcome is unknown. The dashboard never retries. Buttons wait for the current connection's allowed actions and stay disabled while a command is pending and for two seconds after its response. Keep the existing administrator restriction and keep commands out of voice and automation.
 
