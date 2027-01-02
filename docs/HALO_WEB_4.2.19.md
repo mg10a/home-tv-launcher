@@ -1,4 +1,4 @@
-# Web 4.2.19 review · Halo Android 4.7.5 (475) · 2 January 2027
+# Web 4.2.19 production · Halo Android 4.7.5 (475) · 2 January 2027
 
 Continue from [Web 4.2.18](HALO_WEB_4.2.18.md). Follow the [release rules](../AGENTS.md) and [Family signing guide](HALO_FAMILY_SIGNING.md). This is a hosted dashboard update. Keep the installed APK, signing branch, HA configuration, bridge and mappings unchanged.
 
@@ -8,10 +8,12 @@ The previous working controls took extra steps. In this revision the light name,
 
 Each available button sends immediately on one deliberate tap, including power toggle and heat on. There is no second panel or confirmation. Use within sight of the appliance. A sent request cannot establish physical power or heat state. Check the appliance if the outcome is unknown. The dashboard never retries. Buttons wait for the current connection's allowed actions and stay disabled while a command is pending and for two seconds after its response. Keep the existing administrator restriction and keep commands out of voice and automation.
 
-## Checks
+## Deployment and verification
 
-[Focused browser run](https://github.com/mg10a/home-tv-launcher/actions/runs/53324313176) passed 25 tests. The isolated fixture checked five viewport sizes, compact rows, unobstructed buttons, chart space, unavailable actions, stale data, all five single taps, the repeat lock and an unknown outcome. It uses simulated responses and cannot establish infrared reception. [Navigation](https://github.com/mg10a/home-tv-launcher/actions/runs/53324304394) and [recovery](https://github.com/mg10a/home-tv-launcher/actions/runs/53324304403) passed.
+[Promoted source](https://github.com/mg10a/home-tv-launcher/commit/f7d599bbe1c1a868334ba8c93decc77320437838) passed the [25 focused Chromium tests](https://github.com/mg10a/home-tv-launcher/actions/runs/53325606436) and [212 dashboard tests on main](https://github.com/mg10a/home-tv-launcher/actions/runs/53325798342) with overlapping coverage. The synthetic room fixtures checked all seven configured rooms, dimmable and on/off rows, pagination, chart space, five direct actions, stale data, unavailable mappings, duplicate suppression and uncertain outcomes. No live appliance commands were issued.
 
-[Dashboard regression](https://github.com/mg10a/home-tv-launcher/actions/runs/53324304409) passed 212 tests including overlapping browser coverage. The [Android build](https://github.com/mg10a/home-tv-launcher/actions/runs/53324304408) passed with signing skipped.
+[Hosted verification](https://github.com/mg10a/home-tv-launcher/actions/runs/53325816835) matched the HTML, Web 4.2.19 footer and 43 versioned assets byte for byte. Navigation, recovery, device dashboard and calendar checks passed. The [review Android build](https://github.com/mg10a/home-tv-launcher/actions/runs/53325596212) passed. The [main build](https://github.com/mg10a/home-tv-launcher/actions/runs/53325798229) passed on an unchanged retry after a Maven dependency download failure. No new Family release.
 
-After approval verify the hosted HTML, referenced assets and footer on reload. Physical acceptance of this layout is pending. Check scrolling, slider adjustment, chart visibility and remote focus on phone, tablet and TV without activating the fire. Keep live appliance testing separate.
+## Physical acceptance
+
+The previous fire controls were reported working. The revised layout still needs physical checks on phone, tablet and TV. Check the footer after relaunch, lighting alignment, scrolling, slider adjustment, graph visibility and remote focus. Keep live fire testing separate. The IR bridge reports request acceptance only.
