@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const fs = require('node:fs');
+
+test('Halo mic, privacy, routing, timeout boundaries and shared connection',async t=>{
+ const browser=await chromium.launch({executablePath:process.env.HALO_CHROMIUM,args:['--no-sandbox']});
+ t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block',hasTouch:true});
+ p.setDefaultTimeout(3500);
+ await p.route('**/*',route=>{
+   const u=new URL(route.request().url()),file=u.pathname.slice(1);
+   return u.origin==='https://halo.test'&&/^[\w.-]+\.(js|css|html)$/.test(file)&&fs.existsSync(file)?
+    route.fulfill({path:file}):route.abort();
+ });
+ await p.routeWebSocket(/.*/,ws=>ws.close());
+ await p.addInitScript(()=>{
+   window.started=0;window.stopped=0;window.sent=[];
+   window.HaloSpeech={listen(){started++},cancel(){stopped++}};
+ });
+ await p.goto('https://halo.test/index.html');
+ assert.equal(await p.locator('#haloMic').count(),0);
+ await p.evaluate(()=>{
+   haloVoiceAttach('synthetic');haloVoiceAttach('synthetic');
+   window.haloPrivateDay=offset=>['<b>Private fixture '+offset+'</b>'];
+   window.fake=Object.assign(new EventTarget(),{readyState:1,send:m=>sent.push(JSON.parse(m))});
+   haSocket=fake;haVerified=true;
+ });
+ for(const [width,height] of [[360,800],[695,324],[890,412],[1280,800],[1920,1080]]){
+   await p.setViewportSize({width,height});
+   assert.ok(await p.evaluate(()=>{
+     const el=document.querySelector('#haloMic'),r=el.getBoundingClientRect();
+     const x=r.x+r.width/2,y=r.y+r.height/2;
+     const under=document.elementsFromPoint(x,y).filter(n=>!el.contains(n)&&n.closest('button,input,a,select,[role=button]')).map(n=>n.id||n.tagName);
+     console.log('Under mic',under);
+     return el.contains(document.elementFromPoint(x,y))&&r.width>=44&&r.bottom<=innerHeight&&r.right<=innerWidth;
+   }),width+' bubble visibility');
+ }
+ const status=()=>p.locator('#hvStatus').textContent();
+ const send=async text=>{await p.fill('#hvInput',text);await p.click('#hvSend')};
+ const sent=()=>p.evaluate(()=>sent);
+ assert.equal(await p.evaluate(()=>started),0);
+ await p.click('#haloMic');
+ assert.equal(await p.evaluate(()=>started),1);
+ await p.evaluate(()=>haloVoiceResult('bad','ignored','ok'));
+ assert.equal(await p.locator('#hvInput').inputValue(),'');
+ await p.evaluate(()=>haloVoiceResult('synthetic','My calendar tomorrow','ok'));
+ assert.equal((await sent()).length,0);
+ await p.click('#hvSend');
+ assert.match(await status(),/Private fixture 1/);
+ assert.equal(await p.locator('#hvStatus b').count(),0);
+ await p.click('#hvToday');
+ assert.match(await status(),/Private fixture 0/);
+ assert.equal((await sent()).length,0);
+ const reply=(data)=>p.evaluate(data=>haloVoiceReceive(fake,{id:sent.at(-1).id,...data}),data);
+ const pipeline={id:'test',name:'Halo',conversation_engine:'conversation.openai_conversation',tts_engine:'tts.cloud'};
+ const list=pipelines=>reply({type:'result',success:true,result:{pipelines}});
+ await send('Test question');
+ assert.equal((await sent())[0].type,'assist_pipeline/pipeline/list');
+ await list([pipeline,pipeline]);
+ assert.match(await status(),/Check the Halo/);
+ assert.equal((await sent()).length,1);
+ await send('Second question');
+ await list([pipeline]);
+ const run=(await sent()).at(-1);
+ assert.deepEqual(run.input,{text:'Second question'});
+ assert.equal(run.pipeline,'test');assert.equal(run.end_stage,'tts');
+ assert.ok(await p.isDisabled('#hvSend'));
+ assert.equal(await p.evaluate(()=>haloVoiceReceive(new EventTarget(),{id:sent.at(-1).id,type:'event'})),false);
+ await reply({type:'event',event:{type:'intent-end',data:{intent_output:{conversation_id:'session',response:{speech:{plain:{speech:'Synthetic reply'}}}}}}});
+ await reply({type:'event',event:{type:'run-end'}});
+ assert.equal(await status(),'Synthetic reply');
+ await send('Follow up');
+ const history=await sent();
+ assert.equal(history.length,4);
+ assert.equal(history.at(-1).conversation_id,'session');
+ await p.evaluate(()=>fake.dispatchEvent(new Event('close')));
+ assert.match(await status(),/Disconnected/);
+ await p.click('#hvClose');
+ assert.equal(await reply({type:'event',event:{type:'run-end'}}),false);
+ assert.equal((await sent()).length,4);
+ await p.click('#haloMic');
+ await p.evaluate(()=>haloVoiceBack());
+ assert.equal(await p.evaluate(()=>stopped),1);
+ assert.equal(await p.locator('#haloTalk').isVisible(),false);
+ assert.equal(await p.locator('#hvInput').inputValue(),'');
+});
