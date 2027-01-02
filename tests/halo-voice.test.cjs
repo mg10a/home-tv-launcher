@@ -201,26 +201,34 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  assert.equal((await sent()).length,before+1);
  await p.evaluate(()=>{haloSpoken('synthetic',true);haStates={};openRoomDetails('Living Room')});
  const fire=p.getByRole('button',{name:'Optimyst fire',exact:true});
- await fire.click();
- assert.equal(await p.locator('.fire-panel .room-picker-options button:disabled').count(),5);
- await p.locator('.fire-panel header button').click();
- await p.evaluate(()=>{for(const key of ['power','heat_on','heat_off','flames_up','flames_down']){
-   const id='script.halo_optimyst_'+key;haStates[id]={entity_id:id,state:'off',attributes:{}};
- }});
- await fire.click();
+ const keys=['power','heat_on','heat_off','flames_up','flames_down'];
  const panel=p.locator('.fire-panel');
+ const ir=async()=> (await sent()).filter(m=>m.type==='halo_fire/press');
+ const actions=async actions=>{
+   await fire.click();
+   await p.evaluate(actions=>{
+     const m=sent.findLast(x=>x.type==='halo_fire/info');
+     fake.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({id:m.id,type:'result',success:true,result:{actions}})}));
+   },actions);
+ };
+ await actions([]);
+ assert.equal(await panel.locator('.room-picker-options button:disabled').count(),5);
+ await panel.locator('header button').click();
+ await actions(keys);
  assert.equal(await panel.locator('.room-picker-options button:enabled').count(),5);
- const ir=async()=> (await sent()).filter(m=>m.domain==='script');
  await panel.getByText('Power toggle',{exact:true}).click();
  await panel.getByText('Cancel',{exact:true}).click();
  assert.equal((await ir()).length,0);
  await panel.getByText('Heat on',{exact:true}).click();
- await p.evaluate(()=>haStates['script.halo_optimyst_heat_on'].state='unavailable');
+ await p.evaluate(()=>haStatesReady=false);
  await panel.getByText('Confirm Heat on',{exact:true}).click();
  assert.equal((await ir()).length,0);
+ await p.evaluate(()=>haStatesReady=true);
+ await panel.locator('header button').click();
+ await actions(keys);
  await panel.getByText('Flames down',{exact:true}).click();
  await panel.getByText('Confirm Flames down',{exact:true}).click();
- assert.deepEqual((await ir()).map(m=>m.target.entity_id),['script.halo_optimyst_flames_down']);
+ assert.deepEqual((await ir()).map(m=>m.action),['flames_down']);
 });
 
 test('Private calendar is display only, honours visibility, and fails closed when stale',()=>{

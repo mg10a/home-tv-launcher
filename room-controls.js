@@ -29,10 +29,10 @@ function sceneControl(host){const scenes=entities(room,['scene']),selectors=enti
 function roomReady(){
  return connected() && (typeof haStatesReady==='undefined'||haStatesReady);
 }
-// Fixed, server-side single-action scripts only. IR has no reliable state feedback.
+// Fixed commands over the authenticated HA connection only. IR has no reliable state feedback.
 const fireActions=[['Power toggle','power'],['Heat on','heat_on'],['Heat off','heat_off'],['Flames up','flames_up'],['Flames down','flames_down']];
 let fireBusy=false,fireLast=-Infinity;
-function firePanel(trigger){
+async function firePanel(trigger){
  if(!dialog.open||room!=='Living Room'||!roomReady())return;
  const ws=haSocket,opened=opening;
  const panel=el('section',null,'room-picker fire-panel');
@@ -43,13 +43,14 @@ function firePanel(trigger){
  status.setAttribute('role','status');
  const list=el('div',null,'room-picker-options');
  panel.append(head,status,list);
+ let allowed=[];
  const ready=id=>dialog.open&&panel.isConnected&&!document.hidden&&room==='Living Room'&&
-   opened===opening&&roomReady()&&haSocket===ws&&ws?.readyState===1&&stateMap()[id]?.state==='off';
+   opened===opening&&roomReady()&&haSocket===ws&&ws?.readyState===1&&allowed.includes(id);
  function options(){
    list.replaceChildren();
    let pending=false;
    for(const [label,action] of fireActions){
-     const id='script.halo_optimyst_'+action;
+     const id=action;
      const control=btn(label,e=>{
        if(!e.isTrusted||!ready(id)||fireBusy)return;
        status.textContent='Confirm '+label.toLowerCase()+' while you can see the fire.';
@@ -63,7 +64,8 @@ function firePanel(trigger){
          fireBusy=true;fireLast=performance.now();send.disabled=cancel.disabled=true;
          status.textContent='Sending once…';
          try{
-           await request({type:'call_service',domain:'script',service:'turn_on',target:{entity_id:id},service_data:{}});
+           const result=await request({type:'halo_fire/press',action:id});
+           if(!result?.accepted)throw Error('Not confirmed');
            status.textContent='Request sent. Check the fire.';
          }catch{status.textContent='Outcome unknown. Check the fire before retrying.'}
          finally{fireBusy=false;if(panel.isConnected){options();exit.focus()}}
@@ -72,10 +74,18 @@ function firePanel(trigger){
      });
      control.disabled=!ready(id)||fireBusy;pending||=control.disabled;list.append(control);
    }
-   if(pending&&!fireBusy)status.textContent='Unavailable buttons need their Home Assistant scripts.';
+   if(pending&&!fireBusy)status.textContent='Unavailable buttons need a matching Halo IR action.';
  }
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
  dialog.append(panel);options();exit.focus();
+ status.textContent='Checking available buttons…';
+ try{
+   const result=await request({type:'halo_fire/info'});
+   if(!panel.isConnected||ws!==haSocket||opened!==opening)return;
+   allowed=Array.isArray(result?.actions)?result.actions:[];
+   status.textContent='Check the fire in person. Infrared cannot confirm its state.';
+   options();
+ }catch{status.textContent='Fire controls unavailable. Check Halo IR and administrator access.'}
 }
 function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
 if(!roomReady()){
