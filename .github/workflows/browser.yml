@@ -1,0 +1,17 @@
+name: Shared TV browser tests
+on:
+  push:
+    branches: ['review/halo-472-browser3']
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright && export HALO_CHROMIUM=$(which google-chrome) && node --test tests/shared-tv.test.cjs tests/launcher-version.test.cjs tests/production-launcher.test.cjs
