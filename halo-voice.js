@@ -12,13 +12,31 @@
  panel.hidden=true;
  panel.setAttribute('aria-label','Halo Voice');
  panel.innerHTML='<header><div role="status" id="hvStatus"></div><button aria-label="Close" id="hvClose">×</button></header>'+
- '<button hidden id="hvConfirm"></button><section hidden id="hvType"><form>'+
+ '<small id="hvTiming" hidden></small><button hidden id="hvConfirm"></button><section hidden id="hvType"><form>'+
  '<input id="hvInput" aria-label="Message" placeholder="Type a request" maxlength="500" autocomplete="off" spellcheck="false">'+
  '<button id="hvSend">Send</button></form><div id="hvHint">OpenAI may process general requests.</div>'+
  '<footer><span>Private calendar</span><button id="hvToday">Today</button><button id="hvTomorrow">Tomorrow</button></footer></section>';
  const q=id=>panel.querySelector('#hv'+id);
  const input=q('Input'),status=q('Status'),confirm=q('Confirm'),type=q('Type');
  let key,job,watchdog,idle,player,local=false,listening=false,pipeline,verifiedAt=0,socket,conversation,expires=0;
+ // Ephemeral monotonic stage timings. Never retain text or send metrics.
+ const timing=q('Timing'),now=()=>performance.now();
+ let marks={};
+ function renderTimes(){
+   const parts=[];
+   const span=(label,a,b)=>{if(a!=null&&b>=a)parts.push(label+' '+Math.round(b-a)+' ms')};
+   span('Mic',marks.tap,marks.ready);
+   span('Final',marks.end,marks.submit);
+   span('Setup',marks.submit,marks.discovery);
+   span('HA',marks.discovery??marks.submit,marks.reply);
+   span('Voice',marks.reply??marks.submit,marks.play);
+   timing.textContent=parts.join(' · ');timing.hidden=!parts.length;
+ }
+ window.haloVoiceStage=(token,stage)=>{
+   if(token!==key||document.hidden)return;
+   if(listening&&(stage==='ready'||stage==='end'))marks[stage]=now();
+   if(local&&stage==='play'){marks.play=now();renderTimes()}
+ };
  function phase(name){
    bubble.dataset.phase=name;
    bubble.setAttribute('aria-pressed',String(name==='listening'));
@@ -48,6 +66,7 @@
    if(message)notice(message);
  }
  function close(){
+   marks={};renderTimes();
    silence();finish();clearTimeout(idle);
    type.hidden=confirm.hidden=panel.hidden=true;confirm.onclick=null;
    input.value=status.textContent='';
@@ -66,7 +85,7 @@
  function listen(e){
    if(!e.isTrusted||document.hidden)return;
    if(listening||job||player||local){close();return}
-   close();listening=true;phase('listening');
+   close();marks.tap=now();listening=true;phase('listening');
    watchdog=setTimeout(()=>typing('Microphone off. Tap to retry or type instead.'),16000);
    try{HaloSpeech.listen(key)}catch{typing('Type your question instead.')}
  }
@@ -81,7 +100,7 @@
    if(!listening||document.hidden||token!==key)return;
    if(!bubble.getClientRects().length){close();return}
    clearTimeout(watchdog);listening=false;phase('idle');
-   if(code==='ok'&&text?.trim()&&text.length<=500){submit(text.trim());return}
+   if(code==='ok'&&text?.trim()&&text.length<=500){submit(text.trim(),true);return}
    typing(({granted:'Tap the mic again to speak.',denied:'Microphone permission is off. You can still type.',
     unsupported:'On-device speech is unavailable. Type instead.',language:'Download the English (UK) speech model or type instead.'})[code]||
     'No speech captured. Tap to retry or type instead.');
@@ -107,10 +126,19 @@
  }
  const connected=()=>haVerified&&haSocket?.readyState===1;
  const time=ms=>new Date(ms).toLocaleString('en-GB',{weekday:'long',hour:'numeric',minute:'2-digit',hour12:true});
+ function freshReport(){
+   const age=Date.now()-Date.parse(haStates[salusIndicators[5]]?.state);
+   return haStatesReady&&haStates[salusIndicators[4]]?.state==='on'&&age>=0&&age<=900000;
+ }
+ function boostState(){
+   const state=haStates[salusIndicators[1]]?.state;
+   return freshReport()&&['on','off'].includes(state)?state:null;
+ }
  function lastHeat(rows){
    if(Array.isArray(rows)){
      for(let i=rows.length-1;i>0;i--){
        const r=rows[i],prev=rows[i-1];
+       if(!r||!prev)continue;
        if((r.s??r.state)!=='off'||(prev.s??prev.state)!=='on')continue;
        const ms=r.lc!=null?r.lc*1000:r.last_changed?Date.parse(r.last_changed):r.lu*1000;
        if(ms<=Date.now()&&ms>Date.now()-7*86400000)
@@ -163,9 +191,10 @@
      eufySelectedCamera=id;openEufyOverlay({mode:clips?'recordings':'live'});
    });
  }
- function submit(raw){
+ function submit(raw,spoken=false){
    if(job||listening||document.hidden||!raw)return;
-   close();
+   const captured=spoken?marks:{};
+   close();marks=captured;marks.submit=now();
    const words=raw.toLowerCase().replace(/[.,?!]+$/,'').replace(/\s+/g,' ').replace(/^(?:(?:can|could|would) you )?(?:please )?/,'').replace(/ please$/,'');
    if(/\b(calendar|diary|agenda|schedule|appointments?|events?|meetings?|planner|organiser|organizer)\b|what.s on (today|tomorrow)/i.test(words)){
      if(/\b(today|tomorrow)\b/.test(words))privateDay(/\btomorrow\b/.test(words)?1:0);
@@ -190,16 +219,18 @@
        return;
      }
      if(/^(?:when was (?:the )?heating last on|when did (?:the )?heating last (?:run|turn off|go off)|when was (?:the )?heating on last)$/.test(words)){
-       const [id,,,,gateway,report]=salusIndicators;
-       const age=Date.now()-Date.parse(haStates[report]?.state);
-       if(haStates[id]?.state==='on'&&haStates[gateway]?.state==='on'&&age>=0&&age<=900000){say('The heating is on now.');return}
+       const [id]=salusIndicators;
+       if(haStates[id]?.state==='on'&&freshReport()){say('Heating demand is on now.');return}
        transmit(haSocket,{type:'history/history_during_period',start_time:new Date(Date.now()-7*86400000).toISOString(),
          end_time:new Date().toISOString(),entity_ids:[id],include_start_time_state:true,minimal_response:false,no_attributes:true});
        return;
      }
      if(/^(?:boost(?: the)? heating|(?:turn|switch|put) on (?:the )?(?:heating )?boost|(?:turn|switch|put) (?:the )?(?:heating )?boost on|put (?:the )?heating on (?:to )?boost|start (?:the )?(?:heating )?boost|boost(?= for ))(?: for (?:an|one|1) hour)?$/.test(words))text='Boost the heating for one hour';
      else if(/^(?:(?:cancel|stop|turn off|switch off) (?:the )?(?:heating )?boost|(?:turn|switch) (?:the )?(?:heating )?boost off)$/.test(words))text='Cancel the heating boost';
-     else if(/^(?:check (?:the )?(?:heating )?boost status|is (?:the )?(?:heating )?boost (?:on|active))$/.test(words))text='Check heating boost status';
+     else if(/^(?:check (?:the )?(?:heating )?boost status|is (?:the )?(?:heating )?boost (?:on|active))$/.test(words)){
+       const state=boostState();
+       say(state?'Heating boost is '+state+'.':'I can’t confirm boost status from a fresh heating report.');return;
+     }
      else{say('Try boost the heating for one hour, cancel the heating boost, or ask when the heating was last on.');return}
    }
    if(socket!==haSocket||Date.now()>expires)conversation=null;
@@ -209,8 +240,14 @@
    if(job)job.text=text;
  }
  function run(p,text){
-   transmit(socket,{type:'assist_pipeline/run',pipeline:p.id,start_stage:'intent',end_stage:p.tts_engine?'tts':'intent',
+   const boost=text==='Boost the heating for one hour'?'on':text==='Cancel the heating boost'?'off':null;
+   if(boost){
+     if(!haStatesReady){finish('Waiting for Home Assistant data.');return}
+     notice(boost==='on'?'Requesting one hour of boost…':'Requesting boost cancellation…',0);
+   }
+   transmit(socket,{type:'assist_pipeline/run',pipeline:p.id,start_stage:'intent',end_stage:!boost&&p.tts_engine?'tts':'intent',
      input:{text},...(conversation?{conversation_id:conversation}:{})});
+   if(job)job.boost=boost;
  }
  function playback(path){
    const base=validHaUrl(haStoredUrl());
@@ -220,6 +257,7 @@
    const audio=player=new Audio(base+path);
    const failed=()=>{if(player===audio){player=null;phase('idle');say(status.textContent||'Audio unavailable.')}};
    phase('speaking');clearTimeout(idle);idle=setTimeout(close,60000);
+   audio.onplaying=()=>{if(player===audio){marks.play=now();renderTimes()}};
    audio.onended=()=>{if(player===audio){player=null;phase('idle');notice(status.textContent,3500)}};
    audio.onerror=failed;
    audio.play().catch(failed);
@@ -230,6 +268,7 @@
    if(msg.type==='result'){
      if(job.kind==='history/history_during_period'||job.kind==='call_service'){
        const history=job.kind==='history/history_during_period';
+       marks.reply=now();renderTimes();
        finish();
        say(history?(msg.success?lastHeat(msg.result?.[salusIndicators[0]]):'Heating history is unavailable.'):
          (msg.success?'Playback request sent.':'Playback request failed.'));
@@ -243,18 +282,33 @@
        if(matches.length!==1||!p.id||p.conversation_engine!=='conversation.openai_conversation'){
          finish('Check the Halo assistant and its OpenAI agent in Home Assistant.');return true;
        }
+       marks.discovery=now();renderTimes();
        pipeline=p;verifiedAt=Date.now();run(p,job.text);
      }
    }else if(msg.type==='event'){
      job.accepted=true;
      const {type,data}=msg.event||{};
      if(type==='intent-end'){
+       marks.reply=now();renderTimes();
        const result=data?.intent_output;
+       if(job.boost){
+         // Only the reported boost indicator can corroborate the requested state.
+         // Keep HA's explanation visible, never repeat an unverified success aloud.
+         const desired=job.boost,reported=boostState();
+         const action=desired==='on'?'One hour of boost':'Boost cancellation';
+         const summary=reported===desired?
+           'Heating boost is reported '+reported+'.':
+           action+' requested. '+(reported?'Boost still reports '+reported+'.':'No fresh boost reading.')+' Check before retrying.';
+         const detail=result?.response?.speech?.plain?.speech;
+         finish();say(summary);
+         if(typeof detail==='string'&&detail.trim())status.textContent+='\nHome Assistant · '+detail.slice(0,350);
+         return true;
+       }
        conversation=result?.conversation_id||null;expires=Date.now()+60000;
        const answer=result?.response?.speech?.plain?.speech;
        job.answered=!!answer;job.answer=answer;
        notice(answer||'No spoken reply. Check the result in Home Assistant.',35000);
-     }else if(type==='tts-end')playback(data?.tts_output?.url);
+     }else if(type==='tts-end'&&!job.boost)playback(data?.tts_output?.url);
      else if(type==='error'||type==='run-end'){
        const {answer,audio}=job;
        finish(answer?null:'No reply. Check the result in Home Assistant.');

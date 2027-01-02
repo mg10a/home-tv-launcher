@@ -77,9 +77,9 @@ public final class HaloSpeech {
                     @Override public void onError(int error) {
                         if (active == recognizer) finish("", error == 12 || error == 13 ? "language" : "retry");
                     }
-                    public void onReadyForSpeech(Bundle b) {}
+                    public void onReadyForSpeech(Bundle b) { if (active == recognizer) stage(ticket, "ready"); }
                     public void onBeginningOfSpeech() {}
-                    public void onEndOfSpeech() {}
+                    public void onEndOfSpeech() { if (active == recognizer) stage(ticket, "end"); }
                     public void onRmsChanged(float rms) {}
                     public void onBufferReceived(byte[] bytes) {}
                     public void onPartialResults(Bundle b) {}
@@ -104,6 +104,11 @@ public final class HaloSpeech {
 
     @JavascriptInterface public void cancel(String key) {
         main.post(() -> { if (ticket != null && ticket.equals(key)) stop(); });
+    }
+
+    private void stage(String key, String name) {
+        if (available(key)) page.evaluateJavascript("window.haloVoiceStage?.("
+                + JSONObject.quote(key) + "," + JSONObject.quote(name) + ")", null);
     }
 
     private void finish(String text, String status) {
@@ -156,7 +161,9 @@ public final class HaloSpeech {
                             if (chosen != null && speaker.setVoice(chosen) == TextToSpeech.SUCCESS
                                     && chosen.equals(speaker.getVoice())) {
                                 speaker.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                                    public void onStart(String id) {}
+                                    public void onStart(String id) {
+                                        main.post(() -> { if (generation == turn) stage(key, "play"); });
+                                    }
                                     public void onDone(String id) { spoken(turn, key, true); }
                                     public void onError(String id) { spoken(turn, key, false); }
                                 });
