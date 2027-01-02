@@ -113,11 +113,10 @@ final class TvPage {
     b.setTextSize(compact?12:Math.max(12,Math.min(22,width*.0135f)));
     b.setGravity(Gravity.CENTER);
     b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
-    b.setTextColor(mix(Color.WHITE,accent,.06f));
-    if(index==1){
-      b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-      b.setTextColor(0xff131313);
-    }
+    b.setTextColor(new android.content.res.ColorStateList(
+        new int[][]{new int[]{android.R.attr.state_selected},new int[]{}},
+        new int[]{0xff131313,mix(Color.WHITE,accent,.06f)}));
+    if(index==1)b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
     var lp=(LinearLayout.LayoutParams)b.getLayoutParams();
     lp.setMargins(index==0?0:a.dp(5),0,0,0);
   }
@@ -139,6 +138,13 @@ final class TvPage {
     if(index<0)return;
     Button tv=(Button)railView.getChildAt(1), next=(Button)railView.getChildAt(index);
     tv.setSelected(false);next.setSelected(true);
+    if(landscapeHeader()){
+      // Already styled. Keep the marker at TV, the origin of the web slide.
+      tv.setPressed(false);next.setPressed(false);
+      tv.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+      next.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+      return;
+    }
     a.style(tv,panel);fitButton(tv);
     a.style(next,accent);fitButton(next);
     tv.setPressed(false);next.setPressed(false);
@@ -152,7 +158,7 @@ final class TvPage {
     // including a quick reversal before the entering animation has finished.
     if(entry!=null)entry.end();
     if(landscapeHeader())positionMarker(1f,1);
-    else if(!a.manage)selectDestination(destination);
+    if(!a.manage)selectDestination(destination);
     Intent result=new Intent().putExtra("destination",destination);
     if(!"apps".equals(destination)&&!a.manage){
       ViewGroup content=a.findViewById(android.R.id.content);
@@ -253,7 +259,7 @@ final class TvPage {
     int row=compact?38:Math.max(38,Math.min(64,Math.round(height*.05f)));
     bar.setBaselineAligned(false);
     if(aligned)bar.setPadding(landscapeHeader()?a.dp(8)-root.getPaddingLeft():a.dp(6),0,a.dp(12)-root.getPaddingRight(),0);
-    else if(!wide)bar.setPadding(a.dp(8)-root.getPaddingLeft(),0,a.dp(8)-root.getPaddingLeft(),0);
+    else if(!wide)bar.setPadding(a.dp(8)-root.getPaddingLeft(),0,a.dp(8)-root.getPaddingRight(),0);
 
     TextView title=new TextView(a);
     title.setText(television?"On this Chromecast":phone?"On this phone":"On this tablet");
@@ -443,6 +449,8 @@ final class TvPage {
         (3*Color.green(base)+Color.green(panel))/4,(3*Color.blue(base)+Color.blue(panel))/4);
   }
   void render() {
+    // A filter change replaces the entire shelf. Do not retain or animate it.
+    if(entry!=null)entry.cancel();
     LinearLayout root=a.layout(true),center=a.layout(false);
     if(!landscapeHeader())root.setBackground(new android.graphics.drawable.GradientDrawable(
         android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{Boolean.TRUE.equals(prefs.opt("balanced"))?tintedCorner(bg,panel):panel,bg,bg}));
@@ -487,6 +495,11 @@ final class TvPage {
               float progress=anim.getAnimatedFraction();
               v.setTranslationX(v.getWidth()*offset*(1-progress));
               positionMarker(progress,source);
+            });
+            entry.addListener(new android.animation.AnimatorListenerAdapter(){
+              @Override public void onAnimationEnd(android.animation.Animator animation){
+                if(entry==animation)entry=null;
+              }
             });
             entry.start();
           });

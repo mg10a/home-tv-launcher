@@ -220,6 +220,35 @@ public class TvPageTest {
       assertTrue(next.get(0).performClick());
     }
   }
+  @Test @Config(qualifiers="sw360dp-w780dp-h360dp-land-xhdpi")
+  public void landscapeReturnShowsDestinationWithoutMovingHitAreas(){
+    var intent=new Intent(RuntimeEnvironment.getApplication(),FamilyActivity.class)
+        .putExtra(TvPage.CONFIG,"{\"balanced\":true,\"theme\":3,\"banner\":{\"reduced\":true}}");
+    try(var controller=Robolectric.buildActivity(FamilyActivity.class,intent).setup()){
+      FamilyActivity a=controller.get();
+      var root=(android.view.ViewGroup)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+      int exact=android.view.View.MeasureSpec.EXACTLY;
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(1560,exact),
+          android.view.View.MeasureSpec.makeMeasureSpec(720,exact));
+      root.layout(0,0,1560,720);
+      var nav=(android.view.ViewGroup)root.getChildAt(0);
+      var tv=(android.widget.Button)nav.getChildAt(1);
+      var smart=(android.widget.Button)nav.getChildAt(2);
+      var original=smart.getBackground();
+      assertEquals(0f,root.getChildAt(2).getTranslationX(),0f);
+      assertEquals(12,nav.getChildAt(0).getLeft());
+      assertEquals(1548,nav.getChildAt(3).getRight());
+      assertEquals(10,smart.getLeft()-tv.getRight());
+      a.tvPage.go("home");
+      assertSame(original,smart.getBackground());
+      assertTrue(smart.isSelected());
+      assertEquals(0xff131313,smart.getCurrentTextColor());
+      assertFalse(tv.isSelected());
+      assertTrue(smart.getTypeface().isBold());
+      assertFalse(tv.getTypeface().isBold());
+    }
+  }
+
   @Test @Config(qualifiers="sw360dp-w780dp-h360dp-land-mdpi")
   public void phoneWithCutoutAndButtons(){checkWindow(true,true,true,695,324);}
   @Test @Config(qualifiers="sw360dp-w360dp-h780dp-port-mdpi")
