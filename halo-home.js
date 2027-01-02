@@ -333,7 +333,6 @@ window.haloRemoteReturn=()=>{
 };
 window.haloBack=()=>{
  if(settings.classic||window.HaloTVRemoteModalOpen?.())return false;
- if(document.getElementById('launchSettings')?.open){document.getElementById('launchSettings').close();return true}
  if(document.querySelector('#roomsPage:not(.hidden),#historyPage:not(.hidden),#cameraPage:not(.hidden)')){
   navigateHome('home',true);return true;
  }

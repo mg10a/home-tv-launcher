@@ -53,11 +53,15 @@ final class SharedTv {
     worker.getQueue().clear();
     snapshot=null;
   }
+  private boolean edited;
+  private volatile String lastPlayed;
   void resume(){
-    if(valid() && snapshot!=null && (snapshot.changed(host)||played)){
-      played=false;
+    if(valid() && snapshot!=null && (snapshot.changed(host)||played||edited)){
+      boolean changed=snapshot.changed(host);
+      edited=false;played=false;
       invalidate();
-      send(new JSONObject(Collections.singletonMap("refresh",true)));
+      try{send(new JSONObject().put("refresh",true).put("viewerChanged",changed));}
+      catch(JSONException ignored){}
     }
   }
   private boolean played;
@@ -77,12 +81,12 @@ final class SharedTv {
     if(!host.hasWindowFocus())return;
     if(cmd.equals("native")){host.tvEditor("native",-1);return;}
     if(cmd.equals("manage")||cmd.equals("add")||cmd.equals("viewer")){
-      host.tvEditor(cmd,-1);return;
+      edited=true;host.tvEditor(cmd,-1);return;
     }
     if(snapshot==null||snapshot.changed(host)){resume();return;}
     Tile tile=visible.get(m.optString("key"));
     if(tile==null)return;
-    if(cmd.equals("options"))host.tvEditor(cmd,tile.index);
+    if(cmd.equals("options")){edited=true;host.tvEditor(cmd,tile.index);}
     if(cmd.equals("play"))tile.launch();
   }
 
@@ -124,10 +128,21 @@ final class SharedTv {
       FamilyLibrary lib=cached;
       Map<String,Integer> ids=new LinkedHashMap<>();
       JSONObject data=page(lib,host,input,ids);
+      if(lastPlayed!=null){
+        JSONArray shelves=data.getJSONArray("shelves");
+        for(int n=0;n<shelves.length();n++){
+          JSONArray items=shelves.getJSONObject(n).getJSONArray("items");
+          for(int k=0;k<items.length();k++){
+            JSONObject row=items.getJSONObject(k);
+            int i=ids.get(row.getString("key"));
+            if(lastPlayed.equals(lib.shows.getJSONObject(i).getString("url")))row.put("restore",true);
+          }
+        }
+      }
       host.runOnUiThread(()->{
         if(!valid()||generation!=g)return;
         if(lib.changed(host)){send(new JSONObject(Collections.singletonMap("refresh",true)));return;}
-        snapshot=lib;
+        snapshot=lib;lastPlayed=null;
         send(data);
         for(var entry:ids.entrySet()){
           Tile tile=new Tile(entry.getKey(),entry.getValue());
@@ -221,7 +236,7 @@ final class SharedTv {
     void open(MainActivity.Programme destination){
       if(!valid()||visible.get(key)!=this||snapshot.changed(host))return;
       if(MainActivity.tryProgramme(host,destination)||(destination!=show&&MainActivity.tryProgramme(host,show))){
-        snapshot.remember(host,show.url);played=true;
+        snapshot.remember(host,show.url);played=true;lastPlayed=show.url;
       }else{
         Toast.makeText(host,"Search for "+show.title+" in "+show.service+".",Toast.LENGTH_LONG).show();
         MainActivity.launchService(host,show.service);

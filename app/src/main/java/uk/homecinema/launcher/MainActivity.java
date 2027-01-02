@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
   private WebView web,authWeb;
   private SharedTv sharedTv;
   private boolean showsFirst,connecting;
+  private Button offlineShows;
   private int documentId;
 
   boolean currentTv(SharedTv session){
@@ -45,7 +46,7 @@ public final class MainActivity extends Activity {
     startActivityForResult(editor,FAMILY_REQUEST);
   }
   private void connectTv(){
-    if(connecting||sharedTv!=null||!new LauncherBridge().trustedPage())return;
+    if(loadFailed||connecting||sharedTv!=null||!new LauncherBridge().trustedPage())return;
     int id=documentId;
     connecting=true;
     String nonce=UUID.randomUUID().toString();
@@ -119,6 +120,7 @@ public final class MainActivity extends Activity {
     if(opening==null || opening.getVisibility()!=View.VISIBLE)return;
     openingText.setText(message);
     retry.setVisibility(View.VISIBLE);
+    if(FamilyActivity.enabled(this))offlineShows.setVisibility(View.VISIBLE);
   }
   // One retry per cold launch. Only the initial dashboard GET is eligible.
   // Never replay OAuth callbacks, media, subresources or a working page.
@@ -151,6 +153,7 @@ public final class MainActivity extends Activity {
     opening.setVisibility(View.VISIBLE);
     openingText.setText("Opening dashboard…");
     retry.setVisibility(View.GONE);
+    offlineShows.setVisibility(View.GONE);
     launchStarted=lastProgress=android.os.SystemClock.elapsedRealtime();
     mainHandler.postDelayed(slowLoad,3000);
     launchUrl=LAUNCHER+"&launch="+UUID.randomUUID();
@@ -178,6 +181,11 @@ public final class MainActivity extends Activity {
     retry.setTextColor(Color.BLACK);
     retry.setOnClickListener(v->{if(web!=null){web.stopLoading();openDashboard();}});
     opening.addView(retry,new LinearLayout.LayoutParams(-2,-2));
+    offlineShows=new Button(this);
+    offlineShows.setText("Open saved shows");
+    offlineShows.setVisibility(View.GONE);
+    offlineShows.setOnClickListener(v->{showsFirst=false;tvEditor("native",-1);});
+    opening.addView(offlineShows,new LinearLayout.LayoutParams(-2,-2));
     addContentView(opening,new FrameLayout.LayoutParams(-1,-1));
   }
   private void checkDashboard(String url){

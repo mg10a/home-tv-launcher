@@ -21,6 +21,11 @@ panel.setAttribute('aria-label','TV library');
 const names=['All','Mine','Family','Kids','Recent'];
 let port,nonce,active=false,request=0,filter=0,pages=[0,0,0,0,0],pending,layout='',art={},focusKey;
 const tiles=new Map();
+let expiry,ready=false,selectedShelf,restoreKey;
+function release(){
+ clearTimeout(expiry);clearTimeout(pending);
+ ready=false;request++;send('leave');tiles.clear();shelves.replaceChildren();viewer.textContent='Viewer';
+}
 const enabled=()=>!!port&&body.classList.contains('haloSplit');
 const send=(cmd,args={})=>port?.postMessage(JSON.stringify({cmd,...args}));
 const fallback=()=>send('native');
@@ -38,7 +43,6 @@ side.append(logos,button('Settings',()=>openLaunchSettings()),remote);
 panel.append(side,library);split.append(panel);
 const nativeButton=button('Native TV',fallback,'tvNative');
 nativeButton.title='Open the original Android TV screen';
-welcome.insertBefore(nativeButton,info);
 function shortcuts(){
  const order=new Set([...window.haloTvOptions().favourites,'Netflix','NOW','BBC iPlayer','Prime Video',
   'Disney+','YouTube','ITVX','Apple TV','JustWatch','Spotify','Sonos','Yoto']);
@@ -68,6 +72,7 @@ function dimensions(){
 }
 function load(){
  if(!active)return;
+ ready=false;
  const d=dimensions();
  layout=JSON.stringify(d);
  panel.style.setProperty('--cols',d.cols);
@@ -83,16 +88,29 @@ function failed(){
 function card(item,kind){
  const cover=make('span',Array.from(item.title)[0],'tvCover');
  const title=make('strong',item.title),service=make('small');
- const b=button('',()=>send('play',{key:item.key}),'tvCard');
+ const b=button('',()=>{
+  selectedShelf=kind;send('play',{key:item.key});
+ },'tvCard');
  const describe=status=>service.textContent=[item.service,status,item.kids?'Kids':''].filter(Boolean).join(' · ');
  describe();
  b.title=item.title;
- b.dataset.focus=kind+'-'+item.key;
+ if(item.restore&&kind===selectedShelf)restoreKey=b;
  b.append(cover,title,service);
  if(item.hint)b.append(make('small',item.hint));
  const options=()=>send('options',{key:item.key});
- b.oncontextmenu=e=>{e.preventDefault();options()};
- b.onkeydown=e=>{if(e.key==='ContextMenu'||(e.key==='Enter'&&e.repeat)){e.preventDefault();options()}};
+ let held=false;
+ b.oncontextmenu=e=>{e.preventDefault();held=true;options()};
+ b.onpointerdown=()=>{held=false};
+ b.addEventListener('click',e=>{if(held){e.stopImmediatePropagation();held=false}},true);
+ b.onkeydown=e=>{
+  if(e.key==='ContextMenu'){e.preventDefault();options()}
+  if(e.key==='Enter'){
+   e.stopPropagation();e.preventDefault();
+   if(!e.repeat)held=false;
+   else if(!held){held=true;options()}
+  }
+ };
+ b.onkeyup=e=>{if(e.key==='Enter'){e.preventDefault();if(!held)b.click();held=false}};
  tiles.set(item.key,delta=>{
   if(delta.art){
    const img=make('img');img.alt='';img.decoding='async';img.src=delta.art;cover.replaceChildren(img);
@@ -104,7 +122,7 @@ function card(item,kind){
 }
 function render(data){
  clearTimeout(pending);
- tiles.clear();
+ ready=true;tiles.clear();restoreKey=null;
  const focused=document.activeElement;
  const pos=[...shelves.querySelectorAll('button')].indexOf(focused);
  filter=data.filter;
@@ -135,17 +153,21 @@ function render(data){
  });
  shelves.classList.toggle('two',rows.length===2);
  shelves.replaceChildren(...rows);
- if(pos>=0){
+ if(pos>=0||restoreKey){
   const target=[...shelves.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===focusKey);
-  (target||shelves.querySelectorAll('button')[pos]||filters[filter]).focus({preventScroll:true});
+  (restoreKey||target||shelves.querySelectorAll('button')[pos]||filters[filter]).focus({preventScroll:true});
  }
- focusKey=null;
+ focusKey=null;restoreKey=null;selectedShelf=null;
 }
 function message(event){
  const data=JSON.parse(event.data);
  if(data.logos){art=data.logos;paintLogos();return}
- if(!active)return;
- if(data.refresh){shelves.replaceChildren();load();return}
+ if(data.refresh){
+  if(!active){release();return}
+  if(data.viewerChanged){filter=0;pages.fill(0);shelves.replaceChildren()}
+  load();return;
+ }
+ if(!active&&!ready)return;
  if(data.failed){failed();return}
  if(data.request!==request)return;
  if(data.key)tiles.get(data.key)?.(data);
@@ -154,19 +176,24 @@ function message(event){
 function screen(name){
  const shared=enabled();
  body.classList.toggle('sharedTv',shared);
- const dash=shared&&innerWidth>=600&&(name==='home'||name==='family');
+ const dash=shared&&(name==='home'||name==='family');
  if(dash&&info.parentNode!==dashboard)dashboard.append(info);
  if(!dash&&info.parentNode!==welcome)welcome.append(info);
  const show=shared&&name==='tv';
  if(show===active)return;
  active=show;
  if(show){
-  shell.scrollTop=0;shortcuts();load();
+  clearTimeout(expiry);
+  welcome.insertBefore(nativeButton,info);shell.scrollTop=0;shortcuts();
+  if(!ready||layout!==JSON.stringify(dimensions()))load();
  }else{
-  clearTimeout(pending);send('leave');tiles.clear();shelves.replaceChildren();viewer.textContent='Viewer';
+  nativeButton.remove();
+  // Retain one finished page briefly for reversals. Never retain a pending request.
+  if(ready&&shared)expiry=setTimeout(release,8000);else release();
  }
 }
 window.haloSharedTv={enabled,screen,open(recent){
+ if(filter!==(recent?4:0))ready=false;
  filter=recent?4:0;
  if(active)load();else navigateHome('tv',true,false,true);
 }};
@@ -181,6 +208,9 @@ window.addEventListener('message',event=>{
  nonce=null;port=event.ports[0];port.onmessage=message;
  if(first)navigateHome('tv',false,true);
  else screen(body.dataset.homeScreen);
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&!active&&port)release();
 });
 window.addEventListener('resize',()=>{
  screen(body.dataset.homeScreen);
