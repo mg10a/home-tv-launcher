@@ -49,35 +49,3 @@ body.sharedTv[data-home-screen=tv] #sharedTv{
  #sharedTv .tvTools button:first-child{grid-column:span 3}
 }
 body.sharedTv.haloSplit[data-home-screen] #dashboardPage .dashboard-top .dash-top-info{display:none!important}
-@media(min-width:600px){
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo{
-  display:grid!important;grid-template-columns:4em 11em 18em;gap:.8em!important;align-items:center;
-  flex:none;margin:0 0 0 auto!important;font:400 var(--banner-font)/1.2 system-ui!important;
-  color:var(--hh-muted)!important;white-space:nowrap;justify-content:end}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo b{
-  font:700 var(--banner-time)/1 system-ui!important;font-variant-numeric:tabular-nums!important;color:white}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo>span{
-  display:block!important;font:inherit!important;white-space:normal}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo button.wx-summary{
-  display:block!important;width:100%!important;max-width:none!important;min-width:0!important;
-  font:inherit!important;white-space:nowrap!important;text-align:right;padding:0!important;min-height:32px!important;height:max(32px,2.4em)!important;
-  overflow:hidden;text-overflow:ellipsis;background:transparent!important;box-shadow:none!important;border:none!important;color:inherit!important}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo .wx-sun-summary{
-  display:block;font:inherit!important;font-size:.9em!important;margin:0!important}
-}
-@media(max-width:599px){
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo{
-  display:grid!important;grid-template-columns:4em 11em 18em;gap:.8em!important;align-items:center;
-  flex:none;margin:0 0 0 auto!important;font:400 var(--banner-font)/1.2 system-ui!important;
-  color:var(--hh-muted)!important;white-space:nowrap;justify-content:end}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo b{
-  font:700 var(--banner-time)/1 system-ui!important;font-variant-numeric:tabular-nums!important;color:white}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo>span{
-  display:block!important;font:inherit!important;white-space:normal}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo button.wx-summary{
-  display:block!important;width:100%!important;max-width:none!important;min-width:0!important;
-  font:inherit!important;white-space:nowrap!important;text-align:right;padding:0!important;min-height:32px!important;height:max(32px,2.4em)!important;
-  overflow:hidden;text-overflow:ellipsis;background:transparent!important;box-shadow:none!important;border:none!important;color:inherit!important}
- body.haloSplit[data-home-screen] #dashboardPage .dashboard-top .hhInfo .wx-sun-summary{
-  display:block;font:inherit!important;font-size:.9em!important;margin:0!important}
-}
