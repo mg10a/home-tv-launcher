@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
   private Button offlineShows;
   private int documentId;
   private final HaloSpeech speech = new HaloSpeech(this, () ->
-      authWeb == null && !connecting && new LauncherBridge().trustedPage());
+      authWeb == null && new LauncherBridge().trustedPage());
 
   @Override protected void onPause(){
     speech.pause();
@@ -299,6 +299,7 @@ public final class MainActivity extends Activity {
       }
       @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
         if(view!=web)return false;
+        speech.detach();
         returnCover=null;mainHandler.removeCallbacks(expireCover);
         cancelStartupTimers();
         if(view.getParent() instanceof android.view.ViewGroup)
@@ -502,6 +503,7 @@ public final class MainActivity extends Activity {
       runOnUiThread(()->{
         if(!trustedPage()||opening.getVisibility()!=View.VISIBLE||launchUrl==null||!launchUrl.equals(web.getUrl()))return;
         web.evaluateJavascript(footerScript(),null);
+        speech.attach(web);
         web.evaluateJavascript("window.haloNativeReady?.("+((getResources().getConfiguration().uiMode & 15)==4)+")",null);
         checkDashboard(launchUrl);
         connectTv();

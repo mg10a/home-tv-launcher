@@ -18,12 +18,13 @@
   '<footer><span>Private calendar</span><button id="hvToday">Today</button><button id="hvTomorrow">Tomorrow</button></footer>';
  const q = id => panel.querySelector('#hv'+id);
  const input=q('Input'), status=q('Status'), speak=q('Speak'), send=q('Send');
+ let pipeline, verifiedAt=0;
  let key, listening=false, watchdog, job, player, socket, conversation, expires=0, idle;
  const notice = text => {status.textContent=text;status.scrollTop=0};
  function controls(){
    input.disabled=!!job||listening;
    send.disabled=input.disabled||!input.value.trim();
-   speak.disabled=!!job;
+   speak.disabled=q('Today').disabled=q('Tomorrow').disabled=!!job;
    speak.setAttribute('aria-pressed',String(listening));
    speak.setAttribute('aria-label',listening?'Stop listening':'Speak');
  }
@@ -41,13 +42,21 @@
    idle=setTimeout(close,90000);
  }
  function finish(message){
-   if(job){clearTimeout(job.timeout);job.ws.removeEventListener('close',lost);job=null}
+   if(job){
+     const done=job;job=null;
+     clearTimeout(done.timeout);
+     done.ws.removeEventListener('close',lost);
+     // Assist runs register websocket subscriptions. Release ours, never the HA state stream.
+     if(done.kind==='assist_pipeline/run'&&done.accepted&&done.ws===haSocket&&done.ws.readyState===1){
+       try{done.ws.send(JSON.stringify({type:'unsubscribe_events',id:haRequestId++,subscription:done.id}))}catch{}
+     }
+   }
    if(message)notice(message);
    controls();
  }
  function close(){
    stop();silence();finish();clearTimeout(idle);
-   conversation=socket=null;expires=0;input.value='';notice('');
+   pipeline=conversation=socket=null;expires=0;input.value='';notice('');
    if(panel.open)panel.close();
  }
  function privateDay(offset){
@@ -64,6 +73,7 @@
    if(listening){stop();notice('Microphone off.');return}
    silence();resetIdle();
    if(!panel.open){panel.showModal();speak.focus()}
+   input.value='';
    listening=true;controls();notice('Listening on this device…');
    watchdog=setTimeout(()=>{stop();notice('Microphone off. Tap to retry or type instead.')},16000);
    try{HaloSpeech.listen(key)}catch{stop();notice('Type your question instead.')}
@@ -89,7 +99,7 @@
    controls();
  };
  function lost(){
-   silence();conversation=null;
+   silence();pipeline=conversation=null;
    finish('Disconnected. Check the result before trying again.');
  }
  function transmit(ws,body){
@@ -113,16 +123,24 @@
    }
    if(!haSocket||!haVerified||haSocket.readyState!==1){notice('Connect Home Assistant first.');return}
    if(socket!==haSocket||Date.now()>expires)conversation=null;
-   socket=haSocket;
+   // Only reuse a recent match in the same open dialog and authenticated transport.
+   if(socket===haSocket&&pipeline&&Date.now()-verifiedAt<60000){run(pipeline);return}
+   pipeline=null;socket=haSocket;
    notice('Connecting to Halo…');
    transmit(socket,{type:'assist_pipeline/pipeline/list'});
+ }
+ function run(p){
+   const text=input.value.trim();input.value='';
+   notice('Asking Halo…');
+   transmit(socket,{type:'assist_pipeline/run',pipeline:p.id,start_stage:'intent',end_stage:p.tts_engine?'tts':'intent',
+     input:{text},...(conversation?{conversation_id:conversation}:{})});
  }
  function playback(path){
    const base=validHaUrl(haStoredUrl());
    if(!base||typeof path!=='string'||!/^\/api\/tts_proxy\/[a-zA-Z0-9_.-]+$/.test(path))return;
    silence();
    const audio=player=new Audio(base+path);
-   const failed=()=>{if(player===audio&&panel.open)status.textContent+='\nAudio unavailable.'};
+   const failed=()=>{if(player===audio&&panel.open){player=null;status.textContent+='\nAudio unavailable.'}};
    audio.onerror=failed;
    audio.play().catch(failed);
  }
@@ -130,19 +148,18 @@
    if(!job||job.id!==msg.id||job.ws!==ws)return false;
    if(!panel.open||document.hidden||ws!==haSocket){close();return true}
    if(msg.type==='result'){
-     if(!msg.success){finish('Assist rejected the request. Check Home Assistant.');return true}
+     if(!msg.success){pipeline=null;finish('Assist rejected the request. Check Home Assistant.');return true}
+     job.accepted=true;
      if(job.kind==='assist_pipeline/pipeline/list'){
        const matches=(msg.result?.pipelines||[]).filter(p=>p.name==='Halo');
        const p=matches[0];
        if(matches.length!==1||!p.id||p.conversation_engine!=='conversation.openai_conversation'){
          finish('Check the Halo assistant and its OpenAI agent in Home Assistant.');return true;
        }
-       const text=input.value.trim();input.value='';
-       notice('Asking Halo…');
-       transmit(ws,{type:'assist_pipeline/run',pipeline:p.id,start_stage:'intent',end_stage:p.tts_engine?'tts':'intent',
-         input:{text},...(conversation?{conversation_id:conversation}:{})});
+       pipeline=p;verifiedAt=Date.now();run(p);
      }
    }else if(msg.type==='event'){
+     job.accepted=true;
      const {type,data}=msg.event||{};
      if(type==='intent-end'){
        const result=data?.intent_output;

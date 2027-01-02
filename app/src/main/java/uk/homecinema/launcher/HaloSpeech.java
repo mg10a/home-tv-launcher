@@ -19,7 +19,7 @@ import java.util.function.BooleanSupplier;
 import org.json.JSONObject;
 
 /** One foreground utterance. No network recognizer, wake service or retained audio. */
-final class HaloSpeech {
+public final class HaloSpeech {
     static final int REQUEST = 4731;
     private final Activity host;
     private final BooleanSupplier trusted;

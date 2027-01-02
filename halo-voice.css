@@ -9,7 +9,15 @@
  display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;
  cursor:pointer;z-index:1100;color:var(--v-accent);
 }
-@media(orientation:portrait){body.haloSplit #haloMic{bottom:calc(var(--home-nav-height) + 9px)}}
+/* Reserve a fixed end slot in the existing bar. Never cover a programme or smart-home control. */
+body:has(> #haloMic) #homeScreenNav{padding-right:calc(58px + env(safe-area-inset-right,0px))}
+body #haloMic{right:calc(6px + env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 1px);bottom:auto;width:44px;height:44px}
+@media(orientation:landscape) and (min-height:501px){body.haloSplit #haloMic{top:calc(7px + env(safe-area-inset-top,0px))}}
+@media(orientation:portrait){
+ body.haloSplit #haloMic{top:auto;bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ body.haloSplit:has(> #haloMic) #homeScreenNav{gap:3px;padding-left:max(4px,env(safe-area-inset-left,0px))}
+ body.haloSplit:has(> #haloMic) #homeScreenNav button{padding-inline:2px;font-size:clamp(10px,3vw,13px);line-height:1.1}
+}
 body:has(dialog[open],.overlay:not(.hidden)) #haloMic{display:none}
 #haloTalk {
  box-sizing:border-box;position:fixed;margin:auto;inset:0;padding:16px 18px;
