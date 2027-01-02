@@ -1,0 +1,29 @@
+name: Offline voice candidate release tests
+on:
+  push:
+    branches: ['review/halo-473-android']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: |
+          cat >> app/build.gradle <<'GRADLE'
+          tasks.withType(Test).configureEach {
+              systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+              testLogging { events "passed", "failed"; exceptionFormat "full" }
+          }
+          GRADLE
+          timeout 240 gradle -Pandroid.useAndroidX=true :app:testReleaseUnitTest :app:assembleRelease --no-daemon
