@@ -400,8 +400,16 @@ body[data-home-screen="family"] #dashboardPage:not(.hidden),body[data-home-scree
 .room-detail input:focus-visible,.room-detail select:focus-visible{outline:3px solid var(--hh-accent,#66d5be);outline-offset:2px}
 @media(pointer:coarse){.room-detail button,.room-detail .room-light-name,.room-detail .room-series-pills button{min-height:44px}.room-detail .room-light-row input[type=range]{min-height:44px;height:44px}.room-detail .room-light-list{grid-auto-rows:minmax(96px,auto)}}
 
-.room-detail .fire-panel{overflow:auto;max-height:calc(100% - 54px)}
-.room-detail .fire-panel p{font-size:13px;line-height:1.35;margin:0}
-.room-detail .fire-panel .room-picker-options{flex:none}
-.room-detail .fire-panel .room-picker-options button{min-height:44px}
-.room-detail .fire-panel button:disabled{opacity:.55}
+/* Keep the remote stationary while lights scroll independently of the chart. */
+.room-living{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;gap:6px}
+.room-living .room-live{min-width:0}
+.room-living .room-light-list{grid-auto-rows:minmax(44px,auto);gap:2px}
+.room-living .room-light-row{grid-template:1fr / minmax(0,32%) minmax(0,1fr) auto;gap:6px;padding:0 4px;align-items:center}
+.room-living .room-light-row input[type=range],.room-living .room-light-no-dim{grid-area:1/2}
+.room-living .room-light-row output{grid-area:1/3;text-align:right;min-width:4ch;font-variant-numeric:tabular-nums}
+.room-living .room-light-name{height:100%}
+.room-fire{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 8px;border-top:1px solid var(--hh-line,#607b98);padding-top:5px}
+.room-fire small{text-align:right;color:var(--hh-muted,#bdcfe3);font-size:11px}
+.fire-buttons{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.room-fire .fire-buttons button{min-height:44px;min-width:0;padding:3px 1px;line-height:1.15;font-size:clamp(12px,1.6vw,15px);white-space:normal;text-wrap:balance}
+.room-fire button:disabled{opacity:.5}

@@ -199,36 +199,60 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await reply({type:'result',success:true});
  assert.match(await status(),/No boost was sent/);
  assert.equal((await sent()).length,before+1);
- await p.evaluate(()=>{haloSpoken('synthetic',true);haStates={};openRoomDetails('Living Room')});
- const fire=p.getByRole('button',{name:'Optimyst fire',exact:true});
+ await p.evaluate(()=>{
+   haloSpoken('synthetic',true);
+   haStates={};
+   for(let i=1;i<=4;i++){
+     const entity_id='light.living_room_'+i;
+     haStates[entity_id]={entity_id,state:'on',attributes:{friendly_name:'Living Room Ceiling '+i,brightness:255}};
+   }
+ });
  const keys=['power','heat_on','heat_off','flames_up','flames_down'];
- const panel=p.locator('.fire-panel');
+ const panel=p.locator('.room-fire');
  const ir=async()=> (await sent()).filter(m=>m.type==='halo_fire/press');
- const actions=async actions=>{
-   await fire.click();
-   await p.evaluate(actions=>{
-     const m=sent.findLast(x=>x.type==='halo_fire/info');
-     fake.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({id:m.id,type:'result',success:true,result:{actions}})}));
-   },actions);
+ const fireReply=async(type,result)=>p.evaluate(({type,result})=>{
+   const m=sent.findLast(x=>x.type===type);
+   fake.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({id:m.id,type:'result',success:true,result})}));
+ },{type,result});
+ const openFire=async actions=>{
+   await p.evaluate(()=>{openRoomDetails('Living Room')});
+   await fireReply('halo_fire/info',{actions});
  };
- await actions([]);
- assert.equal(await panel.locator('.room-picker-options button:disabled').count(),5);
- await panel.locator('header button').click();
- await actions(keys);
- assert.equal(await panel.locator('.room-picker-options button:enabled').count(),5);
- await panel.getByText('Power toggle',{exact:true}).click();
- await panel.getByText('Cancel',{exact:true}).click();
- assert.equal((await ir()).length,0);
- await panel.getByText('Heat on',{exact:true}).click();
+ await openFire([]);
+ assert.equal(await panel.locator('button:disabled').count(),5);
+ await openFire(keys);
+ assert.equal(await panel.locator('button:enabled').count(),5);
+ for(const [width,height] of [[695,324],[360,800],[890,412],[1280,800],[1920,1080]]){
+   await p.setViewportSize({width,height});
+   const layout=await p.evaluate(()=>{
+     const box=q=>document.querySelector(q).getBoundingClientRect();
+     const room=box('.room-detail'),graph=box('.room-history-chart'),fire=box('.room-fire');
+     const buttons=[...document.querySelectorAll('.fire-buttons button')];
+     return {inside:buttons.every(b=>{
+       const r=b.getBoundingClientRect();
+       return r.left>=room.left&&r.right<=room.right&&r.bottom<=room.bottom&&r.height>=44&&
+         b.scrollWidth<=b.clientWidth+1&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;
+     }),graph:graph.height>40&&(graph.left>=fire.right||graph.top>=fire.bottom),
+       compact:box('.room-light-row').height<60};
+   });
+   assert.deepEqual(layout,{inside:true,graph:true,compact:true},width+'x'+height+' '+JSON.stringify(layout));
+ }
  await p.evaluate(()=>haStatesReady=false);
- await panel.getByText('Confirm Heat on',{exact:true}).click();
+ await panel.getByText('Heat on',{exact:true}).click();
  assert.equal((await ir()).length,0);
  await p.evaluate(()=>haStatesReady=true);
- await panel.locator('header button').click();
- await actions(keys);
- await panel.getByText('Flames down',{exact:true}).click();
- await panel.getByText('Confirm Flames down',{exact:true}).click();
- assert.deepEqual((await ir()).map(m=>m.action),['flames_down']);
+ for(const [i,label] of ['Power toggle','Heat on','Heat off','Flames up','Flames down'].entries()){
+   await panel.getByText(label,{exact:true}).click();
+   assert.deepEqual((await ir()).map(m=>m.action),keys.slice(0,i+1));
+   assert.equal(await p.locator('.room-detail .room-picker').count(),0);
+   assert.equal(await panel.locator('button:disabled').count(),5);
+   await fireReply('halo_fire/press',{accepted:i!==4});
+   assert.equal(await panel.locator('button:disabled').count(),5);
+ }
+ assert.match(await panel.innerText(),/Outcome unknown/);
+ await p.evaluate(()=>{openRoomDetails('Kitchen')});
+ assert.equal(await panel.count(),0);
+
 });
 
 test('Private calendar is display only, honours visibility, and fails closed when stale',()=>{

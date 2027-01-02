@@ -31,61 +31,55 @@ function roomReady(){
 }
 // Fixed commands over the authenticated HA connection only. IR has no reliable state feedback.
 const fireActions=[['Power toggle','power'],['Heat on','heat_on'],['Heat off','heat_off'],['Flames up','flames_up'],['Flames down','flames_down']];
-let fireBusy=false,fireLast=-Infinity;
-async function firePanel(trigger){
- if(!dialog.open||room!=='Living Room'||!roomReady())return;
- const ws=haSocket,opened=opening;
- const panel=el('section',null,'room-picker fire-panel');
- panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Optimyst fire');
- function close(){panel.remove();if(trigger.isConnected)trigger.focus()}
- const head=el('header'),exit=btn('Close',close);head.append(el('strong','Optimyst fire'),exit);
- const status=el('p','Check the fire in person. Infrared cannot confirm its state.');
- status.setAttribute('role','status');
- const list=el('div',null,'room-picker-options');
- panel.append(head,status,list);
- let allowed=[];
- const ready=id=>dialog.open&&panel.isConnected&&!document.hidden&&room==='Living Room'&&
-   opened===opening&&roomReady()&&haSocket===ws&&ws?.readyState===1&&allowed.includes(id);
- function options(){
-   list.replaceChildren();
-   let pending=false;
-   for(const [label,action] of fireActions){
-     const id=action;
-     const control=btn(label,e=>{
-       if(!e.isTrusted||!ready(id)||fireBusy)return;
-       status.textContent='Confirm '+label.toLowerCase()+' while you can see the fire.';
-       const expires=performance.now()+10000;
-       const cancel=btn('Cancel',()=>{status.textContent='Cancelled.';options();exit.focus()});
-       const send=btn('Confirm '+label,async e=>{
-         if(!e.isTrusted||!send.isConnected||fireBusy)return;
-         if(!ready(id)||performance.now()>expires||performance.now()-fireLast<1800){
-           status.textContent='Not sent. Check the connection and select again.';options();return;
-         }
-         fireBusy=true;fireLast=performance.now();send.disabled=cancel.disabled=true;
-         status.textContent='Sending once…';
-         try{
-           const result=await request({type:'halo_fire/press',action:id});
-           if(!result?.accepted)throw Error('Not confirmed');
-           status.textContent='Request sent. Check the fire.';
-         }catch{status.textContent='Outcome unknown. Check the fire before retrying.'}
-         finally{fireBusy=false;if(panel.isConnected){options();exit.focus()}}
-       });
-       list.replaceChildren(cancel,send);cancel.focus();
-     });
-     control.disabled=!ready(id)||fireBusy;pending||=control.disabled;list.append(control);
-   }
-   if(pending&&!fireBusy)status.textContent='Unavailable buttons need a matching Halo IR action.';
+let fireBusy=false,fireUntil=0,fireSocket=null;
+function syncFire(){
+ const section=dialog.querySelector('.room-fire');
+ if(!section)return;
+ const ready=dialog.open&&roomReady()&&fireSocket===haSocket&&fireSocket?.readyState===1;
+ for(const b of section.querySelectorAll('button')){
+   b.disabled=!ready||!b.hasAttribute('data-allowed')||fireBusy||performance.now()<fireUntil;
  }
- panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
- dialog.append(panel);options();exit.focus();
- status.textContent='Checking available buttons…';
+}
+async function loadFire(ticket){
+ const section=dialog.querySelector('.room-fire');
+ if(!section)return;
+ const heading=el('h3','Fire'),note=el('small','Checking buttons…'),list=el('div',null,'fire-buttons');
+ heading.id='room-fire-title';
+ section.setAttribute('aria-labelledby',heading.id);
+ note.setAttribute('role','status');
+ section.replaceChildren(heading,note,list);
+ const ws=fireSocket=roomReady()?haSocket:null;
+ const current=()=>dialog.open&&section.isConnected&&room==='Living Room'&&ticket===opening&&
+   roomReady()&&ws===haSocket&&ws?.readyState===1;
+ for(const [label,id] of fireActions){
+   const b=btn(label,async e=>{
+     if(!e.isTrusted||document.hidden||!current()||!b.isConnected||!b.hasAttribute('data-allowed')||
+       fireBusy||performance.now()<fireUntil||dialog.querySelector('.room-picker'))return;
+     fireBusy=true;syncFire();
+     note.textContent='Sending '+label.toLowerCase()+'…';
+     try{
+       const result=await request({type:'halo_fire/press',action:id});
+       if(!result?.accepted)throw Error('Unconfirmed');
+       note.textContent='Sent · Check the fire';
+     }catch{note.textContent='Outcome unknown · Check the fire'}
+     finally{
+       fireBusy=false;
+       fireUntil=performance.now()+2000;
+       setTimeout(syncFire,2010);
+     }
+   });
+   b.disabled=true;
+   list.append(b);
+ }
+ if(!current()){note.textContent='Waiting for connection';return}
  try{
    const result=await request({type:'halo_fire/info'});
-   if(!panel.isConnected||ws!==haSocket||opened!==opening)return;
-   allowed=Array.isArray(result?.actions)?result.actions:[];
-   status.textContent='Check the fire in person. Infrared cannot confirm its state.';
-   options();
- }catch{status.textContent='Fire controls unavailable. Check Halo IR and administrator access.'}
+   if(!current())return;
+   const allowed=Array.isArray(result?.actions)?result.actions:[];
+   fireActions.forEach(([,id],i)=>{if(allowed.includes(id))list.children[i].dataset.allowed=''});
+   note.textContent=list.querySelector('[data-allowed]')?'Use within sight of the fire':'Controls unavailable';
+   syncFire();
+ }catch{note.textContent='Controls unavailable'}
 }
 function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
 if(!roomReady()){
@@ -102,9 +96,8 @@ if(room==='Living Room'){
  const pair=typeof roomClimateEntities!=='undefined'&&roomClimateEntities[room];
  const hub=pair?.[0]?.includes('_hub_2_');
  const label=hub?'Hub 2 · Temperature and humidity':pair?.length===0?'Multiple Hub 2 sensors · Check room assignment':'Room sensor';
- const fire=btn('Optimyst fire',e=>{if(e.isTrusted)firePanel(fire)});
- fire.setAttribute('aria-haspopup','dialog');
- host.append(el('small',label,'room-fire-note'),fire);
+ host.append(el('small',label,'room-fire-note'));
+
 }
 }
 const periods={'24h':'24 hours',week:'Week',month:'Month','6month':'6 months',year:'Year'};
@@ -173,6 +166,8 @@ async function history(){
 }
 async function loadRoom(){
  const ticket=++opening;
+ waitingForRoom=!roomReady();
+ loadFire(ticket);
  if(!connected() || registrySocket!==haSocket){registry=null;registrySocket=null}
  renderControls();
  const key=seriesKey(readings(room));
@@ -185,12 +180,20 @@ async function loadRoom(){
    if(seriesKey(readings(room))!==key)history();
  }catch{/* Restricted registries keep the existing name-based fallback. */}
 }
-window.openRoomDetails=async function(name){room=name;lightPage=0;epoch++;dialog.setAttribute('aria-label',name+' room controls');dialog.replaceChildren();const head=el('header');head.append(el('h2',name),btn('Close',()=>dialog.close()));const live=el('div',null,'room-live'),status=el('p','','room-command-status');status.setAttribute('role','status');const section=el('section',null,'room-history'),label=el('div',null,'room-history-heading');label.append(el('strong','Climate history'));const periodButton=btn(periods[period]+' ▾',()=>picker(periodButton,'History period',Object.entries(periods).map(([value,label])=>({value,label})),period,c=>{period=c.value;periodButton.textContent=c.label+' ▾';history()}));periodButton.setAttribute('aria-label','History period');periodButton.setAttribute('aria-haspopup','dialog');label.append(periodButton);const pills=el('div',null,'room-series-pills');for(const [kind,text] of [['temperature','Temperature'],['humidity','Humidity']]){const b=btn(text,()=>{seriesVisible[kind]=!seriesVisible[kind];b.setAttribute('aria-pressed',String(seriesVisible[kind]));renderHistory()});b.dataset.series=kind;b.setAttribute('aria-pressed',String(seriesVisible[kind]));pills.append(b)}section.append(label,pills,el('div',null,'room-history-chart'));dialog.append(head,live,status,section);if(!dialog.open)dialog.showModal();await loadRoom()};
+window.openRoomDetails=async function(name){room=name;lightPage=0;epoch++;dialog.setAttribute('aria-label',name+' room controls');dialog.replaceChildren();const head=el('header');head.append(el('h2',name),btn('Close',()=>dialog.close()));const live=el('div',null,'room-live'),status=el('p','','room-command-status');status.setAttribute('role','status');const section=el('section',null,'room-history'),label=el('div',null,'room-history-heading');label.append(el('strong','Climate history'));const periodButton=btn(periods[period]+' ▾',()=>picker(periodButton,'History period',Object.entries(periods).map(([value,label])=>({value,label})),period,c=>{period=c.value;periodButton.textContent=c.label+' ▾';history()}));periodButton.setAttribute('aria-label','History period');periodButton.setAttribute('aria-haspopup','dialog');label.append(periodButton);const pills=el('div',null,'room-series-pills');for(const [kind,text] of [['temperature','Temperature'],['humidity','Humidity']]){const b=btn(text,()=>{seriesVisible[kind]=!seriesVisible[kind];b.setAttribute('aria-pressed',String(seriesVisible[kind]));renderHistory()});b.dataset.series=kind;b.setAttribute('aria-pressed',String(seriesVisible[kind]));pills.append(b)}section.append(label,pills,el('div',null,'room-history-chart'));let column=live;
+if(name==='Living Room'){
+ column=el('div',null,'room-living');
+ column.append(live,el('section',null,'room-fire'));
+}
+dialog.append(head,column,status,section);if(!dialog.open)dialog.showModal();await loadRoom()};
 function bind(){document.querySelectorAll('#homeRoomGrid .home-room').forEach(b=>{b.disabled=false;b.classList.remove('disabled');b.onclick=()=>openRoomDetails(b.querySelector('strong').textContent);const info=b.querySelector('.room-info');if(info)info.onclick=null});}
 const grid=document.getElementById('homeRoomGrid');if(grid){new MutationObserver(bind).observe(grid,{childList:true});bind()}
 let waitingForRoom=false;
 window.addEventListener('home-states-updated',()=>{
- if(!connected() || (registrySocket && registrySocket!==haSocket)){
+ if(!roomReady() || (registrySocket && registrySocket!==haSocket) ||
+    (dialog.querySelector('.room-fire') && fireSocket!==haSocket)){
+   fireSocket=null;
+   syncFire();
    registry=null;registrySocket=null;registryRead=null;pendingChart=null;historyData=null;
    opening++;epoch++;
    waitingForRoom=dialog.open;
