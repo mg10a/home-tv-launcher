@@ -29,10 +29,19 @@ function release(){
 const enabled=()=>!!port&&body.classList.contains('haloSplit');
 const send=(cmd,args={})=>port?.postMessage(JSON.stringify({cmd,...args}));
 const fallback=()=>send('native');
-const viewer=button('Viewer',()=>send('viewer'));
+let editorReturn;
+function editorButton(label,cmd){
+ const control=button(label,()=>{
+  editorReturn=control;
+  control.blur();
+  send(cmd);
+ });
+ return control;
+}
+const viewer=editorButton('Viewer','viewer');
 const filters=names.map((name,i)=>button(name,()=>{filter=i;load()}));
 filters[1].hidden=true;
-tools.append(viewer,button('+ Show',()=>send('add')),button('Manage',()=>send('manage')),...filters);
+tools.append(viewer,editorButton('+ Show','add'),editorButton('Manage','manage'),...filters);
 library.append(tools,shelves);
 const remote=button('Netflix TV',()=>{
  const target=document.getElementById('halo-tv');
@@ -164,6 +173,17 @@ function message(event){
  if(data.logos){art=data.logos;paintLogos();return}
  if(data.refresh){
   if(!active){release();return}
+  // Reattach in one task to republish the library after returning from the
+  // native editor. Keep the same nodes, artwork, tab and scroll position.
+  if(editorReturn){
+   const target=editorReturn;
+   editorReturn=null;
+   if(panel.parentElement===split){
+    panel.remove();split.append(panel);
+    if(document.activeElement===document.body&&!document.querySelector('dialog[open]'))
+     target.focus({preventScroll:true});
+   }
+  }
   if(data.viewerChanged){filter=0;pages.fill(0);shelves.replaceChildren()}
   load();return;
  }
@@ -187,6 +207,7 @@ function screen(name){
   welcome.insertBefore(nativeButton,info);shell.scrollTop=0;shortcuts();
   if(!ready||layout!==JSON.stringify(dimensions()))load();
  }else{
+  editorReturn=null;
   nativeButton.remove();
   // Retain one finished page briefly for reversals. Never retain a pending request.
   if(ready&&shared)expiry=setTimeout(release,8000);else release();

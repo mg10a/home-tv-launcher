@@ -14,6 +14,8 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
     route.fulfill({path:f}):route.abort();
   });
   await p.routeWebSocket(/.*/,ws=>ws.close());
+  p.on('console',m=>{if(m.text().startsWith('COVER'))console.log(m.text())});
+  await p.addInitScript(()=>window.HaloSpeech={});
   await p.goto('https://halo.test/index.html');
   const result=await p.evaluate(async()=>{
    const ensure=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -21,7 +23,15 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    let reads=0,native=0,actions=[],remote=0,launches=[],last,late;
    window.AndroidLauncher={tvPage(open){if(open)native++},openApp(name){launches.push(name)},supportsAudioApps(){return true}};
-   haloNativeReady(false);
+   haloNativeReady(false);haloVoiceAttach('test');
+   function coverage(){
+    const mic=$('#haloMic'),r=mic.getBoundingClientRect(),hit=[];
+    for(const [x,y] of [[24,24],[9,24],[24,9],[24,39],[39,24]]){
+      const b=document.elementsFromPoint(r.left+x,r.top+y).map(el=>el.closest('button,a,[role=button],input,select')).find(el=>el&&el!==mic);
+      if(b)hit.push([b.id||b.className||b.tagName,rect(b)]);
+    }
+    ensure(!hit.length,'Mic collision '+innerWidth+' '+document.body.dataset.homeScreen+' '+JSON.stringify(hit));console.log('COVER '+innerWidth+' '+document.body.dataset.homeScreen+' '+JSON.stringify(hit[0]||[]));
+   }
    const b=document.createElement('button');b.id='halo-tv';b.onclick=()=>remote++;document.body.append(b);
    const channel=new MessageChannel();
    channel.port1.onmessage=e=>{
@@ -43,7 +53,7 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
    ensure(haloSharedTv.enabled(),'no capability');
    const nav=$('#homeScreenNav'),buttons=[...nav.children],banner=$('.hhInfo');
    const rect=el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)};
-   const home=rect(banner);
+   const home=rect(banner);coverage();
    let samples=0,boxes=[];
    async function swipe(dx,target,ms=215){
     for(const kind of ['touchstart','touchend']){
@@ -56,7 +66,7 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
      ensure(document.body.dataset.homeScreen===target&&buttons.every((b,i)=>nav.children[i]===b&&b.getAttribute('aria-pressed')===String(b.dataset.homeScreen===target)),'selection '+target+' '+document.body.dataset.homeScreen+' '+all('dialog[open],[role=dialog]').filter(el=>el.getClientRects().length).map(x=>x.id)+' '+buttons.map(b=>b.isConnected+'-'+b.getAttribute('aria-pressed')));
      ensure($('.hhInfo')===banner&&rect(banner).every((n,i)=>Math.abs(home[i]-n)<=1),'banner '+target+' '+home+' '+rect(banner));
     }while(performance.now()-start<ms);
-    if(target==='tv'&&ms>100){
+    if(ms>100)coverage();if(target==='tv'&&ms>100){
      const shell=$('main.shell'),grid=$('#sharedTv');
      boxes=[rect(grid),shell.scrollHeight-shell.clientHeight,rect($('.tvCover')),rect($('.tvTools'))];
      ensure(all('.tvCard').length===last.cols*last.rows,'missing shows');
@@ -73,6 +83,12 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
    $('.tvSide>button').click();ensure($('#launchSettings').open,'settings');document.dispatchEvent(new KeyboardEvent('keydown',{key:'BrowserBack',bubbles:true,cancelable:true}));await sleep(30);ensure(!$('#launchSettings').open,'settings dismissal');
    ensure(document.body.dataset.homeScreen==='tv','settings return');
    for(const el of all('.tvTools button').slice(0,3))el.click();
+   const manage=all('.tvTools button')[2];
+   document.activeElement.blur();
+   channel.port1.postMessage(JSON.stringify({refresh:true,viewerChanged:false}));
+   await sleep(80);
+   ensure(document.activeElement===manage,'editor focus');
+   ensure($('#sharedTv')===manage.closest('#sharedTv'),'panel lost');
    $('.tvCard').click();$('.tvCard').dispatchEvent(new Event('contextmenu'));
    for(const el of all('.tvTools button').slice(3)){el.click();await sleep(35)}
    all('.tvTools button')[3].click();await sleep(45);
@@ -84,7 +100,7 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
    for(let i=0;i<3;i++){
     await swipe(-145,'tv',30);await swipe(-145,'home',30);await swipe(145,'tv',30);await swipe(145,'launcher',30);
    }
-   ensure(reads===9,'unnecessary shelf reads '+reads);haloLaunchTv(true);await sleep(50);ensure(last.filter===4,'recent pin');
+   ensure(reads===10,'unnecessary shelf reads '+reads);haloLaunchTv(true);await sleep(50);ensure(last.filter===4,'recent pin');
    haloBack();ensure(document.body.dataset.homeScreen==='launcher','back');
    return {native,remote,actions,samples,boxes};
   });
