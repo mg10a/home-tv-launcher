@@ -1,0 +1,34 @@
+name: Check hosted 4.2.14 against approved source
+on:
+  push:
+    branches: ['review/halo-473-production-hosted']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re,time,urllib.request
+          url='https://mg10a.github.io/home-tv-launcher/'
+          html=Path('index.html').read_bytes()
+          assert b'data-web-version="4.2.14">Halo Web v4.2.14' in html
+          for n in range(9):
+              try:
+                  if urllib.request.urlopen(url+'?v=4.7.3&launch=verify473-'+str(n),timeout=12).read()==html:break
+              except OSError:pass
+              time.sleep(15)
+          else:raise AssertionError('Hosted page differs')
+          print('Hosted index matches Web 4.2.14')
+          assets=re.findall(r'(?:src|href)="\./([\w.-]+\.(?:css|js))\?v=([\w.-]+)"',html.decode())
+          assert len(assets)==43
+          for file,rev in assets:
+              assert urllib.request.urlopen(url+file+'?v='+rev,timeout=15).read()==Path(file).read_bytes(),file
+          print('All 43 hosted assets match')
+          PY
