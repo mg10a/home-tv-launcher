@@ -14,6 +14,8 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
     route.fulfill({path:f}):route.abort();
   });
   await p.routeWebSocket(/.*/,ws=>ws.close());
+  p.on('console',m=>{if(m.text().startsWith('COVER'))console.log(m.text())});
+  await p.addInitScript(()=>window.HaloSpeech={});
   await p.goto('https://halo.test/index.html');
   const result=await p.evaluate(async()=>{
    const ensure=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -21,7 +23,16 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    let reads=0,native=0,actions=[],remote=0,launches=[],last,late;
    window.AndroidLauncher={tvPage(open){if(open)native++},openApp(name){launches.push(name)},supportsAudioApps(){return true}};
-   haloNativeReady(false);
+   haloNativeReady(false);haloVoiceAttach('test');
+   function coverage(){
+    const mic=$('#haloMic'),r=mic.getBoundingClientRect(),hit=[];
+    for(const [x,y] of [[24,24],[9,24],[24,9],[24,39],[39,24]]){
+      const b=document.elementsFromPoint(r.left+x,r.top+y).map(el=>el.closest('button,a,[role=button],input,select')).find(el=>el&&el!==mic);
+      if(b)hit.push([b.id||b.className||b.tagName,rect(b)]);
+    }
+    console.log('COVER '+innerWidth+' '+document.body.dataset.homeScreen+' '+JSON.stringify(hit[0]||[]));
+   }
+   coverage();
    const b=document.createElement('button');b.id='halo-tv';b.onclick=()=>remote++;document.body.append(b);
    const channel=new MessageChannel();
    channel.port1.onmessage=e=>{
@@ -56,7 +67,7 @@ test('Shared TV keeps selection, banner, shelves and actions in one document',as
      ensure(document.body.dataset.homeScreen===target&&buttons.every((b,i)=>nav.children[i]===b&&b.getAttribute('aria-pressed')===String(b.dataset.homeScreen===target)),'selection '+target+' '+document.body.dataset.homeScreen+' '+all('dialog[open],[role=dialog]').filter(el=>el.getClientRects().length).map(x=>x.id)+' '+buttons.map(b=>b.isConnected+'-'+b.getAttribute('aria-pressed')));
      ensure($('.hhInfo')===banner&&rect(banner).every((n,i)=>Math.abs(home[i]-n)<=1),'banner '+target+' '+home+' '+rect(banner));
     }while(performance.now()-start<ms);
-    if(target==='tv'&&ms>100){
+    if(ms>100)coverage();if(target==='tv'&&ms>100){
      const shell=$('main.shell'),grid=$('#sharedTv');
      boxes=[rect(grid),shell.scrollHeight-shell.clientHeight,rect($('.tvCover')),rect($('.tvTools'))];
      ensure(all('.tvCard').length===last.cols*last.rows,'missing shows');
