@@ -45,3 +45,9 @@ def bundleHaloStatic = tasks.register("bundleHaloStatic", Sync) {
 }
 android.sourceSets.main.assets.srcDir(haloStaticDir)
 tasks.named("preBuild").configure { dependsOn(bundleHaloStatic) }
+
+// Give Robolectric's runtime SDK fetcher the same Maven Central endpoint as Gradle.
+// Applies to JVM tests only. The release package and signing tasks are unchanged.
+tasks.withType(Test).configureEach {
+    systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+}
