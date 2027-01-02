@@ -3,7 +3,7 @@ body.haloSplit.sharedTv[data-home-screen=tv] main.shell>:is(.rooms,.footer),
 body.haloSplit.sharedTv[data-home-screen=tv] .launcher-split>.launcher-entertainment,
 body.haloSplit.sharedTv[data-home-screen=tv] #haloWelcome>button:not(.tvNative){display:none!important}
 body.haloSplit.sharedTv[data-home-screen=tv] #haloWelcome .tvNative{display:block}
-body.haloSplit.sharedTv[data-home-screen=tv] main.shell>.launcher-split{flex:1 0 235px!important;min-height:0}
+body.haloSplit.sharedTv[data-home-screen=tv] main.shell>.launcher-split{flex:1 0 212px!important;min-height:0}
 body.sharedTv[data-home-screen=tv] #sharedTv{
  display:grid;height:100%;grid-template-columns:clamp(175px,23vw,290px) minmax(0,1fr);
  gap:clamp(6px,1vw,16px);font:500 clamp(11px,1.12vw,20px)/1.15 system-ui;color:var(--hh-text,#fff)}
