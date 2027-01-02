@@ -199,7 +199,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await reply({type:'result',success:true});
  assert.match(await status(),/No boost was sent/);
  assert.equal((await sent()).length,before+1);
- await p.evaluate(()=>{haloSpoken('synthetic',true);openRoomDetails('Living Room')});
+ await p.evaluate(()=>{haloSpoken('synthetic',true);haStates={};openRoomDetails('Living Room')});
  const fire=p.getByRole('button',{name:'Optimyst fire',exact:true});
  await fire.click();
  assert.equal(await p.locator('.fire-panel .room-picker-options button:disabled').count(),5);
