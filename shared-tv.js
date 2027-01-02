@@ -38,7 +38,6 @@ side.append(logos,button('Settings',()=>openLaunchSettings()),remote);
 panel.append(side,library);split.append(panel);
 const nativeButton=button('Native TV',fallback,'tvNative');
 nativeButton.title='Open the original Android TV screen';
-welcome.insertBefore(nativeButton,info);
 function shortcuts(){
  const order=new Set([...window.haloTvOptions().favourites,'Netflix','NOW','BBC iPlayer','Prime Video',
   'Disney+','YouTube','ITVX','Apple TV','JustWatch','Spotify','Sonos','Yoto']);
@@ -161,9 +160,9 @@ function screen(name){
  if(show===active)return;
  active=show;
  if(show){
-  shell.scrollTop=0;shortcuts();load();
+  welcome.insertBefore(nativeButton,info);shell.scrollTop=0;shortcuts();load();
  }else{
-  clearTimeout(pending);send('leave');tiles.clear();shelves.replaceChildren();viewer.textContent='Viewer';
+  nativeButton.remove();clearTimeout(pending);send('leave');tiles.clear();shelves.replaceChildren();viewer.textContent='Viewer';
  }
 }
 window.haloSharedTv={enabled,screen,open(recent){
