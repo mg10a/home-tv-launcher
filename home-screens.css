@@ -399,3 +399,9 @@ body[data-home-screen="family"] #dashboardPage:not(.hidden),body[data-home-scree
 .room-detail .room-series-pills button[aria-pressed=false]{background:var(--hh-panel,#243b55)!important;border-style:dashed;color:var(--hh-muted,#d0e3f6)}
 .room-detail input:focus-visible,.room-detail select:focus-visible{outline:3px solid var(--hh-accent,#66d5be);outline-offset:2px}
 @media(pointer:coarse){.room-detail button,.room-detail .room-light-name,.room-detail .room-series-pills button{min-height:44px}.room-detail .room-light-row input[type=range]{min-height:44px;height:44px}.room-detail .room-light-list{grid-auto-rows:minmax(96px,auto)}}
+
+.room-detail .fire-panel{overflow:auto;max-height:calc(100% - 54px)}
+.room-detail .fire-panel p{font-size:13px;line-height:1.35;margin:0}
+.room-detail .fire-panel .room-picker-options{flex:none}
+.room-detail .fire-panel .room-picker-options button{min-height:44px}
+.room-detail .fire-panel button:disabled{opacity:.55}

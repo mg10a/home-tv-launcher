@@ -182,6 +182,45 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await reply({type:'event',event:{type:'tts-end',data:{tts_output:{url:'https://example.invalid/bad'}}}});
  await reply({type:'event',event:{type:'run-end'}});
  assert.equal(await p.evaluate(()=>spoken),'Local fallback');
+ await p.evaluate(()=>{
+   haloSpoken('synthetic',true);
+   const [,,,,gateway,report]=salusIndicators;
+   haStates[gateway]={state:'on'};haStates[report]={state:new Date(Date.now()-3600000).toISOString()};
+   haStates[report.replace('sensor.','button.').replace('_last_report','_refresh')]={state:'unknown'};
+ });
+ const before=(await sent()).length;
+ await speak('Put the boost on');
+ assert.equal((await sent()).length,before);
+ assert.match(await p.textContent('#hvConfirm'),/Refresh thermostat only/);
+ await p.click('#hvConfirm');
+ const wake=(await sent()).at(-1);
+ assert.equal(wake.domain,'button');assert.equal(wake.service,'press');
+ assert.match(wake.target.entity_id,/^button\..+_refresh$/);
+ await reply({type:'result',success:true});
+ assert.match(await status(),/No boost was sent/);
+ assert.equal((await sent()).length,before+1);
+ await p.evaluate(()=>{haloSpoken('synthetic',true);openRoomDetails('Living Room')});
+ const fire=p.getByRole('button',{name:'Optimyst fire',exact:true});
+ await fire.click();
+ assert.equal(await p.locator('.fire-panel .room-picker-options button:disabled').count(),5);
+ await p.locator('.fire-panel header button').click();
+ await p.evaluate(()=>{for(const key of ['power','heat_on','heat_off','flames_up','flames_down']){
+   const id='script.halo_optimyst_'+key;haStates[id]={entity_id:id,state:'off',attributes:{}};
+ }});
+ await fire.click();
+ const panel=p.locator('.fire-panel');
+ assert.equal(await panel.locator('.room-picker-options button:enabled').count(),5);
+ const ir=async()=> (await sent()).filter(m=>m.domain==='script');
+ await panel.getByText('Power toggle',{exact:true}).click();
+ await panel.getByText('Cancel',{exact:true}).click();
+ assert.equal((await ir()).length,0);
+ await panel.getByText('Heat on',{exact:true}).click();
+ await p.evaluate(()=>haStates['script.halo_optimyst_heat_on'].state='unavailable');
+ await panel.getByText('Confirm Heat on',{exact:true}).click();
+ assert.equal((await ir()).length,0);
+ await panel.getByText('Flames down',{exact:true}).click();
+ await panel.getByText('Confirm Flames down',{exact:true}).click();
+ assert.deepEqual((await ir()).map(m=>m.target.entity_id),['script.halo_optimyst_flames_down']);
 });
 
 test('Private calendar is display only, honours visibility, and fails closed when stale',()=>{

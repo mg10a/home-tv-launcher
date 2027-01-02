@@ -29,6 +29,54 @@ function sceneControl(host){const scenes=entities(room,['scene']),selectors=enti
 function roomReady(){
  return connected() && (typeof haStatesReady==='undefined'||haStatesReady);
 }
+// Fixed, server-side single-action scripts only. IR has no reliable state feedback.
+const fireActions=[['Power toggle','power'],['Heat on','heat_on'],['Heat off','heat_off'],['Flames up','flames_up'],['Flames down','flames_down']];
+let fireBusy=false,fireLast=-Infinity;
+function firePanel(trigger){
+ if(!dialog.open||room!=='Living Room'||!roomReady())return;
+ const ws=haSocket,opened=opening;
+ const panel=el('section',null,'room-picker fire-panel');
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Optimyst fire');
+ function close(){panel.remove();if(trigger.isConnected)trigger.focus()}
+ const head=el('header'),exit=btn('Close',close);head.append(el('strong','Optimyst fire'),exit);
+ const status=el('p','Check the fire in person. Infrared cannot confirm its state.');
+ status.setAttribute('role','status');
+ const list=el('div',null,'room-picker-options');
+ panel.append(head,status,list);
+ const ready=id=>dialog.open&&panel.isConnected&&!document.hidden&&room==='Living Room'&&
+   opened===opening&&roomReady()&&haSocket===ws&&ws?.readyState===1&&stateMap()[id]?.state==='off';
+ function options(){
+   list.replaceChildren();
+   let pending=false;
+   for(const [label,action] of fireActions){
+     const id='script.halo_optimyst_'+action;
+     const control=btn(label,e=>{
+       if(!e.isTrusted||!ready(id)||fireBusy)return;
+       status.textContent='Confirm '+label.toLowerCase()+' while you can see the fire.';
+       const expires=performance.now()+10000;
+       const cancel=btn('Cancel',()=>{status.textContent='Cancelled.';options();exit.focus()});
+       const send=btn('Confirm '+label,async e=>{
+         if(!e.isTrusted||!send.isConnected||fireBusy)return;
+         if(!ready(id)||performance.now()>expires||performance.now()-fireLast<1800){
+           status.textContent='Not sent. Check the connection and select again.';options();return;
+         }
+         fireBusy=true;fireLast=performance.now();send.disabled=cancel.disabled=true;
+         status.textContent='Sending once…';
+         try{
+           await request({type:'call_service',domain:'script',service:'turn_on',target:{entity_id:id},service_data:{}});
+           status.textContent='Request sent. Check the fire.';
+         }catch{status.textContent='Outcome unknown. Check the fire before retrying.'}
+         finally{fireBusy=false;if(panel.isConnected){options();exit.focus()}}
+       });
+       list.replaceChildren(cancel,send);cancel.focus();
+     });
+     control.disabled=!ready(id)||fireBusy;pending||=control.disabled;list.append(control);
+   }
+   if(pending&&!fireBusy)status.textContent='Unavailable buttons need their Home Assistant scripts.';
+ }
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
+ dialog.append(panel);options();exit.focus();
+}
 function renderControls(){const host=dialog.querySelector('.room-live');if(!host)return;
 if(!roomReady()){
  host.replaceChildren(el('p',connected()?'Waiting for fresh readings…':'Offline · last light settings unavailable'));
@@ -44,7 +92,9 @@ if(room==='Living Room'){
  const pair=typeof roomClimateEntities!=='undefined'&&roomClimateEntities[room];
  const hub=pair?.[0]?.includes('_hub_2_');
  const label=hub?'Hub 2 · Temperature and humidity':pair?.length===0?'Multiple Hub 2 sensors · Check room assignment':'Room sensor';
- host.append(el('small',label+' · Optimyst controls pending','room-fire-note'));
+ const fire=btn('Optimyst fire',e=>{if(e.isTrusted)firePanel(fire)});
+ fire.setAttribute('aria-haspopup','dialog');
+ host.append(el('small',label,'room-fire-note'),fire);
 }
 }
 const periods={'24h':'24 hours',week:'Week',month:'Month','6month':'6 months',year:'Year'};
