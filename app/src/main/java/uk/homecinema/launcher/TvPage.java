@@ -60,7 +60,7 @@ final class TvPage {
     // label stable, and independently adapt to short windows and split view.
     phone=!television && (c.smallestScreenWidthDp>0?c.smallestScreenWidthDp:Math.min(width,c.screenHeightDp))<600;
     wide=width>=540 && width>c.screenHeightDp;
-    compact=wide && c.screenHeightDp<500;
+    compact=wide && (c.screenHeightDp<500 || (!television && c.screenHeightDp==500));
     JSONObject settings;
     try { settings=new JSONObject(a.getIntent().getStringExtra(CONFIG)); }
     catch(Exception ignored) { settings=new JSONObject(); }
@@ -77,6 +77,60 @@ final class TvPage {
   }
   static final String FRAME="halo.return.frame";
   private boolean leaving;
+  private boolean landscapeHeader(){return wide && !television && width>=600;}
+  private static int mix(int first,int second,float amount){
+    return Color.rgb(Math.round(Color.red(first)*(1-amount)+Color.red(second)*amount),
+        Math.round(Color.green(first)*(1-amount)+Color.green(second)*amount),
+        Math.round(Color.blue(first)*(1-amount)+Color.blue(second)*amount));
+  }
+
+  // Match the web rail without replacing the button background or requesting
+  // another layout when the user leaves TV. Keep native focus/press feedback.
+  private android.graphics.drawable.Drawable glass(boolean selected){
+    int base=selected?accent:mix(bg,panel,.72f);
+    var fill=new android.graphics.drawable.GradientDrawable(
+        selected?android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM:
+          android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+        selected?new int[]{mix(base,Color.WHITE,.267f),base,base}:
+          new int[]{mix(base,Color.WHITE,.125f),base,mix(base,Color.BLACK,.03f),mix(base,Color.WHITE,.05f)});
+    fill.setCornerRadius(a.dp(9));
+    return fill;
+  }
+  private void landscapeTab(Button b,int index){
+    var states=new android.graphics.drawable.StateListDrawable();
+    states.addState(new int[]{android.R.attr.state_selected,android.R.attr.state_pressed},a.shape(mix(accent,Color.WHITE,.2f),true));
+    states.addState(new int[]{android.R.attr.state_selected,android.R.attr.state_focused},a.shape(Color.WHITE,true));
+    states.addState(new int[]{android.R.attr.state_pressed},a.shape(mix(panel,accent,.18f),true));
+    states.addState(new int[]{android.R.attr.state_focused},a.shape(panel,true));
+    states.addState(new int[]{android.R.attr.state_selected},glass(true));
+    states.addState(new int[]{},glass(false));
+    b.setStateListAnimator(null);
+    b.setElevation(0);
+    b.setBackground(new android.graphics.drawable.InsetDrawable(states,0,a.dp(4),0,a.dp(4)));
+    b.setPadding(a.dp(3),0,a.dp(3),0);
+    b.setIncludeFontPadding(false);
+    b.setLetterSpacing(0);
+    b.setTextSize(compact?12:Math.max(12,Math.min(22,width*.0135f)));
+    b.setGravity(Gravity.CENTER);
+    b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+    b.setTextColor(mix(Color.WHITE,accent,.06f));
+    if(index==1){
+      b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+      b.setTextColor(0xff131313);
+    }
+    var lp=(LinearLayout.LayoutParams)b.getLayoutParams();
+    lp.setMargins(index==0?0:a.dp(5),0,0,0);
+  }
+
+  private android.animation.ValueAnimator entry;
+  private android.graphics.drawable.GradientDrawable marker;
+  private void positionMarker(float fraction,int source){
+    if(marker==null)return;
+    View tv=railView.getChildAt(1),origin=railView.getChildAt(source);
+    int x=tv.getLeft()+Math.round(tv.getWidth()*.34f+(origin.getLeft()-tv.getLeft())*(1-fraction));
+    int bottom=railView.getHeight()-railView.getPaddingBottom();
+    marker.setBounds(x,bottom-a.dp(2),x+Math.round(tv.getWidth()*.32f),bottom);
+  }
   private LinearLayout railView;
   private void selectDestination(String destination){
     // Give immediate feedback even when the dashboard renderer is waking up.
@@ -94,7 +148,11 @@ final class TvPage {
   void go(String destination) {
     if(leaving)return;
     leaving=true;
-    if(!a.manage)selectDestination(destination);
+    // The web marker starts at TV. Keep that exact pose through the cover,
+    // including a quick reversal before the entering animation has finished.
+    if(entry!=null)entry.end();
+    if(landscapeHeader())positionMarker(1f,1);
+    else if(!a.manage)selectDestination(destination);
     Intent result=new Intent().putExtra("destination",destination);
     if(!"apps".equals(destination)&&!a.manage){
       ViewGroup content=a.findViewById(android.R.id.content);
@@ -139,31 +197,20 @@ final class TvPage {
     button(nav,width<600?"Organiser":"Family Organiser",()->go("family"));
     nav.setBaselineAligned(false);
     if(!television){
-      JSONObject banner=prefs.optJSONObject("banner");
-      boolean glide=!a.enteredTv && banner!=null && !banner.optBoolean("reduced") &&
-          android.animation.ValueAnimator.areAnimatorsEnabled();
-      int source=banner==null?1:banner.optInt("fromIndex",banner.optBoolean("fromRight")?0:2);
-      View origin=nav.getChildAt(Math.max(0,Math.min(3,source)));
-      android.graphics.drawable.GradientDrawable mark=new android.graphics.drawable.GradientDrawable();
-      mark.setColor(accent);mark.setCornerRadius(a.dp(2));nav.getOverlay().add(mark);
-      nav.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-        int x=tv.getLeft()+tv.getWidth()*34/100;
-        int y=v.getHeight()-a.dp(2),w=tv.getWidth()*32/100;
-        mark.setBounds(x,y,x+w,v.getHeight());
-        if(glide && or==ol){
-          android.animation.ValueAnimator slide=android.animation.ValueAnimator.ofInt(origin.getLeft()-tv.getLeft(),0);
-          slide.setDuration(185);slide.setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f));
-          slide.addUpdateListener(anim->{
-            int left=x+(int)anim.getAnimatedValue();
-            mark.setBounds(left,y,left+w,y+a.dp(2));
-          });
-          mark.setBounds(origin.getLeft()+x-tv.getLeft(),y,origin.getLeft()+x-tv.getLeft()+w,v.getHeight());
-          v.postOnAnimation(()->{if(v.isAttachedToWindow()&&!leaving)slide.start();});
-        }
-      });
+      marker=new android.graphics.drawable.GradientDrawable();
+      marker.setColor(accent);marker.setCornerRadius(a.dp(2));
+      nav.getOverlay().add(marker);
+      nav.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->positionMarker(1f,1));
+    }
+    if(landscapeHeader()){
+      // viewport-fit.css and halo-home.css: 6dp sides, 5dp gaps, 42/58dp total.
+      int side=a.dp(6)-root.getPaddingLeft();
+      nav.setPadding(side,0,side,a.dp(compact?1:4));
+      nav.setBackgroundColor(bg);
     }
     for(int i=0;i<nav.getChildCount();i++){
       View item=nav.getChildAt(i);
+      if(landscapeHeader())landscapeTab((Button)item,i);
       var params=(LinearLayout.LayoutParams)item.getLayoutParams();
       params.height=LinearLayout.LayoutParams.MATCH_PARENT;
       item.setLayoutParams(params);
@@ -193,16 +240,20 @@ final class TvPage {
   void banner(LinearLayout root){
     LinearLayout bar=a.layout(false);
     bar.setGravity(Gravity.CENTER_VERTICAL);
+    if(landscapeHeader()){
+      bar.setBackground(new android.graphics.drawable.GradientDrawable(
+          android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+          new int[]{mix(bg,panel,.78f),mix(bg,panel,.35f),bg}));
+    }
     bar.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
     boolean aligned=width>=600;
-    int pad=compact?1:television?10:3;
     int height=a.getResources().getConfiguration().screenHeightDp;
     float font=compact?10:Math.max(10,Math.min(16,width*.011f));
     float digits=compact?15:Math.max(15,Math.min(24,width*.0165f));
     int row=compact?38:Math.max(38,Math.min(64,Math.round(height*.05f)));
     bar.setBaselineAligned(false);
-    if(aligned)bar.setPadding(a.dp(6),0,a.dp(12-pad),0);
-    else if(!wide)bar.setPadding(a.dp(8-pad),0,a.dp(8-pad),0);
+    if(aligned)bar.setPadding(landscapeHeader()?a.dp(8)-root.getPaddingLeft():a.dp(6),0,a.dp(12)-root.getPaddingRight(),0);
+    else if(!wide)bar.setPadding(a.dp(8)-root.getPaddingLeft(),0,a.dp(8)-root.getPaddingLeft(),0);
 
     TextView title=new TextView(a);
     title.setText(television?"On this Chromecast":phone?"On this phone":"On this tablet");
@@ -221,6 +272,15 @@ final class TvPage {
     else if(!wide)time.setTextSize(15);
     dates.addView(time,new LinearLayout.LayoutParams(aligned?a.dp(Math.round(4*font)):-2,-2));
     TextClock date=clock("EEEE d MMMM",compact?10:12,a.tint(bg,195,255));
+    if(landscapeHeader()){
+      date.setTextColor(mix(Color.WHITE,panel,.21f));
+      time.setFontFeatureSettings("tnum");
+      title.setTextSize(compact?Math.max(12,Math.min(18,width*.021f)):Math.max(16,Math.min(36,width*.024f)));
+      title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+      title.setTextColor(mix(Color.WHITE,accent,.06f));
+      title.setSingleLine(true);
+      title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
     if(aligned)date.setTextSize(font);
     else if(!wide)date.setTextSize(10);
     int gap=a.dp(Math.round(.8f*font));
@@ -240,6 +300,7 @@ final class TvPage {
     weather.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
     weather.setTextSize(aligned?font:10);weather.setTextColor(a.tint(bg,183,255));
     weather.setIncludeFontPadding(false);
+    if(landscapeHeader())weather.setTextColor(mix(Color.WHITE,panel,.21f));
     if(aligned||wide)weather.setMaxWidth(a.dp(Math.max(180,width*45/100)));
     weather.setText(fresh?brief+(sun.isEmpty()?"":"\n"+sun):"Weather unavailable");
     if(aligned){
@@ -383,10 +444,15 @@ final class TvPage {
   }
   void render() {
     LinearLayout root=a.layout(true),center=a.layout(false);
-    root.setBackground(new android.graphics.drawable.GradientDrawable(
+    if(!landscapeHeader())root.setBackground(new android.graphics.drawable.GradientDrawable(
         android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{Boolean.TRUE.equals(prefs.opt("balanced"))?tintedCorner(bg,panel):panel,bg,bg}));
     int pad=a.dp(compact?1:television?10:3);
-    root.setPadding(pad,pad,pad,pad);
+    if(landscapeHeader()){
+      // The web rail is opaque. Start the panel glow below it.
+      root.setBackgroundColor(bg);
+      root.setPadding(0,pad,0,pad);
+      center.setPadding(pad,0,pad,0);
+    }else root.setPadding(pad,pad,pad,pad);
     if(wide)rail(root);
     banner(root);
     root.addView(center,new LinearLayout.LayoutParams(-1,0,1));
@@ -403,15 +469,26 @@ final class TvPage {
     JSONObject transition=prefs.optJSONObject("banner");
     if(!a.enteredTv && transition!=null && !transition.optBoolean("reduced") &&
        android.animation.ValueAnimator.areAnimatorsEnabled()){
+      int source=Math.max(0,Math.min(3,transition.optInt("fromIndex",transition.optBoolean("fromRight")?0:2)));
       float offset=transition.optBoolean("fromRight")?0.10f:-0.10f;
       center.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
         public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
           v.removeOnLayoutChangeListener(this);
           v.setTranslationX((r-l)*offset);
-          // Let the first layout and system insets commit before starting the clock.
+          positionMarker(0f,source);
+          // Start both layers on one frame, after the initial insets and layout.
           v.postOnAnimation(()->{
-            if(v.isAttachedToWindow()&&!leaving)v.animate().translationX(0).setDuration(185)
-              .setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f)).start();
+            if(!v.isAttachedToWindow()||leaving)return;
+            entry=android.animation.ValueAnimator.ofFloat(0f,1f);
+            entry.setDuration(185);
+            entry.setInterpolator(new android.view.animation.PathInterpolator(.2f,.7f,.25f,1f));
+            entry.addUpdateListener(anim->{
+              if(!v.isAttachedToWindow()){anim.cancel();return;}
+              float progress=anim.getAnimatedFraction();
+              v.setTranslationX(v.getWidth()*offset*(1-progress));
+              positionMarker(progress,source);
+            });
+            entry.start();
           });
         }
       });

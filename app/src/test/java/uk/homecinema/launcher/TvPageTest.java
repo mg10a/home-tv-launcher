@@ -161,6 +161,26 @@ public class TvPageTest {
         assertEquals(a.dp(width-358),bar.getLeft()+dates.getLeft(),3);
         assertEquals(a.dp(180),bar.getChildAt(2).getWidth());
       }
+      if(wide && !a.tvPage.television && width>=600){
+        // Compare actual laid-out bounds, including windows narrower than the display.
+        int edge=a.dp(6),gap=a.dp(5);
+        assertEquals(edge,nav.getLeft()+nav.getChildAt(0).getLeft());
+        assertEquals(a.dp(width)-edge,nav.getLeft()+nav.getChildAt(3).getRight());
+        for(int i=0;i<4;i++){
+          var tab=(android.widget.Button)nav.getChildAt(i);
+          if(i>0)assertEquals(gap,tab.getLeft()-nav.getChildAt(i-1).getRight());
+          assertEquals(a.dp(compact?40:51),tab.getHeight());
+          assertEquals(a.dp(compact?1:3),nav.getTop()+tab.getTop());
+          assertEquals(i==1,tab.isSelected());
+          assertEquals(i==1,tab.getTypeface().isBold());
+          assertEquals(0f,tab.getLetterSpacing(),0f);
+        }
+        var bar=(android.view.ViewGroup)layout.getChildAt(1);
+        assertEquals(a.dp(compact?42:58),bar.getTop());
+        assertEquals(a.dp(width-12),bar.getLeft()+bar.getChildAt(2).getRight());
+        var date=(android.widget.TextView)((android.view.ViewGroup)bar.getChildAt(1)).getChildAt(1);
+        assertEquals(date.getCurrentTextColor(),((android.widget.TextView)bar.getChildAt(2)).getCurrentTextColor());
+      }
       assertEquals(4,nav.getChildCount());
       assertTrue(nav.getHeight()>=a.dp(40));
       for(int i=1;i<4;i++){
