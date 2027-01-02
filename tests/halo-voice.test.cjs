@@ -27,7 +27,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    window.fake=Object.assign(new EventTarget(),{readyState:1,send:m=>{
      const message=JSON.parse(m);
      // Keep every service, subscription and Assist message. Dashboard refresh timers share this transport.
-     if(!new Error().stack.includes('halo-voice.js')&&!/^(call_service|assist_pipeline|unsubscribe_events|camera)/.test(message.type)){
+     if(message.type==='config/entity_registry/list'){
        console.log('Other dashboard read',message.type);return;
      }
      sent.push(message);
