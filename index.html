@@ -1337,9 +1337,13 @@ function salusGaugePointerUp(ev){
  salusDragPointer=null;
  const svg=document.querySelector('.salus-gauge svg');if(svg?.hasPointerCapture(ev.pointerId))svg.releasePointerCapture(ev.pointerId);
 }
-function salusBoostToggle(){
+let salusLastStart=-Infinity;
+function salusBoostToggle(startOnly=false){
  if(!haVerified||haSocket?.readyState!==WebSocket.OPEN||haBoostRequestId!=null||!haStates['climate.brereton_ds']||['unknown','unavailable'].includes(haStates['climate.brereton_ds'].state))return;
  const active=haStates['binary_sensor.brereton_ds_boost']?.state==='on';
+ // A spoken start must never toggle a running boost off.
+ if(startOnly&&haStates[salusIndicators[1]]?.state!=='off')return;
+ if(!active)salusLastStart=performance.now();
  const id=haRequestId++;haBoostRequestId=id;
  const button=document.getElementById('salusBoost');button.disabled=true;
  salusNotice(active?'Cancelling Boost…':'Starting one-hour Boost…',12000);
@@ -1348,6 +1352,7 @@ function salusBoostToggle(){
  if(!active)message.service_data={hours:1};
  haServiceTimers.set(id,setTimeout(()=>{haServiceTimers.delete(id);haBoostRequestId=null;salusRender();salusNotice('Boost response timed out. Check Home Assistant.',6000)},15000));
  haSocket.send(JSON.stringify(message));
+ return id;
 }
 let salusNoticeTimer=null,salusNoticeActive=false;
 function salusNotice(message,duration=5000){

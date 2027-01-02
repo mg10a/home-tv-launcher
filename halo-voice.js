@@ -134,6 +134,37 @@
    const state=haStates[salusIndicators[1]]?.state;
    return freshReport()&&['on','off'].includes(state)?state:null;
  }
+ // Use the same one-hour service and in-flight lock as the physical dashboard button.
+ function startBoost(){
+   const [,boost,,frost,gateway,report]=salusIndicators;
+   const base=report.slice(7,-'_last_report'.length),device=haStates['climate.'+base];
+   const read=suffix=>Number(haStates['sensor.'+base+suffix]?.state);
+   const age=Date.now()-Date.parse(haStates[report]?.state);
+   if(!connected()||!haStatesReady||haStates[gateway]?.state!=='on'){
+     say('The heating gateway is unavailable. No boost was sent.');return;
+   }
+   if(!Number.isFinite(age)||age<0){say('No valid thermostat report. No boost was sent.');return}
+   // Spoken starts may use the last known report. Status still requires fresh evidence.
+   if(haStates[boost]?.state==='on'){say('The last report shows boost on. No new boost was sent.');return}
+   if(haStates[boost]?.state!=='off'||haStates[frost]?.state!=='off'||!['auto','heat'].includes(device?.state)){
+     say('Check boost status, frost protection and heating mode. No boost was sent.');return;
+   }
+   const room=read('_room_temperature'),set=read('_setpoint'),target=Number(device.attributes?.temperature);
+   if(!(room>=5&&room<23&&set>=5&&set<=23&&target>=5&&target<=23)){
+     say('The temperature readings are missing or outside the boost limits. No boost was sent.');return;
+   }
+   const previous=Date.parse(haStates['automation.halo_guarded_one_hour_heating_boost']?.attributes?.last_triggered);
+   if(haBoostRequestId!=null||now()-salusLastStart<=60000||Date.now()-previous<=60000){
+     say('A recent heating request is still pending or cooling down. No new boost was sent.');return;
+   }
+   const ws=haSocket;
+   let id;
+   try{id=salusBoostToggle(true)}catch{say('Boost outcome unknown. Check the thermostat before retrying.');return}
+   if(id==null){say('The heating connection or boost state changed. No boost was sent.');return}
+   phase('working');notice('Starting one-hour boost…',0);
+   job={ws,id,kind:'salus-start',timeout:setTimeout(()=>finish('No reply. Check the thermostat before retrying.'),15000)};
+   ws.addEventListener('close',lost);
+ }
  function lastHeat(rows){
    if(Array.isArray(rows)){
      for(let i=rows.length-1;i>0;i--){
@@ -211,7 +242,7 @@
    if(job||listening||document.hidden||!raw)return;
    const captured=spoken?marks:{};
    close();marks=captured;marks.submit=now();
-   const words=raw.toLowerCase().replace(/[.,?!]+$/,'').replace(/\s+/g,' ').replace(/^(?:(?:can|could|would) you )?(?:please )?/,'').replace(/ please$/,'');
+   const words=raw.toLowerCase().replace(/^please,\s*/,'please ').trim().replace(/[.?!]+$/,'').replace(/\s+/g,' ').replace(/^(?:(?:can|could|would) you )?(?:please )?/,'').replace(/ please$/,'');
    if(/\b(calendar|diary|agenda|schedule|appointments?|events?|meetings?|planner|organiser|organizer)\b|what.s on (today|tomorrow)/i.test(words)){
      if(/\b(today|tomorrow)\b/.test(words))privateDay(/\btomorrow\b/.test(words)?1:0);
      else typing('Choose a private calendar day.');
@@ -250,6 +281,7 @@
      }
      else{say('Try boost the heating for one hour, cancel the heating boost, or ask when the heating was last on.');return}
    }
+   if(spoken&&text==='Boost the heating for one hour'){startBoost();return}
    if(text==='Boost the heating for one hour'&&!freshReport()&&offerWake())return;
    if(socket!==haSocket||Date.now()>expires)conversation=null;
    if(socket===haSocket&&pipeline&&Date.now()-verifiedAt<60000){run(pipeline,text);return}
@@ -282,6 +314,15 @@
  }
  window.haloVoiceReceive=(ws,msg)=>{
    if(!job||job.id!==msg.id||job.ws!==ws)return false;
+   if(job.kind==='salus-start'&&msg.type==='result'){
+     marks.reply=now();renderTimes();finish();
+     if(!document.hidden&&ws===haSocket&&connected()){
+       say(!msg.success?'Home Assistant rejected the boost request.':boostState()==='on'?
+         'Heating boost is reported on.':'One-hour boost request accepted. Waiting for Salus to confirm.');
+     }
+     // Let the shared button handler clear its timer and pending state.
+     return false;
+   }
    if(document.hidden||ws!==haSocket){close();return true}
    if(msg.type==='result'){
      if(job.kind==='history/history_during_period'||job.kind==='call_service'){

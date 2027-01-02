@@ -100,7 +100,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    assert.equal(await p.isVisible('#haloTalk'),false);
    await p.evaluate(w=>{haloVoiceResult('synthetic',w,'ok');haloVoiceResult('synthetic',w,'ok')},words);
  };
- await speak('Please put the heating on to boost.');
+ await send('Please put the heating on to boost.');
  await list([pipeline]);
  assert.equal((await sent()).at(-1).input.text,'Boost the heating for one hour');
  assert.equal((await sent()).at(-1).end_stage,'intent');
@@ -118,11 +118,39 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await speak('Is the boost on?');
  assert.equal(await status(),'Heating boost is off.');
  assert.equal((await sent()).length,count);
+ const setupBoost=()=>p.evaluate(()=>{
+   const [,boost,,frost,gateway,report]=salusIndicators;
+   const base=report.slice(7,-'_last_report'.length);
+   haStates[boost]={state:'off'};haStates[frost]={state:'off'};haStates[gateway]={state:'on'};
+   haStates[report]={state:new Date(Date.now()-3600000).toISOString()};
+   haStates['climate.'+base]={state:'auto',attributes:{temperature:18}};
+   haStates['sensor.'+base+'_room_temperature']={state:'19'};
+   haStates['sensor.'+base+'_setpoint']={state:'18'};
+ });
+ await setupBoost();
+ for(const [field,value] of [[1,'on'],[1,'unknown'],[3,'on'],[4,'off'],[5,'unavailable']]){
+   await p.evaluate(([i,v])=>haStates[salusIndicators[i]].state=v,[field,value]);
+   await speak('Please put the boost on for an hour');
+   assert.equal((await sent()).length,count);
+   await setupBoost();
+ }
+ await p.evaluate(()=>haStates[salusIndicators[5].replace('_last_report','_room_temperature')].state='23');
  await speak('Put the boost on');
- assert.equal((await sent()).at(-1).input.text,'Boost the heating for one hour');
- assert.equal((await sent()).at(-1).conversation_id,undefined);
- await reply({type:'event',event:{type:'intent-end',data:{intent_output:{response:{speech:{plain:{speech:'Started'}}}}}}});
- assert.match(await status(),/still reports off/);
+ assert.equal((await sent()).length,count);
+ await setupBoost();
+ await speak('Please, put the boost on for an hour.');
+ const direct=(await sent()).slice(count);
+ assert.equal(direct.length,1);
+ const target=await p.evaluate(()=>salusIndicators[5].replace('sensor.','climate.').replace('_last_report',''));
+ assert.deepEqual(direct[0],{id:direct[0].id,type:'call_service',domain:'salus_it500',service:'boost',
+   target:{entity_id:target},service_data:{hours:1}});
+ assert.equal(await reply({type:'result',success:true}),false);
+ assert.match(await status(),/accepted.*Salus to confirm/);
+ // Model the shared button result handler and verify the separate repeat lock.
+ await p.evaluate(()=>{clearTimeout(haServiceTimers.get(haBoostRequestId));haServiceTimers.delete(haBoostRequestId);haBoostRequestId=null});
+ await speak('Put the boost on');
+ assert.equal((await sent()).length,count+1);
+ assert.match(await status(),/recent heating request/);
  await speak('Cancel boost');
  assert.equal((await sent()).at(-1).input.text,'Cancel the heating boost');
  await reply({type:'event',event:{type:'run-end'}});
@@ -164,9 +192,12 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  await reply({type:'result',success:true,result:{}});
  assert.match(await p.evaluate(()=>spoken),/couldn’t confirm/);
  await p.evaluate(()=>haloSpoken('synthetic',true));
+ await setupBoost();
+ await p.evaluate(()=>{salusLastStart=-Infinity;haStates[salusIndicators[5]].state=new Date().toISOString()});
  await speak('Turn on boost');
- assert.equal((await sent()).at(-1).input.text,'Boost the heating for one hour');
- await reply({type:'event',event:{type:'intent-end',data:{intent_output:{}}}});
+ assert.equal((await sent()).at(-1).service,'boost');
+ await reply({type:'result',success:false});
+ assert.match(await p.evaluate(()=>spoken),/rejected/);
  await p.evaluate(()=>{haloVoiceStage('synthetic','play');haloSpoken('synthetic',true)});
  assert.match(await p.textContent('#hvTiming'),/Voice/);
  await speak('Which lights are on?');
@@ -189,7 +220,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    haStates[report.replace('sensor.','button.').replace('_last_report','_refresh')]={state:'unknown'};
  });
  const before=(await sent()).length;
- await speak('Put the boost on');
+ await speak('Check heating boost status');
  assert.equal((await sent()).length,before);
  assert.match(await p.textContent('#hvConfirm'),/Refresh thermostat only/);
  await p.click('#hvConfirm');
