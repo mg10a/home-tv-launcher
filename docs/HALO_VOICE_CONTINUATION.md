@@ -1,6 +1,6 @@
-# Halo Voice · continuation from 4.7.4
+# Halo Voice · continuation from 4.7.5
 
-**Start with physical acceptance.** [Signed 4.7.4 (474) and Web 4.2.15](HALO_HANDOVER_4.7.4.md) were promoted together. The release handover contains the source, digests and deployment evidence. The preview documents describe earlier review states. No later release is authorised. This is a public engineering record. Keep live configuration, transcripts, household inventory, account details and private results out of Git.
+**Start with physical acceptance.** [Signed 4.7.5 (475) and Web 4.2.16](HALO_HANDOVER_4.7.5.md) were promoted together. The release handover contains the source, digests and deployment evidence. The preview documents describe earlier review states. No later release is authorised. This is a public engineering record. Keep live configuration, transcripts, household inventory, account details and private results out of Git.
 
 ## What changed
 
@@ -10,7 +10,7 @@
 | 2 · Conversation | Added a separate Halo pipeline using HA OpenAI Conversation. Retain the original Assist path for comparison and fallback. | Provider credentials belong in HA. The launcher uses the authenticated HA connection. No direct OpenAI client or key in the APK, browser, speaker or repository. |
 | 3 · Permissions | Restricted shared Assist exposure to lights, selected temperature and humidity readings and shared shopping and family tasks. Shared list reading and editing were intentional. | Re-audit actual exposure before adding speakers. Other assistants using Assist can be affected. Dashboard visibility does not grant voice access. Keep climate, cameras, media and calendars out of general AI tools. |
 | 4 · First app integration | [4.7.3 design](HALO_HANDOVER_4.7.3_PREVIEW.md) and [release](HALO_HANDOVER_4.7.3.md) added foreground recognition, transcript review, typing, Assist speech and private calendar views. Guarded HA sentences handle a one-hour heating boost, cancellation and status. | Earlier physical feedback confirmed lights. Natural boost wording missed the exact trigger. The agent could not query heating history. Recognition had captured both questions. |
-| 5 · Current app | [4.7.4 review and test evidence](HALO_HANDOVER_4.7.4_PREVIEW.md) covers automatic submission, speech, heating aliases and history, TV and doorbell routes. No Phase 5 HA exposure expansion. | The extra routing lives in the app. A satellite connected straight to HA bypasses that code. No Echo has been validated as a Halo endpoint. |
+| 5 · Initial release | [4.7.4 review and test evidence](HALO_HANDOVER_4.7.4_PREVIEW.md) covers automatic submission, speech, heating aliases and history, TV and doorbell routes. No Phase 5 HA exposure expansion. | The extra routing lives in the app. A satellite connected straight to HA bypasses that code. No Echo has been validated as a Halo endpoint. |
 
 ## How to trace a request
 
@@ -31,7 +31,9 @@
 | “When did the doorbell ring?” | Check only the latest available event for a recent ring. Subsequent motion can displace it. Do not claim nobody rang or infer identity. No viewer or media fetch for this question. |
 | “Show the doorbell” / “Show doorbell recordings” | Require a separate tap and recheck the doorbell before delegating to the existing viewer. Never send frames, thumbnails, recordings, access URLs or credentials to a model or speaker. No automatic casting. |
 
-**Heating caveat.** The shared automation uses a greater-than-60-second cooldown. A status check can postpone a start. Diagnose wording, local sentence match and guard refusal separately. Consider separating read-only status from start throttling after review and explicit HA approval. Never weaken the safety checks to make a demonstration work.
+**4.7.5 update.** The app now reads boost status from fresh telemetry without calling Assist. See [release evidence and timing definitions](HALO_HANDOVER_4.7.5.md). Earlier evidence below applies to 4.7.4.
+
+**Heating caveat for other callers.** The shared automation uses a greater-than-60-second cooldown. A status check can postpone a start. Diagnose wording, local sentence match and guard refusal separately. Consider separating read-only status from start throttling after review and explicit HA approval. Never weaken the safety checks to make a demonstration work.
 
 ## Acceptance queue
 
