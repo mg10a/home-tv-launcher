@@ -3,7 +3,7 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start here · [Web 4.2.20 review with Halo 4.7.5](docs/HALO_WEB_4.2.20.md).
+Start here · [Web 4.2.20 with Halo 4.7.5](docs/HALO_WEB_4.2.20.md).
 
 Previous · [Web 4.2.19 with Halo 4.7.5](docs/HALO_WEB_4.2.19.md).
 
