@@ -14,6 +14,10 @@ Tap once to speak. Recognition sends the final request automatically. General re
 - [Public dashboard](https://github.com/mg10a/home-tv-launcher/actions/runs/53309133796) matched the promoted HTML and 43 versioned assets. All 43 also matched the signed APK. Dashboard, navigation, calendar and recovery checks passed.
 - [Main Android build](https://github.com/mg10a/home-tv-launcher/actions/runs/53309095701) hit a Robolectric Maven fetch error on its first attempt. The unchanged retry passed.
 
+## Voice continuation
+
+Read [Halo Voice phases 1–5, acceptance queue and Echo feasibility](HALO_VOICE_CONTINUATION.md) before further work. Start with device feedback. The app-specific routes and confirmation taps are not inherited by shared speakers.
+
 ## Physical acceptance pending
 
 S26, Tab A9+ and Chromecast/LG checks remain separate from emulator results. Verify the mic, spoken replies, visible version, reconnection, offline handling and remote navigation. Preserve the existing one-hour safeguards, calendar and camera privacy, paused Samsung automation, NOW Ireland investigation and Netflix shortcuts. No live TV, heating, camera or HA changes without explicit approval. Use review branches and obtain approval before another release.
