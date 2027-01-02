@@ -20,12 +20,27 @@ body #haloMic{right:calc(6px + env(safe-area-inset-right,0px));top:calc(env(safe
 }
 body:has(dialog[open],.overlay:not(.hidden)) #haloMic{display:none}
 #haloTalk {
- box-sizing:border-box;position:fixed;margin:auto;inset:0;padding:16px 18px;
- width:min(440px,94vw);max-height:92dvh;border-radius:25px;overflow:auto;
+ box-sizing:border-box;position:fixed;margin:0;right:max(8px,env(safe-area-inset-right));top:calc(58px + env(safe-area-inset-top,0px));padding:10px 14px;z-index:1101;
+ width:min(370px,94vw);max-height:calc(100dvh - 70px);border-radius:25px;overflow:auto;
  background:linear-gradient(135deg,#ffffff0d,transparent),var(--hh-base,#122135);
  text-align:left;font:500 16px/1.4 system-ui;
 }
-#haloTalk::backdrop{background:#0007}
+#haloTalk[hidden],#haloTalk [hidden]{display:none!important}
+#hvStatus{flex:1}
+#hvConfirm{width:100%;margin-top:6px}
+@media(orientation:portrait){body.haloSplit #haloTalk{top:auto;bottom:calc(56px + env(safe-area-inset-bottom,0px))}}
+#haloMic[data-phase=listening]{color:var(--hh-on-accent,#071828);background:var(--v-accent);box-shadow:0 0 16px var(--v-accent)}
+#haloMic:is([data-phase=listening],[data-phase=working])::after{
+ content:"";position:absolute;inset:-1px;border-radius:50%;padding:3px;
+ background:conic-gradient(transparent 8%,currentColor 78%,white 99%,transparent);
+ -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;animation:hvSpin 1.65s linear infinite;pointer-events:none
+}
+#haloMic[data-phase=working]::after{animation-duration:.85s}
+#haloMic[data-phase=speaking]{border-color:var(--v-accent);animation:hvSpeak 1s ease-in-out infinite alternate}
+@keyframes hvSpin{to{transform:rotate(360deg)}}
+@keyframes hvSpeak{to{box-shadow:0 0 14px var(--v-accent)}}
+@media(prefers-reduced-motion:reduce){body #haloMic[data-phase],body #haloMic[data-phase]::after{animation:none!important}}
 #haloTalk :is(header,footer,form){display:flex;align-items:center;gap:8px;position:static;background:none;padding:0;margin:0}
 #haloTalk :is(strong,footer span){margin-right:auto}
 #haloTalk strong{font-size:20px}
@@ -35,7 +50,7 @@ body:has(dialog[open],.overlay:not(.hidden)) #haloMic{display:none}
 #haloTalk :is(#hvSend,[aria-pressed=true]){background:var(--v-accent);color:var(--hh-on-accent,#071828)}
 #haloTalk :disabled{opacity:.55}
 #haloTalk #hvClose{font-size:24px;line-height:1}
-#hvStatus{white-space:pre-line;overflow-wrap:anywhere;max-height:30dvh;overflow:auto;margin:14px 0}
+#hvStatus{white-space:pre-line;overflow-wrap:anywhere;max-height:30dvh;overflow:auto;margin:4px 0}
 #haloTalk #hvHint{font-size:13px;margin:10px 0;opacity:.8}
 #haloTalk footer{font-size:14px;border-top:1px solid var(--v-line);padding-top:10px}
 #haloTalk :focus-visible,#haloMic:focus-visible{outline:2px solid var(--v-accent);outline-offset:2px}

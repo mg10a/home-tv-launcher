@@ -1,137 +1,213 @@
 // No microphone permission, pipeline discovery or network traffic until a user tap.
 (() => {
  'use strict';
- if (window !== top || !window.HaloSpeech || !window.HTMLDialogElement) return;
+ if (window !== top || !window.HaloSpeech) return;
  const mic = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
  const bubble = document.createElement('button');
  bubble.id = 'haloMic';
  bubble.setAttribute('aria-label','Halo Voice');
  bubble.innerHTML = mic;
- const panel = document.createElement('dialog');
- panel.id = 'haloTalk';
- panel.setAttribute('aria-labelledby','hvTitle');
- panel.innerHTML = '<header><strong id="hvTitle">Halo Voice</strong><button aria-label="Close" id="hvClose">×</button></header>'+
-  '<div role="status" id="hvStatus"></div><form><button type="button" id="hvSpeak" aria-label="Speak">'+mic+'</button>'+
-  '<input id="hvInput" aria-label="Message" placeholder="Speak or type" maxlength="500" autocomplete="off" spellcheck="false">'+
-  '<button id="hvSend" type="submit">Send</button></form>'+
-  '<div id="hvHint">Review before sending to Assist. OpenAI may process your question.</div>'+
-  '<footer><span>Private calendar</span><button id="hvToday">Today</button><button id="hvTomorrow">Tomorrow</button></footer>';
- const q = id => panel.querySelector('#hv'+id);
- const input=q('Input'), status=q('Status'), speak=q('Speak'), send=q('Send');
- let pipeline, verifiedAt=0;
- let key, listening=false, watchdog, job, player, socket, conversation, expires=0, idle;
- const notice = text => {status.textContent=text;status.scrollTop=0};
- function controls(){
-   input.disabled=!!job||listening;
-   send.disabled=input.disabled||!input.value.trim();
-   speak.disabled=q('Today').disabled=q('Tomorrow').disabled=!!job;
-   speak.setAttribute('aria-pressed',String(listening));
-   speak.setAttribute('aria-label',listening?'Stop listening':'Speak');
+ const panel=document.createElement('aside');
+ panel.id='haloTalk';
+ panel.hidden=true;
+ panel.setAttribute('aria-label','Halo Voice');
+ panel.innerHTML='<header><div role="status" id="hvStatus"></div><button aria-label="Close" id="hvClose">×</button></header>'+
+ '<button hidden id="hvConfirm"></button><section hidden id="hvType"><form>'+
+ '<input id="hvInput" aria-label="Message" placeholder="Type a request" maxlength="500" autocomplete="off" spellcheck="false">'+
+ '<button id="hvSend">Send</button></form><div id="hvHint">OpenAI may process general requests.</div>'+
+ '<footer><span>Private calendar</span><button id="hvToday">Today</button><button id="hvTomorrow">Tomorrow</button></footer></section>';
+ const q=id=>panel.querySelector('#hv'+id);
+ const input=q('Input'),status=q('Status'),confirm=q('Confirm'),type=q('Type');
+ let key,job,watchdog,idle,player,local=false,listening=false,pipeline,verifiedAt=0,socket,conversation,expires=0;
+ function phase(name){
+   bubble.dataset.phase=name;
+   bubble.setAttribute('aria-pressed',String(name==='listening'));
+   bubble.setAttribute('aria-label',({listening:'Stop listening',working:'Dismiss request',speaking:'Stop speaking'})[name]||'Halo Voice');
+ }
+ function notice(text,delay=8500){
+   clearTimeout(idle);
+   status.textContent=text;status.scrollTop=0;panel.hidden=!text;
+   if(delay)idle=setTimeout(close,delay);
  }
  function silence(){
-   if(player){player.pause();player.removeAttribute('src');player.load();player=null}
- }
- function stop(){
-   clearTimeout(watchdog);
-   if(listening) HaloSpeech.cancel(key);
-   listening=false;
-   controls();
- }
- function resetIdle(){
-   clearTimeout(idle);
-   idle=setTimeout(close,90000);
+   if(local||listening)HaloSpeech.cancel(key);
+   local=listening=false;clearTimeout(watchdog);
+   if(player){const a=player;player=null;a.onended=a.onerror=null;a.pause();a.removeAttribute('src');a.load()}
+   phase('idle');
  }
  function finish(message){
    if(job){
      const done=job;job=null;
      clearTimeout(done.timeout);
      done.ws.removeEventListener('close',lost);
-     // Assist runs register websocket subscriptions. Release ours, never the HA state stream.
      if(done.kind==='assist_pipeline/run'&&done.accepted&&done.ws===haSocket&&done.ws.readyState===1){
        try{done.ws.send(JSON.stringify({type:'unsubscribe_events',id:haRequestId++,subscription:done.id}))}catch{}
      }
    }
+   if(!player&&!local)phase('idle');
    if(message)notice(message);
-   controls();
  }
  function close(){
-   stop();silence();finish();clearTimeout(idle);
-   pipeline=conversation=socket=null;expires=0;input.value='';notice('');
-   if(panel.open)panel.close();
+   silence();finish();clearTimeout(idle);
+   type.hidden=confirm.hidden=panel.hidden=true;confirm.onclick=null;
+   input.value=status.textContent='';
  }
+ function leave(){close();socket=pipeline=conversation=null}
  function privateDay(offset){
-   if(job)return;
-   stop();silence();resetIdle();
-   input.value='';conversation=null;controls();
+   close();conversation=null;
    const events=window.haloPrivateDay?.(offset);
    notice((offset?'Tomorrow':'Today')+' · Private on this screen\n'+
      (!events?'Open Family Organiser to check your calendar connection.':
-       events.length?events.join('\n'):'No events in your visible calendars.'));
+       events.length?events.join('\n'):'No events in your visible calendars.'),30000);
+ }
+ function typing(message){
+   close();type.hidden=false;notice(message,90000);
  }
  function listen(e){
-   if(!e.isTrusted||job||document.hidden)return;
-   if(listening){stop();notice('Microphone off.');return}
-   silence();resetIdle();
-   if(!panel.open){panel.showModal();speak.focus()}
-   input.value='';
-   listening=true;controls();notice('Listening on this device…');
-   watchdog=setTimeout(()=>{stop();notice('Microphone off. Tap to retry or type instead.')},16000);
-   try{HaloSpeech.listen(key)}catch{stop();notice('Type your question instead.')}
+   if(!e.isTrusted||document.hidden)return;
+   if(listening||job||player||local){close();return}
+   close();listening=true;phase('listening');
+   watchdog=setTimeout(()=>typing('Microphone off. Tap to retry or type instead.'),16000);
+   try{HaloSpeech.listen(key)}catch{typing('Type your question instead.')}
  }
- window.haloVoiceAttach = token => {
+ window.haloVoiceAttach=token=>{
    if(!token)return;
-   if(key&&key!==token)close();
+   if(key&&key!==token)leave();
    key=token;
    if(!bubble.isConnected)document.body.append(bubble,panel);
  };
- window.haloVoiceBack = ()=>{if(!panel.open)return false;close();return true};
- window.haloVoiceResult = (token,text,code)=>{
-   if(!listening||!panel.open||document.hidden||token!==key)return;
-   clearTimeout(watchdog);listening=false;
-   if(code==='ok'&&text){
-     input.value=text.slice(0,500);
-     notice('Check the words, then tap Send.');
-   }else{
-     notice(({granted:'Tap the mic again to speak.',denied:'Microphone permission is off. You can still type.',
-      unsupported:'On-device speech is unavailable. Type instead.',language:'Download the English (UK) speech model or type instead.'})[code]||
-      'No speech captured. Tap to retry or type instead.');
-   }
-   controls();
+ window.haloVoiceBack=()=>{if(panel.hidden&&!listening&&!job&&!local&&!player)return false;leave();return true};
+ window.haloVoiceResult=(token,text,code)=>{
+   if(!listening||document.hidden||token!==key)return;
+   clearTimeout(watchdog);listening=false;phase('idle');
+   if(code==='ok'&&text?.trim()&&text.length<=500){submit(text.trim());return}
+   typing(({granted:'Tap the mic again to speak.',denied:'Microphone permission is off. You can still type.',
+    unsupported:'On-device speech is unavailable. Type instead.',language:'Download the English (UK) speech model or type instead.'})[code]||
+    'No speech captured. Tap to retry or type instead.');
  };
- function lost(){
-   silence();pipeline=conversation=null;
-   finish('Disconnected. Check the result before trying again.');
+ function say(words){
+   notice(words,16000);
+   if(!HaloSpeech.say)return;
+   local=true;phase('speaking');
+   try{HaloSpeech.say(key,words)}catch{window.haloSpoken(key,false)}
  }
+ window.haloSpoken=(token,ok)=>{
+   if(token!==key||!local)return;
+   local=false;phase('idle');
+   notice(status.textContent+(ok?'':' · Offline voice unavailable.'),confirm.hidden?4500:10000);
+ };
+ function lost(){pipeline=conversation=null;finish('Disconnected. Check the result before trying again.')}
  function transmit(ws,body){
    const id=haRequestId++;
-   finish();
+   finish();phase('working');
    job={ws,id,kind:body.type,timeout:setTimeout(()=>finish('No reply. Check the result before trying again.'),30000)};
    ws.addEventListener('close',lost);
-   controls();
    try{ws.send(JSON.stringify({...body,id}))}catch{lost()}
  }
- function submit(e){
-   e.preventDefault();
-   if(!panel.open||job||listening||document.hidden)return;
-   const text=input.value.trim();
-   if(!text)return;
-   silence();resetIdle();
-   if(/\b(calendar|diary|agenda|schedule|appointments?|events?|meetings?|planner|organiser|organizer)\b|what.s on (today|tomorrow)/i.test(text)){
-     if(/\b(today|tomorrow)\b/i.test(text))privateDay(/\btomorrow\b/i.test(text)?1:0);
-     else notice('Private calendar requests stay here. Choose Today or Tomorrow, or open Family Organiser.');
+ const connected=()=>haVerified&&haSocket?.readyState===1;
+ const time=ms=>new Date(ms).toLocaleString('en-GB',{weekday:'long',hour:'numeric',minute:'2-digit',hour12:true});
+ function lastHeat(rows){
+   if(Array.isArray(rows)){
+     for(let i=rows.length-1;i>0;i--){
+       const r=rows[i],prev=rows[i-1];
+       if((r.s??r.state)!=='off'||(prev.s??prev.state)!=='on')continue;
+       const ms=r.lc!=null?r.lc*1000:r.last_changed?Date.parse(r.last_changed):r.lu*1000;
+       if(ms<=Date.now()&&ms>Date.now()-7*86400000)
+         return 'The last recorded heating cycle ended on '+time(ms)+'.';
+     }
+   }
+   return 'I couldn’t confirm a completed heating cycle in the last seven days.';
+ }
+ function offer(label,action){
+   const ws=haSocket;
+   confirm.textContent=label;confirm.hidden=false;
+   confirm.onclick=e=>{
+     if(!e.isTrusted||document.hidden||confirm.hidden)return;
+     close();
+     if(!connected()||haSocket!==ws||!haStatesReady){say('Check the Home Assistant connection.');return}
+     action();
+   };
+   say('Tap to confirm on this device.');
+ }
+ function media(cmd){
+   const pause=cmd==='pause',flag=pause?1:16384;
+   const target=()=>{
+     const ids=Object.keys(haStates).filter(id=>/^media_player\.(?:\w+_)?chromecast_remote$/.test(id));
+     if(ids.length!==1)return;
+     const s=haStates[ids[0]];
+     if(s.state===(pause?'playing':'paused')&&(s.attributes?.supported_features&flag))return ids[0];
+   };
+   const id=target();
+   if(!id){say('I couldn’t find one Chromecast ready to '+cmd+'.');return}
+   offer((pause?'Pause ':'Resume ')+(haStates[id].attributes.friendly_name||id),()=>{
+     if(target()!==id){say('Playback changed. Please check the TV.');return}
+     transmit(haSocket,{type:'call_service',domain:'media_player',service:pause?'media_pause':'media_play',target:{entity_id:id}});
+   });
+ }
+ function doorbell(words){
+   const events=Object.keys(haStates).filter(id=>/^event\.doorbell(?:_dev)?_event$/.test(id));
+   if(/\b(ring|rang|rung|pressed)\b/.test(words)){
+     const latest=events.map(id=>haStates[id]).filter(s=>s.attributes?.event_type==='ring')
+       .map(s=>Date.parse(s.state)).filter(t=>t<=Date.now()&&Date.now()-t<7*86400000);
+     say(latest.length?'The doorbell reported a ring on '+time(Math.max(...latest))+'.':'I can’t confirm a ring from the latest doorbell event.');
      return;
    }
-   if(!haSocket||!haVerified||haSocket.readyState!==1){notice('Connect Home Assistant first.');return}
-   if(socket!==haSocket||Date.now()>expires)conversation=null;
-   // Only reuse a recent match in the same open dialog and authenticated transport.
-   if(socket===haSocket&&pipeline&&Date.now()-verifiedAt<60000){run(pipeline);return}
-   pipeline=null;socket=haSocket;
-   notice('Connecting to Halo…');
-   transmit(socket,{type:'assist_pipeline/pipeline/list'});
+   const m=words.match(/^(?:show(?: me)?|open|view) (?:the )?(?:front door|doorbell|eufy)(?: (recordings|clips|camera|live))?$/);
+   if(!m){say('Use the private doorbell viewer in Halo.');return}
+   const camera=()=>eufyCameraChoices().find(id=>/^camera\.doorbell(?:_dev)?$/.test(id));
+   const id=camera(),clips=['recordings','clips'].includes(m[1]);
+   if(!id){say('The doorbell viewer is unavailable.');return}
+   offer(clips?'View doorbell recordings here':'View live doorbell here',()=>{
+     if(camera()!==id){say('The doorbell connection changed.');return}
+     eufySelectedCamera=id;openEufyOverlay({mode:clips?'recordings':'live'});
+   });
  }
- function run(p){
-   const text=input.value.trim();input.value='';
-   notice('Asking Halo…');
+ function submit(raw){
+   if(job||listening||document.hidden||!raw)return;
+   close();
+   const words=raw.toLowerCase().replace(/[.,?!]+$/,'').replace(/\s+/g,' ').replace(/^(?:(?:can|could|would) you )?(?:please )?/,'').replace(/ please$/,'');
+   if(/\b(calendar|diary|agenda|schedule|appointments?|events?|meetings?|planner|organiser|organizer)\b|what.s on (today|tomorrow)/i.test(words)){
+     if(/\b(today|tomorrow)\b/.test(words))privateDay(/\btomorrow\b/.test(words)?1:0);
+     else typing('Choose a private calendar day.');
+     return;
+   }
+   if(/^(?:open|show)(?: me)? (?:the )?tv(?: controls)?$/.test(words)){
+     if(!window.haloLaunchTv?.())say('Open the TV tab for controls.');
+     return;
+   }
+   if(!connected()){notice('Connect Home Assistant first.');return}
+   let text=raw;
+   const camera=/\b(door ?bell|front door|cameras?|eufy|footage|recordings?|who.s at the door)\b/.test(words);
+   const tv=/\b(tv|television|chrome ?cast|netflix|media player)\b/.test(words);
+   if(camera||tv||/\b(heating|boost|thermostat|salus)\b/.test(words)){
+     conversation=null;
+     if(!haStatesReady){say('Waiting for Home Assistant data.');return}
+     if(camera){doorbell(words);return}
+     if(tv){
+       const cmd=words.match(/^(pause|resume) (?:the )?(?:tv|television|chrome ?cast)$/);
+       if(cmd)media(cmd[1]);else say('Use the TV tab or ask me to pause or resume the TV.');
+       return;
+     }
+     if(/^(?:when was (?:the )?heating last on|when did (?:the )?heating last (?:run|turn off|go off)|when was (?:the )?heating on last)$/.test(words)){
+       const [id,,,,gateway,report]=salusIndicators;
+       const age=Date.now()-Date.parse(haStates[report]?.state);
+       if(haStates[id]?.state==='on'&&haStates[gateway]?.state==='on'&&age>=0&&age<=900000){say('The heating is on now.');return}
+       transmit(haSocket,{type:'history/history_during_period',start_time:new Date(Date.now()-7*86400000).toISOString(),
+         end_time:new Date().toISOString(),entity_ids:[id],include_start_time_state:true,minimal_response:false,no_attributes:true});
+       return;
+     }
+     if(/^(?:boost(?: the)? heating|(?:turn|switch|put) on (?:the )?(?:heating )?boost|(?:turn|switch|put) (?:the )?(?:heating )?boost on|put (?:the )?heating on (?:to )?boost|start (?:the )?(?:heating )?boost|boost for (?:an|one|1) hour)(?: for (?:an|one|1) hour)?$/.test(words))text='Boost the heating for one hour';
+     else if(/^(?:(?:cancel|stop|turn off|switch off) (?:the )?(?:heating )?boost|(?:turn|switch) (?:the )?(?:heating )?boost off)$/.test(words))text='Cancel the heating boost';
+     else if(/^(?:check (?:the )?(?:heating )?boost status|is (?:the )?(?:heating )?boost (?:on|active))$/.test(words))text='Check heating boost status';
+     else{say('Try boost the heating for one hour, cancel the heating boost, or ask when the heating was last on.');return}
+   }
+   if(socket!==haSocket||Date.now()>expires)conversation=null;
+   if(socket===haSocket&&pipeline&&Date.now()-verifiedAt<60000){run(pipeline,text);return}
+   pipeline=null;socket=haSocket;
+   transmit(socket,{type:'assist_pipeline/pipeline/list'});
+   if(job)job.text=text;
+ }
+ function run(p,text){
    transmit(socket,{type:'assist_pipeline/run',pipeline:p.id,start_stage:'intent',end_stage:p.tts_engine?'tts':'intent',
      input:{text},...(conversation?{conversation_id:conversation}:{})});
  }
@@ -140,14 +216,23 @@
    if(!base||typeof path!=='string'||!/^\/api\/tts_proxy\/[a-zA-Z0-9_.-]+$/.test(path))return;
    silence();
    const audio=player=new Audio(base+path);
-   const failed=()=>{if(player===audio&&panel.open){player=null;status.textContent+='\nAudio unavailable.'}};
+   const failed=()=>{if(player===audio){player=null;phase('idle');notice(status.textContent+' · Audio unavailable.')}};
+   phase('speaking');clearTimeout(idle);idle=setTimeout(close,60000);
+   audio.onended=()=>{if(player===audio){player=null;phase('idle');notice(status.textContent,3500)}};
    audio.onerror=failed;
    audio.play().catch(failed);
  }
  window.haloVoiceReceive=(ws,msg)=>{
    if(!job||job.id!==msg.id||job.ws!==ws)return false;
-   if(!panel.open||document.hidden||ws!==haSocket){close();return true}
+   if(document.hidden||ws!==haSocket){close();return true}
    if(msg.type==='result'){
+     if(job.kind==='history/history_during_period'||job.kind==='call_service'){
+       const history=job.kind==='history/history_during_period';
+       finish();
+       say(history?(msg.success?lastHeat(msg.result?.[salusIndicators[0]]):'Heating history is unavailable.'):
+         (msg.success?'Playback request sent.':'Playback request failed.'));
+       return true;
+     }
      if(!msg.success){pipeline=null;finish('Assist rejected the request. Check Home Assistant.');return true}
      job.accepted=true;
      if(job.kind==='assist_pipeline/pipeline/list'){
@@ -156,7 +241,7 @@
        if(matches.length!==1||!p.id||p.conversation_engine!=='conversation.openai_conversation'){
          finish('Check the Halo assistant and its OpenAI agent in Home Assistant.');return true;
        }
-       pipeline=p;verifiedAt=Date.now();run(p);
+       pipeline=p;verifiedAt=Date.now();run(p,job.text);
      }
    }else if(msg.type==='event'){
      job.accepted=true;
@@ -173,16 +258,15 @@
    }
    return true;
  };
- bubble.onclick=speak.onclick=listen;
- q('Close').onclick=close;
+ bubble.onclick=listen;
+ bubble.oncontextmenu=e=>{e.preventDefault();if(e.isTrusted&&!job){typing('Type a request or check your private calendar.');input.focus()}};
+ bubble.title='Tap to speak · Hold to type · General requests may go to OpenAI';
+ q('Close').onclick=leave;
  q('Today').onclick=()=>privateDay(0);
  q('Tomorrow').onclick=()=>privateDay(1);
- input.oninput=controls;
- panel.querySelector('form').onsubmit=submit;
- panel.oncancel=e=>{e.preventDefault();close()};
- panel.addEventListener('pointerdown',resetIdle);
- panel.addEventListener('keydown',resetIdle);
+ panel.querySelector('form').onsubmit=e=>{e.preventDefault();if(!type.hidden)submit(input.value.trim())};
+ input.oninput=()=>{clearTimeout(idle);idle=setTimeout(close,90000)};
  panel.addEventListener('touchstart',e=>e.stopPropagation());
- document.addEventListener('visibilitychange',()=>{if(document.hidden)close()});
- window.addEventListener('pagehide',close);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
+ window.addEventListener('pagehide',leave);
 })();

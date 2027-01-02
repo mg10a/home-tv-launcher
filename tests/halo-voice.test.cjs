@@ -24,7 +24,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    haloVoiceAttach('synthetic');haloVoiceAttach('synthetic');
    window.haloPrivateDay=offset=>['<b>Private fixture '+offset+'</b>'];
    window.fake=Object.assign(new EventTarget(),{readyState:1,send:m=>sent.push(JSON.parse(m))});
-   haSocket=fake;haVerified=true;
+   haSocket=fake;haVerified=haStatesReady=true;
  });
  for(const [width,height] of [[360,800],[695,324],[890,412],[1280,800],[1920,1080]]){
    await p.setViewportSize({width,height});
@@ -37,7 +37,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
    }),width+' bubble visibility');
  }
  const status=()=>p.locator('#hvStatus').textContent();
- const send=async text=>{await p.fill('#hvInput',text);await p.click('#hvSend')};
+ const send=async text=>{await p.click('#haloMic');await p.evaluate(()=>haloVoiceResult('synthetic','','unsupported'));await p.fill('#hvInput',text);await p.click('#hvSend')};
  const sent=()=>p.evaluate(()=>sent);
  assert.equal(await p.evaluate(()=>started),0);
  await p.click('#haloMic');
@@ -46,10 +46,10 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  assert.equal(await p.locator('#hvInput').inputValue(),'');
  await p.evaluate(()=>haloVoiceResult('synthetic','My calendar tomorrow','ok'));
  assert.equal((await sent()).length,0);
- await p.click('#hvSend');
+ assert.equal(await p.locator('dialog[open]').count(),0);
  assert.match(await status(),/Private fixture 1/);
  assert.equal(await p.locator('#hvStatus b').count(),0);
- await p.click('#hvToday');
+ await p.click('#haloMic');await p.evaluate(()=>haloVoiceResult('synthetic','','unsupported'));await p.click('#hvToday');
  assert.match(await status(),/Private fixture 0/);
  assert.equal((await sent()).length,0);
  const reply=(data)=>p.evaluate(data=>haloVoiceReceive(fake,{id:sent.at(-1).id,...data}),data);
@@ -65,7 +65,7 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  const run=(await sent()).at(-1);
  assert.deepEqual(run.input,{text:'Second question'});
  assert.equal(run.pipeline,'test');assert.equal(run.end_stage,'tts');
- assert.ok(await p.isDisabled('#hvSend'));
+ assert.equal(await p.getAttribute('#haloMic','data-phase'),'working');
  assert.equal(await p.evaluate(()=>haloVoiceReceive(new EventTarget(),{id:sent.at(-1).id,type:'event'})),false);
  await reply({type:'event',event:{type:'intent-end',data:{intent_output:{conversation_id:'session',response:{speech:{plain:{speech:'Synthetic reply'}}}}}}});
  await reply({type:'event',event:{type:'run-end'}});
@@ -86,6 +86,44 @@ test('Halo mic, privacy, routing, timeout boundaries and shared connection',asyn
  assert.equal(await p.evaluate(()=>stopped),1);
  assert.equal(await p.locator('#haloTalk').isVisible(),false);
  assert.equal(await p.locator('#hvInput').inputValue(),'');
+ const speak=async words=>{
+   await p.click('#haloMic');
+   assert.equal(await p.getAttribute('#haloMic','data-phase'),'listening');
+   assert.equal(await p.isVisible('#haloTalk'),false);
+   await p.evaluate(w=>{haloVoiceResult('synthetic',w,'ok');haloVoiceResult('synthetic',w,'ok')},words);
+ };
+ await speak('Please put the heating on to boost.');
+ await list([pipeline]);
+ assert.equal((await sent()).at(-1).input.text,'Boost the heating for one hour');
+ await reply({type:'event',event:{type:'run-end'}});
+ const n=(await sent()).length;
+ for(const words of ['Do not turn on boost','boost the heating for two hours','show the camera on TV','when did the doorbell ring','resume the TV']){
+   await speak(words);assert.equal((await sent()).length,n);
+ }
+ await speak('When was the heating last on?');
+ const h=(await sent()).at(-1);
+ assert.equal(h.type,'history/history_during_period');assert.equal(h.entity_ids.length,1);assert.ok(h.no_attributes);
+ await reply({type:'result',success:true,result:{[h.entity_ids[0]]:[{s:'on'},{s:'off',lu:Date.now()/1000-300}]}});
+ assert.match(await status(),/cycle ended/);
+ await speak('When was heating last on');
+ await reply({type:'result',success:true,result:{[h.entity_ids[0]]:[{s:'on'},{s:'unknown'},{s:'off',lu:Date.now()/1000-300}]}});
+ assert.match(await status(),/couldn’t confirm/);
+ await p.evaluate(()=>{
+   haStates={'media_player.mock_chromecast_remote':{state:'playing',attributes:{supported_features:1,friendly_name:'Fixture'}},
+   'camera.doorbell':{state:'idle',attributes:{viewer_card:true}},'event.doorbell_event':{state:new Date().toISOString(),attributes:{event_type:'ring'}}};
+   window.openEufyOverlay=o=>window.shown=o.mode;
+ });
+ await speak('When did the doorbell ring?');assert.match(await status(),/reported a ring/);
+ await speak('Show doorbell recordings');
+ assert.equal(await p.evaluate(()=>window.shown),undefined);
+ await p.click('#hvConfirm');assert.equal(await p.evaluate(()=>window.shown),'recordings');
+ await speak('Pause the TV');
+ await p.evaluate(()=>haStates['media_player.mock_chromecast_remote'].state='paused');
+ await p.click('#hvConfirm');assert.equal((await sent()).length,n+2);
+ await p.evaluate(()=>haStates['media_player.mock_chromecast_remote'].state='playing');
+ await speak('Pause the TV');await p.click('#hvConfirm');
+ assert.equal((await sent()).at(-1).service,'media_pause');
+ assert.equal((await sent()).length,n+3);
 });
 
 test('Private calendar is display only, honours visibility, and fails closed when stale',()=>{

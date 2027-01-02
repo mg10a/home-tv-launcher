@@ -1,6 +1,9 @@
 package uk.homecinema.launcher;
 
 import android.Manifest;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -111,11 +114,70 @@ public final class HaloSpeech {
                 +JSONObject.quote(value)+","+JSONObject.quote(status)+")", null);
     }
 
+    // Short, local replies only. Never fall back to a network voice.
+    private TextToSpeech speaker;
+    private int generation;
+
+    private void quiet() {
+        generation++;
+        TextToSpeech old = speaker;
+        speaker = null;
+        if (old != null) {
+            try { old.stop(); old.shutdown(); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private void spoken(int turn, String key, boolean ok) {
+        main.post(() -> {
+            if (generation != turn) return;
+            quiet();
+            if (available(key)) page.evaluateJavascript("window.haloSpoken?.("
+                    + JSONObject.quote(key) + "," + ok + ")", null);
+        });
+    }
+
+    @JavascriptInterface public void say(String key, String words) {
+        main.post(() -> {
+            if (!available(key) || recognizer != null || words == null || words.length() > 350) return;
+            quiet();
+            int turn = generation;
+            try {
+                speaker = new TextToSpeech(host, status -> main.post(() -> {
+                    if (generation != turn) return;
+                    try {
+                        if (status == TextToSpeech.SUCCESS && available(key)) {
+                            Voice chosen = null;
+                            for (Voice v : speaker.getVoices()) {
+                                if (v.isNetworkConnectionRequired() || !"en".equals(v.getLocale().getLanguage())
+                                        || v.getFeatures().contains("notInstalled")) continue;
+                                chosen = v;
+                                if ("GB".equals(v.getLocale().getCountry())) break;
+                            }
+                            if (chosen != null && speaker.setVoice(chosen) == TextToSpeech.SUCCESS
+                                    && chosen.equals(speaker.getVoice())) {
+                                speaker.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                                    public void onStart(String id) {}
+                                    public void onDone(String id) { spoken(turn, key, true); }
+                                    public void onError(String id) { spoken(turn, key, false); }
+                                });
+                                if (speaker.speak(words, TextToSpeech.QUEUE_FLUSH, null, "local")
+                                        == TextToSpeech.SUCCESS) return;
+                            }
+                        }
+                    } catch (RuntimeException ignored) {}
+                    spoken(turn, key, false);
+                }));
+            } catch (RuntimeException ignored) { spoken(turn, key, false); }
+        });
+    }
+
     void pause() {
+        quiet();
         if (recognizer != null) finish("", "retry");
     }
 
     void stop() {
+        quiet();
         pending = false;
         main.removeCallbacks(timeout);
         SpeechRecognizer old = recognizer;
