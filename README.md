@@ -3,7 +3,9 @@ Custom TV launcher and smart home dashboard
 
 ## Project continuation
 
-Start here · [Signed Halo 4.7.3 and Web 4.2.14 production handover](docs/HALO_HANDOVER_4.7.3.md).
+Start here · [Signed Halo 4.7.4 and Web 4.2.15 production handover](docs/HALO_HANDOVER_4.7.4.md).
+
+Previous · [Signed Halo 4.7.3 and Web 4.2.14 production handover](docs/HALO_HANDOVER_4.7.3.md).
 
 Previous · [Halo 4.7.2 and Web 4.2.13 production handover and shared TV checks](docs/HALO_HANDOVER_4.7.2.md).
 
