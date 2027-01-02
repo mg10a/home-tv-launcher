@@ -27,6 +27,19 @@ public final class MainActivity extends Activity {
   private boolean showsFirst,connecting;
   private Button offlineShows;
   private int documentId;
+  private final HaloSpeech speech = new HaloSpeech(this, () ->
+      authWeb == null && !connecting && new LauncherBridge().trustedPage());
+
+  @Override protected void onPause(){
+    speech.pause();
+    super.onPause();
+  }
+
+  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+    super.onRequestPermissionsResult(code,permissions,results);
+    if(code==HaloSpeech.REQUEST)
+      speech.permissionResult(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED);
+  }
 
   boolean currentTv(SharedTv session){
     return session==sharedTv && new LauncherBridge().trustedPage();
@@ -251,6 +264,7 @@ public final class MainActivity extends Activity {
   }
 
   @Override protected void onDestroy(){
+    speech.detach();
     revealReturn(returnId);
     cancelStartupTimers();
     detachTv();
@@ -265,10 +279,11 @@ public final class MainActivity extends Activity {
     fitWebViewsToWindow();
     updateSystemBars(getResources().getConfiguration());
     WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setMediaPlaybackRequiresUserGesture(false);
+    web.addJavascriptInterface(speech,"HaloSpeech");
     web.addJavascriptInterface(new Bridge(),"HomeTVNative");
     web.addJavascriptInterface(new LauncherBridge(),"AndroidLauncher");
     web.setWebViewClient(new WebViewClient(){
-      @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){detachTv();}
+      @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){speech.detach();detachTv();}
       @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
         if(request.isForMainFrame() && request.getUrl().toString().equals(launchUrl)){
           int code=error.getErrorCode();
@@ -300,6 +315,7 @@ public final class MainActivity extends Activity {
         if(view!=web||url==null)return;
         if(!isLauncher(android.net.Uri.parse(url))) return;
         view.evaluateJavascript(footerScript(),null);
+        speech.attach(view);
         checkDashboard(url);
         // Older hosted dashboards also work with this APK.
         view.evaluateJavascript("""
@@ -737,6 +753,7 @@ public final class MainActivity extends Activity {
   @Override public void onBackPressed(){if(authWeb!=null){closeAuth();return;}if(web==null){finish();return;}if(FamilyActivity.enabled(this) && isLauncher(android.net.Uri.parse(web.getUrl()==null?"":web.getUrl()))){
       web.evaluateJavascript("""
           (() => {
+            if (window.haloVoiceBack?.()) return true;
             const tv = document.querySelector('#halo-tv-menu[open]');
             if (tv) {
               if (tv.haloBack) tv.haloBack();
